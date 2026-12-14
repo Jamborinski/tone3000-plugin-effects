@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:17786997a614a0803099045efdf7a1c5480e8067a97532b19ce4088857fe1889",
+  "pageVersion": "sha256:999889ef5c52023e722fdf8f7d068f6c26defb71ad765077b02c31850c4f902f",
   "claims": [
     {
       "id": "claim_2fd5f068807c4be5be7f71a141274386",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:42b17469b37a4feaf54a9dfbbc5f1346dae6194d5d43a63a96614bb0dfe31bf3"
+          "version": "repo-file-v1:sha256:9ec920f0e13f9ca5744258c294a6adca404f2d25f6120501d807d22dc7ec6748"
         }
       ]
     },
@@ -22,7 +22,7 @@
         },
         {
           "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h",
-          "version": "repo-file-v1:sha256:42b17469b37a4feaf54a9dfbbc5f1346dae6194d5d43a63a96614bb0dfe31bf3"
+          "version": "repo-file-v1:sha256:9ec920f0e13f9ca5744258c294a6adca404f2d25f6120501d807d22dc7ec6748"
         }
       ]
     },
@@ -38,15 +38,15 @@
     },
     {
       "id": "claim_c17d7a8fdfca4c5cb12486465a2f7062",
-      "statement": "Inactive-mode stages are hard-skipped (skipped exactly, never multiplied by zero) so kStandard renders the pre-mode-wave chain bit-identically; pinned by the golden digest 0x59C46B7D (test/src/rack_delay_tests.cpp:2274, StandardGoldenDigestPinned at :2360), per-mode isolation (:2392-2410), and PingPongOffStandardIsGoldenDigest (:2483).",
+      "statement": "Inactive-mode stages are hard-skipped (skipped exactly, never multiplied by zero) so kStandard renders the pre-mode-wave chain bit-identically; pinned by the golden digest 0x59C46B7D (test/src/rack_delay_tests.cpp:2313, StandardGoldenDigestPinned at :2399), per-mode isolation (StandardDigestSurvivesModeCycling at :2410), and PingPongOffStandardIsGoldenDigest (:2522).",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp",
-          "version": "repo-file-v1:sha256:dfd819b6620e4e340e5967ea52b6c00af5d1411964ddc1c9208b5d02a799c59b"
+          "version": "repo-file-v1:sha256:7ee72c79ba39134a2b68639a425c785b8d481b13a1741f6f57be1cc611ed3c0d"
         },
         {
-          "resource": "repo://test/src/rack_delay_tests.cpp#L2274-L2491",
-          "version": "repo-lines-v1:sha256:6da086ac72963a2ad8b6e7a7ac368fde7d2e7c1738ad144702855737c63dd0f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjE4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYzU3YWZhMTBmY2QxYjhkNjUzNzcxYTgxNWYzNzhkY2E5YzlmZTg4YzQwNjY2ZWU5YmVjMmY1N2ZmMmM0OTU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI2OTE2NDNhOTJhZTY1Njk1NDE3YWY1NGY1NjM0M2QyZWNiYzBhMGE1MWNlMmI5M2FhYjY0MzgxNDFiOTAyNzBlIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNGYzNmEzZDMxYjhmN2U3NmQ0YzljN2M4ZjY4Mjg5YTc4NWY3OGNmMmRkMTNjNTQxZjg3Y2NjOWVmOGFkNzkyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNzQxZmM5NDg4YjllMGY2OWFiMTExODE3MDljNmFhNjBhN2I3ZWE2YjNkZDA2OWZlMGQ0NjYwNjNhZmJkN2EzIn0"
+          "resource": "repo://test/src/rack_delay_tests.cpp#L2313-L2522",
+          "version": "repo-lines-v1:sha256:ff221919e60bef9042c0d62f3c5b8ac87244fb4c7ebb609d3191f1fe62b6ba95:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEwLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmYzU3YWZhMTBmY2QxYjhkNjUzNzcxYTgxNWYzNzhkY2E5YzlmZTg4YzQwNjY2ZWU5YmVjMmY1N2ZmMmM0OTU4IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0OTg2MjAwMjM2NjZlMzIwMThiNDRkYjkwZTU0MzExNzA3NGU0ZTQ2MDU2ZTYxZTZmZTMzMWZmY2Q5OWU1OGMxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNGYzNmEzZDMxYjhmN2U3NmQ0YzljN2M4ZjY4Mjg5YTc4NWY3OGNmMmRkMTNjNTQxZjg3Y2NjOWVmOGFkNzkyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJjYzcwYzkxMDliNTVmODE3NDQxMmE0N2MwODc5YzFjNTY3YmRmOTA2YzE2Mjg2NzU1YmE3MTBjYWIyODczOGZkIn0"
         }
       ]
     },
@@ -65,46 +65,58 @@
       ]
     },
     {
-      "id": "claim_c3e01a5a2cd24d5899d32ff81bf14769",
-      "statement": "rackDelayPingPong is a 0/1 parameter (not a mode): stereo flips the summed taps' L/R sides on ring wrap (WetDelayBuffer.cpp:191-209), mono alternates repeat polarity (WetDelayBuffer.cpp:339-345), toggling is crossfaded click-free (kPp constants, WetDelayBuffer.h:340), and PP-on replaces the static crosstalk law including Drift's 10%.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/effects/rackdelay/RackDelay.h#L197-L204",
-          "version": "repo-lines-v1:sha256:96ce08b4a461947fdff0f9ecfe82e194b301c3863e8e1ad5608748b5704a3a0b:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFmNmY2YmYyMTJhNmEwZTJkNTZkNGU0ZTU1YmU3YWUwYTRmYmZiNzZjNmYyMGUwNmI4ODcyZTY5ZDkxYTkyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2QyZTVkZTUxMjUzYmUzZjMwYThlYWI4ZDUyMjI4ZTQxYjNkN2E3YTJjZTkzMThiNjAyZTRmOGZlOWY2YzYyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODJmYzFlOWI4YjU3MWRjZTE2ZjUxMTk4ZTQ5MzIyYWU2MDQyODlkYmQwZTc3Y2Q2YzFhNjBmZDJkZDU3Njk0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQzNWI0ZGUyZTljNWY1NTBkNDBlZjBiN2RlNWJlMTY0NDFjZjlhZDM5MjliYjYyMGI5Y2E1NzI4YTI5YmY5MyJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp#L191-L345",
-          "version": "repo-lines-v1:sha256:94cc01aa935312c27dac25aa3b5ce78fcfda79d7fd3c5817ab332d2467e40004:eyJzZWxlY3RlZExpbmVDb3VudCI6MTU1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiNTNkOWYxNTY3NmQ1ZjI2NWQ1ZmJmNzAxM2FkMzEzNGViYWY5MTllM2JkOWI2NzM3OWQ0MjBkYjA1MmM4MTBkIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlZDBkMjNkYmIwZTZjODNhZjdkYmM1MDdiOWEzYTk4NjE3ZDc5ZGNmNzAwZDhlMzcyNDNjNTI3OTBjMmRiZDEwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJjZDJmYTEyZDlhZTcwYjc4OGIyZmJiODU0NTAzYmMzZDQyM2I0YjdhMTdiMGNmZTZiNGNmYTBjYzk1OWY4MmE0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJiNjhmOWU0YTk4NTI4YjM4ODVhZDVjYzk1ZWU5NmYwYWZkMGJiOWI5ZjA0Y2QyMDRjYTE0MTEyZDAyOTlhOGU5In0"
-        }
-      ]
-    },
-    {
       "id": "claim_5347537d8cb04cc59f6153ebc5ddb5a0",
       "statement": "Rack Delay per-mode level parity is wrapper-side: ChainBlock kRackDelayModeTrimDb (ChainBlock.h:1280) is applied through a smoothed gain (ChainBlock.h:1313), keeping engine renders digest-pinned while the chain trims per-mode level.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1280-L1313",
+          "resource": "repo://plugin/include/ChainBlock.h#L1286-L1319",
           "version": "repo-lines-v1:sha256:1a448d0dcd0b1a432b9e4e2e9297facc1f613953adc81a343ad019b88ee0fbeb:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliMmQ5YTVlZDkxZmU2NGUwMjE5YTk3YTY1Yjc2ZTgyZjAwYTlhYTAyMGI4ZDIxMjllODdiOGY4Y2E1OGY0NTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE1YzY5Nzg3NmFiNmZlNDc5OTNiNzFiN2I0YjEwYWU5NWJjNjY2N2Y4MzdmNGU2NmEyYmYwZmI3YzliM2Y4NjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhNThhMGE0NmMyMTczZGYzZDY1OGI5ZDQ4ZWZhM2MyOGQ3OGI0MTVmMjllMmRkYTJhNGQwMzhhMDNiODE5OGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY3YjAxMDg2M2FlZTQ4OTRjZjNhNGY3N2VmOTA2ZDMzMzAxNzI0OGZkZDZhODkwMzMyNzA0MTY1ZWE5N2ViNzkifQ"
         }
       ]
     },
     {
       "id": "claim_3705cbfcf618472b932f2c7ec810ec21",
-      "statement": "Rack Delay UI: 7-button mode line 24k/Vint/T1/T2/T3/2x/PP plus the mode-cycle control (display-only categories Normal/Modulated/Comp); 77 TESTs in test/src/rack_delay_tests.cpp cover golden digest, isolation, pairwise distinctness, bounded/finite, PP click-free, and the clamp+name table (kNumModes==9 pin at :2469); the default Time2=513 ms base law is unchanged.",
+      "statement": "Rack Delay UI: 6-button mode line 24k/Vint/T1/T2/T3/2x (the PP toggle was removed 2026-12-13, commit e88b6ab0 — the tapF_ infrastructure was deleted and rackDelayPingPong stays settable via saved states) plus the mode-cycle control (display-only categories Normal/Modulated/Comp); 81 TEST declarations in test/src/rack_delay_tests.cpp cover golden digest, isolation, pairwise distinctness, bounded/finite, PP click-free/constant-power/default-topology/attack gates, and the clamp+name table (kNumModes==9 pin at :2508); the default Time2=513 ms base law is unchanged.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:ed841950655b0fbad2e62ace8f7aa462bacbb58b07a32aaf0fa44236c4143d50"
+          "version": "repo-file-v1:sha256:e6a72e1f3aee5258a85ba7501b8b3edb46a4a4042932cc6bef572b2f8dd4e3b0"
         },
         {
-          "resource": "repo://test/src/rack_delay_tests.cpp#L2469-L2469",
+          "resource": "repo://test/src/rack_delay_tests.cpp#L2508-L2508",
           "version": "repo-lines-v1:sha256:e9e882318fd769a5b9a9e9b367bf0413feeaf9cf3b9831876e76669681e03b3f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTllODgyMzE4ZmQ3NjlhNWI5YTllOWIzNjdiZjA0MTNmZWVhZjljZjNiOTgzMTg3NmU3NjY2OTY4MWUwM2IzZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTllODgyMzE4ZmQ3NjlhNWI5YTllOWIzNjdiZjA0MTNmZWVhZjljZjNiOTgzMTg3NmU3NjY2OTY4MWUwM2IzZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTA5Y2MxYTVjZWEyYWUzMjUxMTI3YjY2MTZkNGRjZjFmMWIwY2Q3ZTcwMTAyZDQ2MjdiMTgwOGQ3NzY2MWVjNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2M3MzZmZjczOThkZGUzMGQ3YjZhZGJmMmNlZDUxOGFlMjE3OThiNGJlYzExZTUzNTFmZjI4ZmY0MDIzY2Q1ZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_baa341b6f1344b8faaec4e136e6b8690",
+      "statement": "RackDelay's ping-pong (rackDelayPingPong 0/1, UI-hidden since 2026-12-13 commit e88b6ab0, engine law intact) routes the summed taps' MID hard-L/hard-R once per ring-wrap period with an equal-power cos/sin glide (kPpQuarterPi) and endpoint-exact snap, OUTPUT-ONLY — feedback reads pre-routing post-quant taps (routing inside the loop cost −6 dB per recirculation); a ppArmed_ latch phase-seeds the flip counter to ppPeriod_/2 so flips land between arrivals ((k+0.5)T); the mono law stays alternate-repeat polarity inversion (hard-L/R is impossible in a 1ch buffer); PP-on replaces the static crosstalk law including Drift's 10%; PP-off is bit-identical (digest 0x59C46B7D). The original L/R swap law was a no-op in the default dual-mono topology (input folds to ½(L+R) before the chain; measured PP-on/off NRMSd 0.011) — replaced by this law in commit 9420f790.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/rackdelay/WetDelayBuffer.h#L343-L343",
+          "version": "repo-lines-v1:sha256:242146b90d9084b50dd86d69c1b8a633081fad856c26eec5fb57d45149a49534:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQyMTQ2YjkwZDkwODRiNTBkZDg2ZDY5YzFiOGE2MzMwODFmYWQ4NTZjMjZlZWM1ZmI1N2Q0NTE0OWE0OTUzNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjQyMTQ2YjkwZDkwODRiNTBkZDg2ZDY5YzFiOGE2MzMwODFmYWQ4NTZjMjZlZWM1ZmI1N2Q0NTE0OWE0OTUzNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjgzNmM0Y2UxZDFlMjhhM2QwMzVkMDFmNDc1ODUwZmUxYzY1NTBlNjJmYWI5OGI1YmI1ZmU1OWZmYmY4NDBlOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzFjZDE3OGYzNzVkMjE0NTMxNWQ3YTZjZTlkMDgwNGM5NjY2NTQ5NjczNjdlYzA3ZWZjY2Y4NWU5NGY2OTFkYyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp#L206-L213",
+          "version": "repo-lines-v1:sha256:c78cd43316be4aafb92882fcbd8f023b74f81309520a0508ab5d6aec474fc382:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI3NGZjNWE3MWZhYmExYmQwODBiYjM0YTE3NjVkMjIzMzJhNTljZWI2OTZkZjE3NzVlZGRjYmNiMDlmZGViZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg0OTIxYmU2MWEzYjk0OGQzZDg2NzI5N2NhYzllNTUyZGUxN2I0MjY5ZDYxYjcwNDg1ZmM0NmFmMDk3NTU3MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDI1ZTBmNWI5NWU1ZWU4YmY4MmMxNjAxMzExOTE2NDM1ZjEzMWU4NWVhYjIyMDVhNzQzZDRiN2Q1YTQ4MjM4NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmZmNzRlZTUwYjZlNDc2OTQ2ZGFmM2YxYjIyYmU5YzcyZjk3NDNlMGRiMTA0ZTM1MzVmMmViYTM0MWNmM2VlYSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp#L354-L370",
+          "version": "repo-lines-v1:sha256:515d08902eb63c5be2f71ea33838253403060d047791b6d8b2823cacf0cc35bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQwMGI0MTA3ODNiOTE4ODBkZDZkYjRkYzJlYjQ1M2JlZTU1ZTJkYjlhOTU5NWVhMzJjNWUyYzFjNWVkMjQ0NjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNDgwY2I5YTNhYmQ0Y2UzNjRlNWJiMGUzZTZkMjc0NGE1ZjI5MWZhNDExYzljNmFiZmYyODIxYzNmMWJlNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyZDJkMGZkYmE5MjM3ODZkN2VjMTEzNDkyNTM0ODhhMDZkYzM5ZTVkYTRkMTk4MGY0YTI5NjQ0NjgwZGE1MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjhhMWY0YjI1YWNiZGUwYWY2YzA2NGE2ZTA3OThlY2M3MGI2OGMzMTc5OTU5YjU1Yzg3MTg1MDkyZDEzYjgyMGYifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/rackdelay/WetDelayBuffer.cpp#L573-L595",
+          "version": "repo-lines-v1:sha256:44d6dfa0b5bafade44f8c13fc3a903109c6be78b2200a49f94fb1d7247996c91:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MTMzOWQxOWU2NWViMWIxM2RjZDZlY2RmZWFhNjk0OTc3OWVhMDJjZTg2OTVmNjM2YmEwZTUwMTdiOTdiMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA3YjQ0OTA5MzY0ODg4YTVlY2NiZmJkZWQyOGM2Y2NmYWRmNzMxNmYxYzkxOTc3N2NmY2RlNjAxM2FiNTUxNDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEzYTYyN2ViNzUxZDUyOTdhYTFjYzk2NDM4NTc4MGM5MjVlYWU5N2IyMmRlYmYwODlhMjZiYzk3NmM3Y2RmM2UiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlZmQ0MzU5MjFlZTE4YjRkMGNlYzY4OGI1NmE4NjJlODNhOWZiYjhjMDY0NTdmODRkOTI5ODgxM2MyNTNlZjEifQ"
+        },
+        {
+          "resource": "repo://test/src/rack_delay_tests.cpp#L2664-L2664",
+          "version": "repo-lines-v1:sha256:de25629aa4d37e17782341be5c1aa52ddfd21911d13955ba47d312405ec370bc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUyNTYyOWFhNGQzN2UxNzc4MjM0MWJlNWMxYWE1MmRkZmQyMTkxMWQxMzk1NWJhNDdkMzEyNDA1ZWMzNzBiYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUyNTYyOWFhNGQzN2UxNzc4MjM0MWJlNWMxYWE1MmRkZmQyMTkxMWQxMzk1NWJhNDdkMzEyNDA1ZWMzNzBiYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmZjOWFmMTZmNGQwNGY4ZjhiMDgyZDMzYjYwM2VhNTgzOWM5MTEzNTA1Y2NhY2EwNmJlYzJkNjMzYmQ5OTEzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTgyMjRjZDlkYWI2Y2NlY2ViMjA5YzQwYzFmNjM3OGE3OWQ5N2YyOGRjNjc1MDAwZGMxMzA5ZWQzYWRiMDE0MyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-13T22:54:12.982Z"
+    "at": "2026-12-14T04:09:27.739Z"
   }
 }

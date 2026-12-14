@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Tape Echo"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-14T01:57:30.796Z" }
+generated: { by: "pi", at: "2026-12-14T04:09:27.739Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T01:57:30.796Z
+    at: 2026-12-14T04:09:27.739Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -56,7 +56,7 @@ spine.
 
 The treble corner spans **3 kHz → 0.22·sr** — sample-rate aware and
 FULLY reachable: `poleCoef(3000.0 + max(0, 0.22·sr − 3000)·treble, sr)`
-(TapeEcho.cpp:276-284), while `poleCoef` clamps its input to 0.24·sr
+(TapeEcho.cpp:276-286), while `poleCoef` clamps its input to 0.24·sr
 (:15). Pre-fix, the old fixed span (3000 + 40000·treble) rode past that
 clamp from treble ~0.19/0.21/0.50 at 44.1/48/96 kHz — at 48k the top
 ~79% of the knob travel was **bit-dead** (dead above ~21%). Pinned by
@@ -123,30 +123,47 @@ Laws that hold for the whole wave:
 - **User-facing naming rule:** tooltips/help blurbs carry no third-party
   product names (Pump describes "a classic compandor-style comp cell").
 
-## Ping-pong toggle (2026-12)
+## Ping-pong toggle (2026-12 — UI-hidden, law intact)
 
 `tapeEchoPingPong` (0/1; engine `Params::pingPong` appended AFTER mode —
-positional packer order `[..., width, detune, mode, pingPong]`),
-mirroring the RackDelay PP law adapted to the tape wet sum:
+positional packer order `[..., width, detune, mode, pingPong]`).
+**Status: the PP strip toggle was REMOVED on 2026-12-13** (commit
+`e88b6ab0`, product call pending character tuning — the strip is back to
+H1/H2/H3/Rev/Sync); the engine law, carriers, save/load, preset keys, and
+all PP tests stay intact, and a saved project with PP=1 still bounces.
+Defaults stay 0 everywhere.
 
-- **Stereo:** the ECHO component routes between hard-left and hard-right
-  per repeat period. Period = the LONGEST ACTIVE head's base delay
-  (mask-driven, recomputed per block — TapeEcho.cpp:486-500; 270 ms at
-  H1-only, 742.5 ms with H3 on at defaults). The flip gain glides
-  endpoint-exact with `kPpGlideMs = 5.0` / `kPpSnapEps = 1e-4` (the
-  RackDelay WetDelayBuffer constants, TapeEcho.cpp:59-60), and the wet
-  sum becomes `wetL = (1-g)·echo + rev·vL + bedL` /
-  `wetR = g·echo + rev·vR + bedR` (:503-521): with PP on the echo
-  IGNORES `echoPan` (the bounce IS the side routing), while the reverb
-  return and noise bed keep their pans.
-- **Mono:** per-period polarity inversion on the feedback WRITE path
-  (`fb *= ppMonoSign_`, |sign| ≤ 1 so loop gain is unchanged, click-free
-  by construction, :523-538).
-- **Identity + orthogonality:** PP-off is bit-identical to the pre-PP
-  engine (digest-verified by `TapeEchoPingPongTest.OffIsGoldenDigest`);
-  PP state resets in `reset()` (:621-628) AND on the mode-change edge
-  (the bounce restarts hard-left, keeping mode toggles click-free); PP is
-  orthogonal to all 9 modes.
+**The law (post defect-fix, commit `9420f790`):** the ECHO component
+routes between hard-L/hard-R per repeat period. Period = the longest
+ACTIVE head delay **locked to the actual detuned read rate** (the nominal
+cadence slipped +8.1 ms/generation under detune accumulation and parity
+skipped at ~gen 30 — the limp bounce; TapeEcho.cpp:493). The flip gain
+glides with `kPpGlideMs = 5.0` / `kPpSnapEps = 1e-4` (:59-60) under an
+**equal-power cos/sin** law — the as-shipped linear (1-g)/g crossfade
+dipped −4.5 dB per flip (the amplitude pumping; wet sum :814-815 vs the
+non-PP constant-power pan :819-820). A `ppArmed_` latch **phase-seeds**
+the counter to half a period (:506-514) so every flip lands at (k+0.5)T —
+in the gap BETWEEN arrivals (flips landing on arrivals swept each note's
+attack across both ears, 81-88% split — the chopped/staccato/gated
+signature); re-armed by `reset()` (:133/:174), the mode change (:237),
+and PP-off. With PP on the echo IGNORES `echoPan` (the bounce IS the side
+routing); the reverb return and noise bed keep their pans. **Mono:**
+per-period polarity inversion on the feedback WRITE path
+(`fb *= ppMonoSign_`, |sign| ≤ 1 so loop gain is unchanged —
+:681-683). PP-off is bit-identical (digest-verified); PP is orthogonal to
+all 9 modes.
+
+**Measured context findings (round 3 — motivated the product call):** PP
+is a MONO-CHAIN-MODE feature — in stereo/dual-lane chain mode each lane
+gets a 1ch buffer and no image bounce is possible (0.0 dB interaural).
+The dry-dominance trap: the chain mix law is `dry·(1−m) + wet·m²`, so at
+the factory mix 0.5 the wet is only 25% — echoes sit −6..−9 dB under the
+centred dry and the bounce reads as ≤3 dB image wobble; audition at
+mix ≥ 0.75. Character options parked for the re-enable decision
+(measured): glide length 10-20 ms; ghost-spread endpoints θ∈[30°,60°]
+(−1.2 dB opposite-ear ghost); short-period floor ≥90-120 ms (the ~46 ms
+glide settle wobbles below T≈90 ms: dominance 0.898 @ T=40 ms, 0.662 @
+T=10 ms); bed/reverb glide-following; echoPan-biased endpoints.
 
 ## UI
 
@@ -157,24 +174,26 @@ mirroring the RackDelay PP law adapted to the tape wet sum:
   cells** (`plugin/ui/views/gallery/EffectParams.cpp:172-181`, params
   arrive via `paramsFor()` :69).
 - Node strip: tapeEcho rides the **srStrip band family**
-  (NodeView.cpp:1634-1643 — shared with springReverb / oceanReverb /
+  (NodeView.cpp:1628 — shared with springReverb / oceanReverb /
   fetCompressor / studioCompressor / rackDelay / rackreverb). The strip
-  carries SIX toggles — H1 / H2 / H3 / Rev / Sync / **PP** (button slots
-  tapA-tapD + tapeSync + tapE, non-inverse, lit at ≥ 0.5;
-  NodeView.cpp:2041-2053) — plus the mode-cycle button and the mode line
-  leading with `modeName()` (modeTable entry NodeView.cpp:3823-3825;
+  carries FIVE toggles — H1 / H2 / H3 / Rev / Sync (button slots
+  tapA-tapD + tapeSync, non-inverse, lit at ≥ 0.5;
+  NodeView.cpp:2038) — plus the mode-cycle button and the mode line
+  leading with `modeName()` (modeTable entry NodeView.cpp:3816;
   per-mode blurbs in the `te[]` table :270). The mode menu shows the
   display-only family columns (Standard / Transport / Character) with the
-  true mode int on each item.
+  true mode int on each item. The **PP toggle came off the strip on
+  2026-12-13** (commit `e88b6ab0`, product call pending character tuning)
+  — see the ping-pong section.
 - **Preset bar:** the tapeEcho branch of `refreshModeLine` reveals the
-  four preset buttons itself (:2071-2084 — the shared reveal branch never
+  four preset buttons itself (:2065-2080 — the shared reveal branch never
   sees it); factory presets Fresh/Vintage + user presets persist via
   `tapeEchoPresets.json` (full contract on
   [presets-persistence](presets-persistence.md)).
 
 ## Tests
 
-**29 TESTs** in `test/src/tape_echo_tests.cpp` (moved out of
+**32 TEST declarations** in `test/src/tape_echo_tests.cpp` (moved out of
 `rack_delay_tests.cpp` in the 2026-12-12 wave-3 suite split):
 
 - Legacy law tests ×9: `TapeEchoDetuneTest` ×4 (default bit-identical,
@@ -183,7 +202,7 @@ mirroring the RackDelay PP law adapted to the tape wet sum:
   ×2 (return audible/decays/live, default tank decays for seconds not
   milliseconds), `TapeEchoToneTest` ×1 (`TrebleKnobIsLiveAtEveryStep`
   :432), `TapeEchoWidthTest` ×1, `TapeEchoNoiseTest` ×1.
-- Mode-wave battery `TapeEchoModeTest` ×12 (:600-1196):
+- Mode-wave battery `TapeEchoModeTest` ×12 (:600-1147):
   `StandardGoldenDigestPinned` (:600 — the `0x528B23C4` FNV-1a pin),
   `StandardDigestSurvivesModeCycling` (churn isolation),
   `AllModesPairwiseDistinct` (36 pairs, min nrmsd 0.0841),
@@ -193,12 +212,15 @@ mirroring the RackDelay PP law adapted to the tape wet sum:
   `ModeEntrySeedMirroredThroughCarrier`, `ModeTrimTableIsSurgical`,
   `ModeLevelParityAtFactoryDials` (±3 dB band), `ModeChangeIsClickFree`
   (maxJump gate 0.1511), `FactoryPresetsSeedsApplyAndRender`.
-- PP battery `TapeEchoPingPongTest` ×8 (:1372+): `OffIsGoldenDigest`,
+- PP battery `TapeEchoPingPongTest` ×11 (:1372-1856): `OffIsGoldenDigest`,
   `EngineClampsToZeroOne`, `OnMovesStereoSides`,
   `BouncePeriodIsLongestActiveHead`, `FlipIsClickFreeAndBounded`
   (maxJump 0.0960), `MonoInvertsFeedbackWithLoopGainUnchanged`,
   `CarrierRoundTripDefaultsAndClamps`,
-  `ModeChangeWithPPStaysClickFreeAndOrthogonal`.
+  `ModeChangeWithPPStaysClickFreeAndOrthogonal`, plus the defect-fix
+  gates `FlipEnergyParityIsConstantPower` (:1663),
+  `FlipCadenceLocksToDetunedReadRate` (:1744), and
+  `AttackLandsOnSettledEar` (:1856) — each proven to fail on the old law.
 
 **Deterministic-render discipline:** the spring tank is TIME-SEEDED, so
 every digest/deterministic render MUST call `fx.reseedSpring(0x5EED1234u)`

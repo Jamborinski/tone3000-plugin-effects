@@ -2,15 +2,17 @@
 type: "Reference"
 title: "Rack Delay"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-13T22:54:12.982Z" }
+generated: { by: "pi", at: "2026-12-14T04:09:27.739Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T22:54:12.982Z
+    at: 2026-12-14T04:09:27.739Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-049a1a9d6c7ec69906f355f6
     resource: repo://plugin/include/effects/rackdelay/RackDelay.h
+  - id: openwiki-source-2ed73ffcbf62e8042da9452a
+    resource: repo://plugin/include/effects/rackdelay/WetDelayBuffer.h
   - id: openwiki-source-e6ddc64cd6088d75af275ee4
     resource: repo://plugin/src/effects/rackdelay/RackDelay.cpp
   - id: openwiki-source-616d339e56c3fefe8c1e8815
@@ -36,9 +38,12 @@ crosstalk, and one-pole tone stay; modes only reinterpret that chain.
 ## Strip & controls
 
 - **3 taps** (T1/T2/T3) + an **18-knob 2×9 layout** and the **mode line
-  of 7 buttons**: 24k / Vint / T1 / T2 / T3 / 2x / **PP**, plus the
+  of 6 buttons**: 24k / Vint / T1 / T2 / T3 / 2x, plus the
   mode-cycle control (categories Normal / Modulated / Comp are
   display-only grouping, per the OceanReverb column-menu precedent).
+  The **PP toggle came off the strip on 2026-12-13** (commit `e88b6ab0`,
+  product call pending character tuning; the `tapF_` slot it used was
+  deleted) — see the ping-pong section below.
 - Defaults: **Time 2 = 513 ms** under the base law
   `lround(10 + 1490·p)` — T1 270 ms / T2 513 ms / T3 743 ms, Fb 30 %,
   Depth 5 %.
@@ -71,11 +76,12 @@ untouched, so presets load identically:
 Every mode's stages are **hard-skipped** when inactive — skipped exactly,
 never multiplied by 0 — so `kStandard` renders the pre-mode-wave chain
 bit-identically. The golden digest pins it:
-`kStandardGoldenDigest = 0x59C46B7D` (`test/src/rack_delay_tests.cpp:2274`,
-asserted by `StandardGoldenDigestPinned` at `:2360`, and re-checked
+`kStandardGoldenDigest = 0x59C46B7D` (`test/src/rack_delay_tests.cpp:2313`,
+asserted by `StandardGoldenDigestPinned` at `:2399`, and re-checked
 after each non-standard mode returns to 0 — mode isolation,
-`:2392-2410`). Ping-pong-off Standard must also equal the golden digest
-(`PingPongOffStandardIsGoldenDigest`, `:2483`).
+`StandardDigestSurvivesModeCycling` at `:2410`). Ping-pong-off Standard
+must also equal the golden digest (`PingPongOffStandardIsGoldenDigest`,
+`:2522`).
 
 ## Entry fidelity seeds (live change only)
 
@@ -94,22 +100,54 @@ preset, and re-selecting the same mode never fires it.
   `VintOffClickLandsHiFiSetWithKnobCoherence` (knob coherence).
 - The Vint latch keeps working **unchanged in every mode**.
 
-## Ping-pong (PP button — a param, not a mode)
+## Ping-pong (a param, not a mode — UI-hidden 2026-12-13)
 
-`rackDelayPingPong` (0/1, default 0) is a separate parameter: **stereo**
-flips the summed taps' L/R sides on each ring wrap (`stereoFlip`,
-`WetDelayBuffer.cpp:191-209`); **mono** applies the mono law — repeats
-alternate polarity, the classic mono ping-pong feel
-(`WetDelayBuffer.cpp:339-345`). Toggling is crossfaded click-free
-(`kPp*` constants, `WetDelayBuffer.h:340`), and PP-on **replaces** the
-static crosstalk law (`RackDelay.h:197-204`) — including Drift's 10 %.
+`rackDelayPingPong` (0/1, default 0) is a separate parameter. **Status:
+the PP strip toggle was REMOVED on 2026-12-13** (commit `e88b6ab0`,
+product call pending character tuning — the `tapF_` slot infrastructure
+added for it in `d3fbade5` was deleted); the param remains a full carrier
+settable via saved states, and the engine law below stays intact for the
+re-enable decision.
+
+**Root cause of the "PP does nothing" report (measured):** the original
+swap law (summed taps exchange L/R on ring wrap) was a mathematical NO-OP
+in the default topology — the mono chain folds stereo input to ½(L+R)
+dual-mono BEFORE the chain (`Processor.cpp:2487-2500` area), so swapping
+equal channels changes nothing (PP-on/off NRMSd 0.011); in stereo chain
+mode each lane gets a 1ch buffer and the mono law is perceptually nil.
+PP was only ever audible on a merged Tail lane of a stereo rig.
+
+**Current law (Option A, product-approved, commit `9420f790`):**
+**stereo** routes the summed taps' **mid** HARD L / HARD R once per
+`ppPeriod_` (the ring-wrap period, `WetDelayBuffer.cpp:573-595`) with an
+equal-power cos/sin glide (`kPpQuarterPi`, `WetDelayBuffer.h:343`;
+`theta = ppFlipGain_·kPpQuarterPi`) and the endpoint-exact snap
+(`kPpSnapEps`). Routing is **OUTPUT-ONLY** — routing inside the feedback
+loop cost −6 dB per recirculation (parity ratios decayed 0.4901→0.1361→
+0.0388, ×0.25/gen); feedback reads pre-routing post-quant taps. A
+`ppArmed_` latch (`WetDelayBuffer.cpp:206-213`) phase-seeds the counter to
+`ppPeriod_/2` so every flip lands at (k+0.5)T — **between** arrivals —
+keeping note attacks on a settled ear (re-armed by `resetModeState()` and
+PP-off). **mono** keeps the alternate-repeat polarity-inversion law
+(`WetDelayBuffer.cpp:354-370`; hard-L/R is physically impossible in a
+1ch buffer — honest but subtle, a future-round candidate). PP-on still
+**replaces** the static crosstalk law including Drift's 10 %.
+
+**Gates:** `PingPongFlipIsConstantPower` (per-generation parity spread
+0.0096 < 0.02), `PingPongBouncesInDefaultChainTopology` (full-path NRMSd
+in the DEFAULT topology — the gate that would have caught the original
+no-op; post-seed L 0.252 / R 0.223), `PingPongAttackLandsOnSettledEar`
+(opposite-ear attack share < 0.05 every generation),
+`PingPongOffStandardIsGoldenDigest` (PP-off bit-identical, `0x59C46B7D`).
+Each new gate was proven to fail on the old law.
 
 ## Per-mode level parity (wrapper-side)
 
 Mode level parity is a **wrapper-side** law, never an engine change:
 `ChainBlock` holds `kRackDelayModeTrimDb[RackDelay::kNumModes]`
-(`ChainBlock.h:1280`) applied through a smoothed gain
-(`ChainBlock.h:1313`), so engine renders stay digest-pinned while the
+(`ChainBlock.h:1286`) applied through a smoothed gain
+(`rackDelayModeTrimGain`, `ChainBlock.h:1308`; `processRackDelayModeTrim`
+`:1315`), so engine renders stay digest-pinned while the
 chain trims per-mode level.
 
 ## De-branded history
@@ -121,11 +159,12 @@ genericized in code comments and UI strings alike — brand-free wiki law).
 
 ## Tests
 
-**77 TESTs** in `test/src/rack_delay_tests.cpp` — all `RackDelayTest`
-families (RackDelay + RackDelayMode): golden digest, per-mode isolation,
+**81 TEST declarations** in `test/src/rack_delay_tests.cpp` — all
+`RackDelayTest` families (RackDelay + RackDelayMode): golden digest, per-mode isolation,
 pairwise distinctness across all 9 modes, bounded/finite at max
-drive+feedback, PP click-free/endpoint-exact, mode clamp+name table
-(`kNumModes == 9` pin, `:2469`), and the Smooth restore semantics.
+drive+feedback, PP click-free/endpoint-exact/constant-power/default-topology/attack
+gates (`:2522`, `:2664`, `:2730`, `:2792`), mode clamp+name table
+(`kNumModes == 9` pin, `:2508`), and the Smooth restore semantics.
 After the 2026-12-12 wave-3 suite split the TapeEcho family lives in
 `test/src/tape_echo_tests.cpp` and the JuneChorus families in
 `test/src/junechorus_tests.cpp`.

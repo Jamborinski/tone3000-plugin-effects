@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:39551095d221da9718dd3d94b4466b8db41e328041e9f3b9eb846dde15bb55c8",
+  "pageVersion": "sha256:f12ac6386f36246c978855aaff739cde40f751e78815ea02cce756e5e0790099",
   "claims": [
     {
       "id": "claim_0203392068fa4c32ac41a7fc4f61ddde",
-      "statement": "EffectKind::TapeEcho: engine plugin/include/effects/tapeecho/TapeEcho.h runs the house tape stack (tapeCoreStep saturation, 3-LFO wow model, hiss bed, soft-clip LUT — cited by Studio Delay's Tape-family modes and BbdDelay's variants) with a parallel SpringReverb tank for the metallic character; 10-knob gallery face with node-strip params via paramsFor() (EffectParams.cpp:69/:172-181 — the 2026-12 mode axis and PP toggle stay OFF the face, riding the node strip's mode menu + PP strip toggle instead; all 0..1 fraction knobs except Age, a 3-detent 0/1/2 New/Used/Old scale; Noise is the 10th param riding the node strip on the full tile, the 6-col face has 9 effect cells). Wave-1 treble law: the treble corner spans 3 kHz → 0.22·sr rate-aware and fully reachable (poleCoef(3000 + max(0, 0.22·sr − 3000)·treble), TapeEcho.cpp:276-284, clamp at 0.24·sr :15); pre-fix the fixed span rode past the clamp from treble ~0.19/0.21/0.50 at 44.1/48/96 kHz — the top ~79% of the knob bit-dead at 48k.",
+      "statement": "EffectKind::TapeEcho: engine plugin/include/effects/tapeecho/TapeEcho.h runs the house tape stack (tapeCoreStep saturation, 3-LFO wow model, hiss bed, soft-clip LUT — cited by Studio Delay's Tape-family modes and BbdDelay's variants) with a parallel SpringReverb tank for the metallic character; 10-knob gallery face with node-strip params via paramsFor() (EffectParams.cpp:69/:172-181 — the 2026-12 mode axis rides the node strip's mode menu; the PP toggle was removed from the strip entirely on 2026-12-13 — all 0..1 fraction knobs except Age, a 3-detent 0/1/2 New/Used/Old scale; Noise is the 10th param riding the node strip on the full tile, the 6-col face has 9 effect cells). Wave-1 treble law: the treble corner spans 3 kHz → 0.22·sr rate-aware and fully reachable (poleCoef(3000 + max(0, 0.22·sr − 3000)·treble), TapeEcho.cpp:276-286, clamp at 0.24·sr :15); pre-fix the fixed span rode past the clamp from treble ~0.19/0.21/0.50 at 44.1/48/96 kHz — the top ~79% of the knob bit-dead at 48k.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h",
-          "version": "repo-file-v1:sha256:bd8fa3862bf9759b0e4f7a30fa42cc8d3087f64cff9c4fe20ff3677a22d3f628"
+          "version": "repo-file-v1:sha256:7ac826499c29bac41dab4bd1d52666925a6f6be5ff321cb171fb0ecc67991e0c"
         },
         {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L276-L284",
-          "version": "repo-lines-v1:sha256:7d03d5f7a8e10a1fbfb0bd4d08664794ae87198df78a0a312073be7330166cf2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZjNjhjMDM1NzExM2VhMDgyMzc3Mjc2NmRlNjExNTQ1ODRkMTZmOGRjODgzZmJiMjVmOGQ5MmI4NmI0MjJkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmUzMjlkODI5NTA0MzNhZTI1ZTZjOTc1ZTMyYWZjMTk2Mjc0YTVkNTJjODA2ODg1N2QzYmZjODlkYTYwZWNkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmZiYjY1YzlkY2Y1MjAyZWFkNGFjMTE1M2E4NmRhNzUzOWQ1NTIyZGY4OTJmNDQ2MzBiMGI1MjM4NmRlMDgxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzM5MTFjODFiMjljMzkyYjQwNTE1MmRiYWE4NzdhOWVhMjEzN2U1MzE0YWEwZWQ4Y2IyOTk1ZDVkYjllMmQ0NSJ9"
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L276-L286",
+          "version": "repo-lines-v1:sha256:22e2e2e9f248a8100ed558aa16ac35b2e506b04e715d24dbb23b58fc6d7ba825:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwODAzOTlhNjE0MjY0M2QzN2M2MmZjMjE3NWJmOTJhZDMyZWYyYWUzYTUxYThiNmE5OWE3NjdmYjJlZjljMGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlMzI5ZDgyOTUwNDMzYWUyNWU2Yzk3NWUzMmFmYzE5NjI3NGE1ZDUyYzgwNjg4NTdkM2JmYzg5ZGE2MGVjZGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRjNDUyMGUzY2E1OTI5NjYwMmQxYzQ5NmNlNGY2MWU3NWM1ZmQ4Y2E2OWMwZGY2ODQ5NzRjNzNjODgwZDk3MjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMzOTExYzgxYjI5YzM5MmI0MDUxNTJkYmFhODc3YTllYTIxMzdlNTMxNGFhMGVkOGNiMjk5NWQ1ZGI5ZTJkNDUifQ"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L172-L181",
@@ -33,7 +33,7 @@
           "version": "repo-lines-v1:sha256:127c9a564355b3e7411ba5c226750223c5df2390f6f4ef4e50a3cfc32a17fb26:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMxNDZmMWZjODEyMGE5MThhMGE3NTNmYTk4MGFkYzA5ODNhNWQ5M2RkZTAxMWE3NmJkNDVlYWZkMjMxYzFmMTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlZjg1ZjAwZGY1ZDllZjcxMzQ0YjZiNThmOTBjOWI3NmMxNWVmODliMzhmODU2NGVmODQxOWMwYThmYTc0MGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlYzQ3ZDMwNmI2MDkwMmRlZjRhMzRlZGQ3NDk5ODc5NTQ1YzFmZGM0MzRjMDYyZjdlZGRjZWIzM2ZjYTIxMTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY5ODMxZjQ0ZDRkZWY3Nzk5YmM5NWM2YjlkMTI1ZDc5MGY3OGMwOTdjZWE4ZGQ1NTBhZmQ5NmU2NmU0MDRhZDMifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1634-L1641",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1628-L1635",
           "version": "repo-lines-v1:sha256:540e3df536af0588babd202165ff7adfed95e8496fff1adb213f8cd6b5713102:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODI1YWI2YTcyOTZlYzRlMjJkZTA4ZjIwYzA3NzUyYjQ3NTIwODg3YTYzMDQ1ODIxOTZkYWUxZWUxYzQxOTRkMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDYxYmE5YTg3ZTYzZTQwOTg1N2UxMGY5ZDY5NDEwYmNlNTY5NWE1MTY1MGM4MjIwYjEzODJjYjRhNGE4MDMzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDA1ODk0Zjc2MDdjOTgwMjYwY2NjZmMxMTIxOTRiZTY3OTE3YjZmNzQ1OWI4MTQzNGE0YTQzZTU4NDA0NmQ5YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWQ2Y2I2NmM4YjRjYTUwMzY2NTE4YjZiMTcwMjg3MzMxNjgwM2Y0ZDEyZjA2ZGI5ODYyMzY1YjBkYThmMWNmMSJ9"
         }
       ]
@@ -43,7 +43,7 @@
       "statement": "TapeEcho::Mode is an append-only save contract (tapeEchoMode int 0..8, kNumModes = 9): Standard/Warped/Doubler/Dirty/Chrome/Spliced/Pump/Clean/Warm; index 3 was kBurning in the pre-ship draft and is renamed kDirty at the SAME index (save-safe — nothing ever shipped or persisted a tapeEchoMode); display names and menu families (Standard {0,7,8} / Transport {1,2,3} / Character {4,5,6}) are display-only via the modeName() table and never part of the contract. Mode 0 renders the pre-wave engine bit-identically, pinned by golden digest 0x528B23C4; every mode stage is hard-skipped when inactive (whole-term branch swaps with the original code in the else path, never multiply-by-0), and per-mode level parity lives wrapper-side in kTapeEchoModeTrimDb under the surgical law (every entry exactly 0 or ≤ −3 dB; shipped table trims only Chrome at −4.0 dB) so engine renders stay digest-pinned.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1341-L1363",
+          "resource": "repo://plugin/include/ChainBlock.h#L1343-L1365",
           "version": "repo-lines-v1:sha256:c25346f361fff2bd8c35f5a4fb62827d9aa50b8247e1e8f249b22697cfdef076:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYjQ5NGM2NmZkYjZmZGU4MGQyYTQ3Mjg1MWRlZTgxNmYwOTVlZDFmMmUzYTFjYzAwMWZmZjQwNjNmYzY2ODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3YTVkYzUzNDdhZDdhNWZmNjhkMDg3YjA5ZjRmM2Q3MzBkYTZjMTFhZmU4ZTNjODU3ZmY2MTU5MTdhYmJhOTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MmY4ZWFkZThjYjE4MWQ0NWQwYTZmODlhZjU0Yzg4YWFkYTkwNzY1ZGRiOTFiYzMwNGFlMDk5OWQ0Y2I2ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhNzAyZmFhYjA2ZWVlZmJiYjY5MjVjMDRhY2JkZDA2OWJkMDUzNDBiNDA3YjgyZWViZGU3NWE5YjVjNjJmYzAifQ"
         },
         {
@@ -56,57 +56,61 @@
         },
         {
           "resource": "repo://test/src/tape_echo_tests.cpp",
-          "version": "repo-file-v1:sha256:43918d968e30b89a284c672bf0ddd0c53e87ced0b4f56a63ec11e2d117b95258"
+          "version": "repo-file-v1:sha256:e6a8b6fecf8f8518c3fc02c340d5bd1e35fc9e1a4d6847478f288789441b7520"
         }
       ]
     },
     {
       "id": "claim_aba640c287f845c4921c08c37b64b510",
-      "statement": "TapeEcho per-mode entry fidelity seeds fire only on the LIVE mode-change edge: setParams checks modeChanged against the lastMode_ latch (TapeEcho.cpp:218), applies applyEntrySeed (TapeEcho.h:148-208, the single source of truth mirrored by the ProcessorChain setter: Warped wow 1.0/age 1.0/input 0.7; Doubler rate 0.65/wow 0.3 with the head auto-set removed in tuning round 1; Dirty input 0.9/age 1.0; Chrome age 0/noise 0/treble 0.75/wow 0.1; Spliced age 1.2/noise 0.35/wow 0.4; Pump intensity 0.55/input 0.75; Clean wow 0.1/age 0/noise 0/hum 0/treble 0.65; Warm age 1.5/wow 0.45/treble 0.4/noise 0.25/input 0.75; Standard none), updates the latch AFTER the check (:237), and reset() re-syncs the latch; the restore funnel setParamsFromState (:420-424) pre-syncs lastMode_ before setParams so seeds never fire on state restore or same-mode reselect.",
+      "statement": "TapeEcho per-mode entry fidelity seeds fire only on the LIVE mode-change edge: setParams checks modeChanged against the lastMode_ latch (TapeEcho.cpp:219), applies applyEntrySeed (TapeEcho.h:148-208, the single source of truth mirrored by the ProcessorChain setter: Warped wow 1.0/age 1.0/input 0.7; Doubler rate 0.65/wow 0.3 with the head auto-set removed in tuning round 1; Dirty input 0.9/age 1.0; Chrome age 0/noise 0/treble 0.75/wow 0.1; Spliced age 1.2/noise 0.35/wow 0.4; Pump intensity 0.55/input 0.75; Clean wow 0.1/age 0/noise 0/hum 0/treble 0.65; Warm age 1.5/wow 0.45/treble 0.4/noise 0.25/input 0.75; Standard none), updates the latch AFTER the check (:239), and reset() re-syncs the latch; the restore funnel setParamsFromState (:422-426) pre-syncs lastMode_ before setParams so seeds never fire on state restore or same-mode reselect.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h#L148-L208",
           "version": "repo-lines-v1:sha256:e06626d76dbb15ebb4797a531510e1ffb058abfa27d0eb3bc96c2dc05a74c79b:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU0NjYxNTBjMjZiZWI2YjEwYTM5NjkyNjNjNGQyMDRlMmRjNzc3OTQwY2RlMmE0YTIxOGM2YzYyYmY2MTk1YTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjYTRlMmQ2ODMzZDgxMjJiMjM5YzdhYzMwYTMxMmI5Y2Q3Nzg0ZGY3NjliMjczYzMxNzVhZjIzYjBkMTEyMGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJmYzRlMzMyNTBhYjZhNDJmNWRmZmEyNzA4ZWJmZTBjM2Y3NjU5MmE5Mjc5YTExZmE2NDM2OGI0N2RmODQ2ZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkNGQ1YTkyZWZiYzc4ZDAwY2NhZGJhYjk2NzBkNjc1ZTE3ZDUzZjM3YmU2Y2VkNjAyZDlmZTg2NjVjMjRjZmEifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L218-L237",
-          "version": "repo-lines-v1:sha256:b10e0f0f5bcfba4fc581d9dfcbcfbe3687d8869cd60d73645cc56971466eb625:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0YzQxOWY4YmFjMTRkN2U0NTk4ZGFhOGYwYmUxODVmYjRmOGVlMjYyYzlhMGRkNmYxMDlhMTcwNTA3OGFkMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NWEwYTQ2NjE1ZWVmZGZlYzAzMTY2ZWM1NWIyOTgxMGI0NTU2M2FkZTA0MzVlYmNmMDYzOGQxMWVlNmJkYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZTNkMWZhYzkwNDAyNzliYTI3ZDRmYjRlMzk1MWQ2OGU1MTlmZTZiMmRmNmMzNzE2MTc0YzNjODA4MWM0MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNjM4MGU4YWQwOWM4NWQ0YmE0YTE3ODIwZjU3NmYxMDU3OTQ1OGQzNjIxOTE4YmU4ZDZlNWRmYWI0YjAyYTgifQ"
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L133-L174",
+          "version": "repo-lines-v1:sha256:203bd35dd43f1749ca82e3ce4bc6a57ef8f02364de722a594389c066d8b85b8d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmNTAzMjk4Y2I0NTM0ODYxMmMzMTA2NDlmZTUzNDdjYTk2NjIzNjc1NDk3OWZiMDU5MDY2OWEyNDdjNTJlNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzNTQ1MDNiNGU1ZDgwMDBiYzhiM2UzZmIwMmI2ZTA1NmZlODA2MWJmYmE2NWIyMTZjNDQxZmRiNmNkZmI4NzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFmMDUwYjcxZjU1MDU3OTU3MGUwMWE2ZTYwZTM3YWMyZGRhZWIxMWFiMGFjY2MxZWJkYmJlZjM3NTAyMjYxMzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhMDI4ZTFiMzRmYTc2OTczZjBlZmFkY2QyMDc5ZmI4OTU4ZjZhMWU0YzhhYmQ3YWEwYThiY2M0NDJhOWU5NGQifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L420-L424",
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L219-L239",
+          "version": "repo-lines-v1:sha256:bf0863f4056a600ee33d009189ea05fcdba8cccea9c67c16ac53f352e899aa64:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0YzQxOWY4YmFjMTRkN2U0NTk4ZGFhOGYwYmUxODVmYjRmOGVlMjYyYzlhMGRkNmYxMDlhMTcwNTA3OGFkMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3NWEwYTQ2NjE1ZWVmZGZlYzAzMTY2ZWM1NWIyOTgxMGI0NTU2M2FkZTA0MzVlYmNmMDYzOGQxMWVlNmJkYzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZTNkMWZhYzkwNDAyNzliYTI3ZDRmYjRlMzk1MWQ2OGU1MTlmZTZiMmRmNmMzNzE2MTc0YzNjODA4MWM0MzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlNjM4MGU4YWQwOWM4NWQ0YmE0YTE3ODIwZjU3NmYxMDU3OTQ1OGQzNjIxOTE4YmU4ZDZlNWRmYWI0YjAyYTgifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L422-L426",
           "version": "repo-lines-v1:sha256:ddfe7f1a35628efa71fab260383048a6d8b0aa711dea5ce69d69fa48c3d22e39:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRmMzUxMDhhYzE5MmFlNWMyOGM2ZjI0MjhjMDE4ZDc5ZGU4ZWY5ZWFmMzFiZjQ3OWRjMTU5N2FhNjU0ZjJiZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQzOGE1YzdjZmI3ZDYwMzc4Mzc1MzIzYWRiMDIyY2ExNjM3MTgyZjFhMGZjYWU5MGNiMDJmYjE0MDlkNmNjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTdmNjhmMGRmNzBhOTdkZTEyY2NhZjQ5OGJkYTZhMzRjODE2NGZmYjFhZTBkMzYyZmFiYmI3OGQ0ODA1MmJhZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTc5NTg3ZjdiNzY5NWY2MTUwODkyNWU0NWQ0NmU2MTE1OTRmZDEzN2IzZTY4NDMzYjdlZDY4YjQ1NGYwZjliZCJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L621-L628",
-          "version": "repo-lines-v1:sha256:6c358445e5a53edb82a5c5262fb5a98044e9681dbb9440312fd727a1b1804445:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDk1YjhjNWJmODYzNzQzNjcxZGVmM2Y2MzBlYjIzMmQ1OWE3YTYzNGEwNzBmYzQzNmVlYzM3YTg2NzRlNmMzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI2MmY2MGQ4NTkwYTU3OWNmNDZmOGQ2NzM3OGM0YzU3MmI5NjJjZWNjZGI5MGM3YTVmN2I0MmI5NjA3ODJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmU0MjNlMjE4ZDI0YWJiYjQwNWFmMmQ0ODI5YTYxMzNhNmU4YmNmZjE4Nzk5ZDFkMjkyZWZhNjIwYmY0OTc0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGMxYWZhYTY4MjhlMTU4YjQzZjViODcxNGM3Yjc0ZDc2ZDU5MDAzMTI0NzdmYTFjNDM1N2U1NDRjZGU4MmJiYiJ9"
         }
       ]
     },
     {
-      "id": "claim_30246f4d1eea4063a740e934fc87f637",
-      "statement": "The ping-pong toggle (tapeEchoPingPong; engine param pingPong appended after mode) routes the ECHO component between hard-L/hard-R per repeat period: period = longest ACTIVE head base delay (mask-driven, recomputed per block; 270 ms H1-only → 742.5 ms with H3 at defaults), the flip gain glides endpoint-exact with kPpGlideMs=5.0/kPpSnapEps=1e-4 (RackDelay constants), and the wet sum becomes wetL=(1-g)·echo+rev·vL+bedL / wetR=g·echo+rev·vR+bedR — the echo ignores echoPan with PP on while the reverb return and noise bed keep their pans; mono buffers apply a per-period polarity inversion on the feedback WRITE path (fb *= ppMonoSign_, |sign| ≤ 1 so loop gain is unchanged, click-free). PP-off is bit-identical to the pre-PP engine (digest-verified), PP state resets in reset() and on the mode-change edge (bounce restarts hard-left), and PP is orthogonal to all 9 modes.",
+      "id": "claim_b3eeccb9d995424c9946c3d97fcffb71",
+      "statement": "The TapeEcho ping-pong (tapeEchoPingPong 0/1; engine param pingPong appended after mode; UI-hidden since 2026-12-13 commit e88b6ab0 with engine law, carriers, and all PP tests intact) routes the ECHO between hard-L/hard-R per repeat period: period = longest ACTIVE head delay locked to the actual detuned read rate (the nominal cadence slipped +8.1 ms/generation — parity skipped at ~gen 30 = limp bounce; TapeEcho.cpp:493), the flip glides equal-power cos/sin with kPpGlideMs=5.0/kPpSnapEps=1e-4 (the as-shipped linear crossfade dipped −4.5 dB per flip; wet sum :814-815), and a ppArmed_ latch phase-seeds the counter to half a period so flips land at (k+0.5)T between arrivals (:506-514; re-armed by reset()/mode change/PP-off — flips on arrivals swept attacks across ears 81-88%, the chopped/staccato signature); the echo ignores echoPan with PP on while bed/reverb keep pans; mono inverts feedback-write polarity (fb *= ppMonoSign_, |sign| ≤ 1, :681-683). PP-off is bit-identical (digest 0x528B23C4); PP is orthogonal to all 9 modes; it is a MONO-CHAIN-MODE feature (stereo/dual-lane lanes are 1ch — no image bounce), and the dry-dominance trap (mix law dry·(1−m)+wet·m²: factory mix 0.5 → echoes −6..−9 dB under centred dry) motivated the product call; character options parked.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/tapeecho/TapeEcho.h#L137-L137",
-          "version": "repo-lines-v1:sha256:7d2e5de51253be3f30a8eab8d52228e41b3d7a7a2ce9318b602e4f8fe9f6c624:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2QyZTVkZTUxMjUzYmUzZjMwYThlYWI4ZDUyMjI4ZTQxYjNkN2E3YTJjZTkzMThiNjAyZTRmOGZlOWY2YzYyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2QyZTVkZTUxMjUzYmUzZjMwYThlYWI4ZDUyMjI4ZTQxYjNkN2E3YTJjZTkzMThiNjAyZTRmOGZlOWY2YzYyNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjAyZjVmNTJjN2RmOWEyZjA5ZTZjNTQ5MzVkOTYwODdjNDc0MWQ2Y2Y0ZDljMzIxNjYwOGIxMjJiYmRmZTBjNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQwODgxMjRkZWYzNTIzZWExMGM1Y2M2YzFmMDcwZWVhNjNkNDQ1YjYxM2Y0MzVmYjJiNjQwZTExNzMyYzc4NSJ9"
-        },
-        {
-          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L486-L538",
-          "version": "repo-lines-v1:sha256:13268304ddebafcd82ad0db0a2740a2b8dbbf233d6a1538ac668c566b18ee5c5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYyZGU3OGVkZTFlMmE4ZjZmMGZhNDA5MjIwNDU1NmRiOGZlZjczOTU1NjUwODE0YTcxMDZhYTA4YzVmZjFlZjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliNjJmNjBkODU5MGE1NzljZjQ2ZjhkNjczNzhjNGM1NzJiOTYyY2VjY2RiOTBjN2E1ZjdiNDJiOTYwNzgyYTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk3NzFkOTllNGYxYjk2MGEwMjg5ZjdhMzg2MDA0MWY5ZDUwM2EzNWFlNGZjNjRjYzliM2MwZTIwZjRkOTBjNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFjOWVhNDcyMTAxODgzNDZmMTM2OWJlZjQ3YjdlMjYzZDA4YWQ5NThhNmQ2MmMxNmQ3YWI3ZWUwYWU0MjU3YWUifQ"
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L493-L514",
+          "version": "repo-lines-v1:sha256:74b8bd3db541d8867544c5c093bcfd8db9491353282d7de697f0fa766a80f8f8:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzMjI2ODg5ODRlNjhlZTk1NmQ3NjdkNDhlODczZWQ1YzA4NDU4ODI1NmJmY2Q0Nzg1MjIyNzZmNzk0NmY5M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc4NDkyMWJlNjFhM2I5NDhkM2Q4NjcyOTdjYWM5ZTU1MmRlMTdiNDI2OWQ2MWI3MDQ4NWZjNDZhZjA5NzU1NzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjA5Nzc3YTg1OGQ1ZmQ4MzkxZGI1ZjE5ZmY2YmE2MzE5NzEyZDcxNjUxZWMzNTg3NDA0OGFmMTY5NjczNzRkYjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwYTYzNmJkZWRjN2FhODFjMGQ0MzQ5NTQ3ZTFiMjg4NDhiZTQ4MjZhYTUzMGViZjQzMmU3ZmIxZWNiYjY1Y2MifQ"
         },
         {
           "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L59-L60",
           "version": "repo-lines-v1:sha256:e6547d245fb54f6525cd53068069c7d3fdaf7f02f99e09a86f539f4066af3493:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUzOTk5N2RkNDc5ZjJmZDIzOTk4OTExZmZhNWU1ODYzNTlmYzU4NzZmNzg5NGRiNTdmOTNiOTc4ZTYxZDYyNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2EzNGQ0YmU2MGFhMmM2Zjc4NmQxOGQ2N2IyOWJhMTIxZmE1MDk5ZjUyNjY3NGUwNWY3ZjczZmUwNmM3ZTNkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY1N2ExNDU3NzE5MWNiZmE5MGE4MjYxZWE0NDFmZTUwODFiOGIyNWFlMWQ2OTA5YzE4NjRkMzlhYzIyYzA0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWYwMTczOTAwMDEzMDhhZjk4NGRiZTU2MjdjYWExMjQ1N2U2ZWUzM2E0YTczZTNhYzlmNjI3NmQyNWEwMDVkNCJ9"
         },
         {
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L681-L683",
+          "version": "repo-lines-v1:sha256:ea4c96e41224f82e3f18145faf0c5247c2d930169578eba439963c8581f1dd31:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDZiMmZlMGU2ZTIwMzAxNjU1Nzk1OTczMjg1NzM2ODIxY2E5ODcyODZkNDQ0ZTc3NzU0MjUwNDg2ZGFjNGEyNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWU3ZjBhZTg2MTk5NDZmZDdmN2U5OWM5MDg2NmQ2Y2JlYzIxNWNhMjdlYjI3NGJkZGFjOGNjMDdkZGU3MzdkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTc0ZTc3NjE4MDQ0YzJjOWFmMGMyZWUyNDgyNGE3ODI2OGQyMGI5MmVkNmJlYWU4YmI3ZTRjZjdmY2MzNDEwYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTEwNWU0ZjM2MmFiZWNmMmMwN2NlZDIzOTBmZjFjYmM1ZjlmMzNjMjExMjY4YmQxZGVkODgyYjI3MWNlNmJkMCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/tapeecho/TapeEcho.cpp#L814-L820",
+          "version": "repo-lines-v1:sha256:d358c8703913dec43faa6fdc14174b0920a1eb57485582c25baa3821b38e649b:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDViM2UyOWI0ZDhkMDk1Nzg5NmY3NzljODlmZGNhNTVlOTI3NzQ3MTcxMjg2MTY0M2FjMTMwZjMxMzZjODg0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGY4ODg2MTBiYjFkYjllMWQ4YzY3Y2ExOWMyNThhM2ViZGU4ZDQ3MGY4NWRjNTEwYjQzYjRkMTZlNmRiZDMxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDk2MmJkYzI2Yjc5OTk3Y2ZhMzY4ZjQzMjE0NDRmZjcwNzFlYmIzZDZjOWVjZGUzNzAzNDVhYTQ1Y2E5NGViMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTNlNGUwYzBjYzA4MmZiMTc2NTFlZTY3MGVlNmY1MWY4Y2Y0YmRjNmRmNDA1YWFhYTlkN2RhODk4NjFmNzBjZCJ9"
+        },
+        {
           "resource": "repo://test/src/tape_echo_tests.cpp",
-          "version": "repo-file-v1:sha256:43918d968e30b89a284c672bf0ddd0c53e87ced0b4f56a63ec11e2d117b95258"
+          "version": "repo-file-v1:sha256:e6a8b6fecf8f8518c3fc02c340d5bd1e35fc9e1a4d6847478f288789441b7520"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T01:57:30.796Z"
+    "at": "2026-12-14T04:09:27.739Z"
   }
 }

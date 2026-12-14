@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Presets & persistence"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-14T01:57:30.796Z" }
+generated: { by: "pi", at: "2026-12-14T04:09:27.739Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T01:57:30.796Z
+    at: 2026-12-14T04:09:27.739Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -87,17 +87,17 @@ and the `kCrunch` identifier untouched) and `rackDelayPingPong` (0/1).
 Both default to 0 on every default-seeding surface and are clamped on
 every load path:
 
-- `plugin/include/ChainBlock.h:1238,1245` fields + `:1257` `rackDelayParams()`
-  positional append; `:1302-1317` the wrapper-side smoothed per-mode trim
-  gain (`rackDelayModeTrimGain` over `kRackDelayModeTrimDb`, mode index
-  clamped) — per-mode level parity lives in the WRAPPER so engine renders
-  stay digest-pinned.
-- `plugin/src/ProcessorState.cpp:469-470` save; `:1053-1054` load with
+- `plugin/include/ChainBlock.h:1244,1251` fields + `:1252` `rackDelayParams()`
+  positional append; `:1286-1331` the wrapper-side smoothed per-mode trim
+  gain (`rackDelayModeTrimGain` over `kRackDelayModeTrimDb` at `:1286`,
+  `processRackDelayModeTrim` at `:1315`, mode index clamped) — per-mode level
+  parity lives in the WRAPPER so engine renders stay digest-pinned.
+- `plugin/src/ProcessorState.cpp:475-476` save; `:1066-1067` load with
   `juce::jlimit` clamps.
-- `plugin/src/ProcessorChain.cpp:2018` row default, `:2421` copy, `:2910`
-  property push, `:3569`/`:3595` both discrete-param lists, `:4395-4406`
-  setter chain.
-- `plugin/ui/model/ChainState.cpp:390-392` parse with clamp.
+- `plugin/src/ProcessorChain.cpp:3575`/`:3601` both discrete-param lists,
+  `:4453`/`:4479` setter branches (row default/copy/push alongside the other
+  tapeEcho/rackDelay fields).
+- `plugin/ui/model/ChainState.h:370-371` fields; `plugin/ui/model/ChainState.cpp:400-403` parse with clamp.
 
 **Restore invariant:** per-mode entry fidelity seeds (vintage for
 Standard/Tape/BBD/Grit, hi-fi for Smooth/Drift/Doubler/FET/Opto) fire only
@@ -106,7 +106,14 @@ The restore funnel `RackDelay::setParamsFromState` (`RackDelay.cpp:23-30`)
 pre-syncs `lastMode_` before calling `setParams`, so loading a saved state
 never fires an entry preset; the `ProcessorChain` `rackDelayMode` setter
 mirrors the fidelity fields only on a live into-mode transition
-(`ProcessorChain.cpp:4405-4406`).
+(`ProcessorChain.cpp:4453` setter branch).
+
+**PP status (2026-12-13):** the rack delay PP strip toggle was REMOVED from
+the UI together with the `tapF_` slot infrastructure (commit `e88b6ab0`,
+product call pending character tuning). `rackDelayPingPong` REMAINS a full
+carrier — field, packer, save/load, whitelists, setter, parse, and preset
+keys all unchanged (`NodeView.cpp:4357` factory seed) — settable via saved
+states; the default stays 0 everywhere.
 
 ## TapeEcho mode axis + ping-pong (mode-wave params, 2026-12)
 
@@ -120,10 +127,10 @@ are triple-consistent (0 everywhere) and every load path clamps with
 `jlimit`:
 
 - `plugin/include/ChainBlock.h:1008-1009` fields; `:1010-1024`
-  `tapeEchoParams()` positional append + ORDER comment; `:1341-1363`
+  `tapeEchoParams()` positional append + ORDER comment; `:1343-1365`
   `kTapeEchoModeTrimDb` (surgical law: every entry exactly 0 or ≤ −3 dB;
   the shipped table trims only Chrome at −4.0 dB) + `kTapeEchoTrimTauSec
-  = 0.05`; `:1368-1390` the smoothed `tapeEchoModeTrimGain` /
+  = 0.05`; `:1370-1392` the smoothed `tapeEchoModeTrimGain` /
   `processTapeEchoModeTrim` (mode index clamped).
 - `plugin/src/ProcessorState.cpp:363,366` save; `:922,925` load with
   jlimit clamps; `:1306` engine push via `setParamsFromState` (see the
@@ -138,11 +145,11 @@ are triple-consistent (0 everywhere) and every load path clamps with
   `plugin/ui/model/ChainState.cpp:269-275` parse with clamp.
 
 **Restore invariant (TapeEcho):** per-mode entry seeds fire only on LIVE
-mode-change edges — `TapeEcho.cpp:218` checks `modeChanged` against the
+mode-change edges — `TapeEcho.cpp:219` checks `modeChanged` against the
 `lastMode_` latch, applies `applyEntrySeed` (`TapeEcho.h:148`), and updates
-the latch AFTER the check (`TapeEcho.cpp:237`). The restore funnel
-`TapeEcho::setParamsFromState` (`TapeEcho.cpp:420-424`, declared
-`TapeEcho.h:212-215`) pre-syncs `lastMode_` before calling `setParams`, so
+the latch AFTER the check (`TapeEcho.cpp:239`). The restore funnel
+`TapeEcho::setParamsFromState` (`TapeEcho.cpp:422-426`, declared
+`TapeEcho.h:210-215`) pre-syncs `lastMode_` before calling `setParams`, so
 loading a saved state (or a DAW program change) never fires an entry seed,
 and same-mode reselect never refires. Before this wave TapeEcho had no
 latch and the ProcessorState push used plain `setParams`.
@@ -155,6 +162,14 @@ engine renders stay digest-pinned — Standard's golden digest `0x528B23C4`
 PP-off is bit-identical to the pre-PP engine (pinned by
 `TapeEchoPingPongTest.OffIsGoldenDigest`).
 
+**PP status (2026-12-13):** the tape echo PP strip toggle was REMOVED from
+the UI (commit `e88b6ab0`, product call pending character tuning — the tape
+strip is back to H1/H2/H3/Rev/Sync). `tapeEchoPingPong` REMAINS a full
+carrier — field, packer, save/load, whitelists, setter, parse, preset keys
+and factory seeds (`NodeView.cpp:4511`) all unchanged — settable via saved
+states; the default stays 0 everywhere. The engine law and all PP tests stay
+intact underneath for the re-enable decision.
+
 ## Per-kind UI presets — the tapeEcho branch
 
 A second, independent preset layer sits under the chain-level `.t3kpreset`
@@ -163,22 +178,22 @@ system: the per-effect-kind UI preset system (`t3k::presets` —
 JSON persistence, one file per kind at `<appdata>/<kind>Presets.json`, no
 versioning/schema). TapeEcho joined it in the mode wave:
 
-- **Factory table** (`presetFactoryTable`, `plugin/ui/views/nodeview/NodeView.cpp:4243`):
-  the tapeEcho branch (`:4471`) ships two presets — **Fresh** (clean new
+- **Factory table** (`presetFactoryTable`, `plugin/ui/views/nodeview/NodeView.cpp`):
+  the tapeEcho branch (`:4463`) ships two presets — **Fresh** (clean new
   tape: age 0, noise 0, hum 0, wow 0.15, treble 0.6) and **Vintage** (worn
   transport: age 2, noise 0.5, hum 1, wow 0.5, treble 0.35) — each carrying
   ALL tape params with `tapeEchoMode` FIRST (the mode key leads because the
   ProcessorChain mode setter can re-seed on a live transition — the
-  ocean/spring precedent) and `tapeEchoPingPong` LAST (`:4519`; PP has no
+  ocean/spring precedent) and `tapeEchoPingPong` LAST (`:4511`; PP has no
   latch, so its order is free).
-- **Capture** (`presetCapture`, `NodeView.cpp:4093`): the tapeEcho branch
-  (`:4185`) captures the same key order — mode FIRST (rackReverbVint-first
+- **Capture** (`presetCapture`, `NodeView.cpp:4085`): the tapeEcho branch
+  (`:4177`) captures the same key order — mode FIRST (rackReverbVint-first
   rule: every field is captured AFTER the latch key so recall overwrites
-  any re-seed), PP last (`:4223`).
+  any re-seed), PP last (`:4215`).
 - **Visibility:** `refreshModeLine` hides the four preset buttons by
   default and the shared reveal branch never sees tapeEcho (it has its own
-  earlier branch at `:2021`), so the tapeEcho branch reveals
-  presetB/presetNameB/savePresetB/deletePresetB itself (`:2071-2084`,
+  earlier branch), so the tapeEcho branch reveals
+  presetB/presetNameB/savePresetB/deletePresetB itself (`:2065-2080`,
   `updatePresetButtons()`). Note `openPresetMenu` early-returns when the
   factory table is empty — a kind needs at least one factory preset for the
   bar to function at all.
