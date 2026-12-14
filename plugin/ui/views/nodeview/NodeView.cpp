@@ -861,7 +861,6 @@ public:
   juce::TextButton& tapD() { return tapD_; }
   juce::TextButton& tapE() { return tapE_; }
   juce::TextButton& tapeSync() { return tapeSync_; }
-  juce::TextButton& tapF() { return tapF_; }
   KernelPlot& convPlot() { return convPlot_; }
   juce::Label& convIr() { return convIr_; }
   juce::TextButton& loadIr() { return loadIr_; }
@@ -918,7 +917,6 @@ public:
     tapD_.setVisible(false);
     tapE_.setVisible(false);
     tapeSync_.setVisible(false);
-    tapF_.setVisible(false);
     ebTone_.setVisible(false);
     ebStyle_.setVisible(false);
     clipToggle_.setVisible(false);
@@ -1020,10 +1018,6 @@ private:
   // pattern. (Rec/Hum are pinned to fixed defaults and have no UI; the
   // spring tank is pinned to the Classic law and has no mode UI.)
   juce::TextButton tapeSync_;
-  // RackDelay's PP (ping-pong) toggle -- the 7th header button (24k/Vint/
-  // T1/T2/T3/2x/PP), the same 0/1 toggle idiom as Vint (refreshModeLine owns
-  // the show/hide + wiring; hidden by default like its siblings).
-  juce::TextButton tapF_;
   // Echo Boost header strip: the Tone + Style CycleToggle cycle strips (the
   // gallery tile's widgets, EffectTile.cpp) -- the Link toggle would ride
   // tapA_ but is hidden for now (kEchoBoostShowLink false).
@@ -1754,7 +1748,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // default, their branch shows them -- same no-leak rule.
   st.clipToggle().setVisible(false);
   st.supplyToggle().setVisible(false);
-  // Header toggle buttons (tapA_..tapE_ + tapeSync_ + tapF_): hide by default,
+  // Header toggle buttons (tapA_..tapE_ + tapeSync_): hide by default,
   // the branches that own them show their own set -- guarantees no leak when
   // switching kinds (e.g. rackReverb's 24k/Vint bleeding into bbdChorus).
   st.tapA().setVisible(false);
@@ -1763,7 +1757,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   st.tapD().setVisible(false);
   st.tapE().setVisible(false);
   st.tapeSync().setVisible(false);
-  st.tapF().setVisible(false);
   // IR face + NAM face chrome (conv/cabinet waveform previews + name lines,
   // Load IR / Load NAM, Export, Phase-Align, graphic-EQ toggle): hide by
   // default, the branches that own them re-show their own set -- guarantees
@@ -2035,23 +2028,25 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
         juce::jlimit(0, TapeEcho::kNumModes - 1, (int)std::lround(b.tapeEchoMode));
     modeLine = juce::String(TapeEcho::modeName(mode)) +
                juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + heads;
-    // The six H1/H2/H3/Rev/Sync/PP toggle buttons in the strip (same 0/1
+    // The five H1/H2/H3/Rev/Sync toggle buttons in the strip (same 0/1
     // toggle pattern as the studioDelay Tap A-D buttons below). (Rec/Hum are
     // pinned to fixed defaults -- record on, 60 Hz hum -- no UI; the spring
-    // tank is pinned to the Classic law and has no mode UI.)
-    juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                &st.tapeSync(), &st.tapE()};
-    const char* tparams[6] = {"tapeEchoHead1", "tapeEchoHead2",
-                              "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync",
-                              "tapeEchoPingPong"};
-    const char* tlabels[6] = {"H1", "H2", "H3", "Rev", "Sync", "PP"};
-    const help::Key tkeys[6] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
+    // tank is pinned to the Classic law and has no mode UI.) The ping-pong
+    // toggle came off the strip 2026-12 (product call -- the feature returns
+    // later after character tuning); tapeEchoPingPong stays settable via
+    // saved states and the engine law is untouched.
+    juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapeSync()};
+    const char* tparams[5] = {"tapeEchoHead1", "tapeEchoHead2",
+                              "tapeEchoHead3", "tapeEchoRev", "tapeEchoSync"};
+    const char* tlabels[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+    const help::Key tkeys[5] = {help::Key::tapeEchoHead1, help::Key::tapeEchoHead2,
                                 help::Key::tapeEchoHead3, help::Key::tapeEchoRev,
-                                help::Key::tapeEchoSync, help::Key::tapeEchoPingPong};
-    const bool ton[6] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+                                help::Key::tapeEchoSync};
+    const bool ton[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
                          b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
-                         b.tapeEchoSync >= 0.5, b.tapeEchoPingPong >= 0.5};
-    for (int i = 0; i < 6; ++i) {
+                         b.tapeEchoSync >= 0.5};
+    for (int i = 0; i < 5; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -2109,37 +2104,35 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // for save-state compatibility), 2x sits far right after T3. T1/T2/T3 are
     // the routing controls (the bar reflects their state); 2x doubles the time
     // and 24k switches the internal line rate (24 kHz = vintage ON, 48 kHz =
-    // hi-fi OFF; each shows its own On/Off state). PP (ping-pong) is the mode
-    // wave's side-flip toggle (mode wave, 2026-12): far right after 2x, same
-    // plain 0/1 idiom as Vint.
-    juce::TextButton* tbs[7] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                &st.tapE(), &st.tapeSync(), &st.tapF()};
-    const char* tparams[7] = {"rackDelayRate48", "rackDelayVint", "rackDelayTap1",
+    // hi-fi OFF; each shows its own On/Off state). The ping-pong toggle came
+    // off the strip 2026-12 (product call -- the feature returns later after
+    // character tuning); rackDelayPingPong stays settable via saved states and
+    // the engine law is untouched.
+    juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                &st.tapE(), &st.tapeSync()};
+    const char* tparams[6] = {"rackDelayRate48", "rackDelayVint", "rackDelayTap1",
                               "rackDelayTap2", "rackDelayTap3",
-                              "rackDelayTime2x", "rackDelayPingPong"};
-    const char* tlabels[7] = {"24k", "Vint", "T1", "T2", "T3", "2x", "PP"};
-    const help::Key tkeys[7] = {help::Key::rackDelayRate48,
+                              "rackDelayTime2x"};
+    const char* tlabels[6] = {"24k", "Vint", "T1", "T2", "T3", "2x"};
+    const help::Key tkeys[6] = {help::Key::rackDelayRate48,
                                 help::Key::rackDelayVint,
                                 help::Key::rackDelayTap1,
                                 help::Key::rackDelayTap2,
                                 help::Key::rackDelayTap3,
-                                help::Key::rackDelayTime2x,
-                                help::Key::rackDelayPingPong};
+                                help::Key::rackDelayTime2x};
     // Lit state per button. 24k is the one INVERSE entry: lit = rate48 == 0
     // (24 kHz = vintage ON), while Vint/T1/T2/T3/2x light when their param is
     // 1 -- so 24k's click writes the complement (writeInv). Writing `on`
     // straight for 24k would store the value it already holds in BOTH
     // directions: a dead button (the same no-op class the inverse "Hifi"
-    // presentation had on rackDelayVint). PP is a plain non-inverse entry
-    // (lit = rackDelayPingPong >= 0.5).
-    const bool ton[7] = {b.rackDelayRate48 < 0.5, b.rackDelayVint >= 0.5,
+    // presentation had on rackDelayVint).
+    const bool ton[6] = {b.rackDelayRate48 < 0.5, b.rackDelayVint >= 0.5,
                          b.rackDelayTap1 >= 0.5,
                          b.rackDelayTap2 >= 0.5,
                          b.rackDelayTap3 >= 0.5,
-                         b.rackDelayTime2x >= 0.5,
-                         b.rackDelayPingPong >= 0.5};
-    const bool writeInv[7] = {true, false, false, false, false, false, false};
-    for (int i = 0; i < 7; ++i) {
+                         b.rackDelayTime2x >= 0.5};
+    const bool writeInv[6] = {true, false, false, false, false, false};
+    for (int i = 0; i < 6; ++i) {
       tbs[i]->setClickingTogglesState(true);
       tbs[i]->setButtonText(tlabels[i]);
       tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
@@ -2980,17 +2973,17 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
     // knob from snapping to noon on resync (m08349).
     for (auto& p : rest)
       setv((noTrio ? 0 : 3) + i++, p.scale, p.raw, false);
-    // TapeEcho: the six H1/H2/H3/Rev/Sync/PP toggles (same buttons as the
-    // studioDelay taps + the Sync tape-specific member + the PP toggle) resync
-    // their state + text from the params.
+    // TapeEcho: the five H1/H2/H3/Rev/Sync toggles (same buttons as the
+    // studioDelay taps + the Sync tape-specific member) resync their state +
+    // text from the params.
     if (b.effectKind == "tapeEcho") {
-      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapeSync(), &st.tapE()};
-      const bool on[6] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
+      juce::TextButton* tbs[5] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapeSync()};
+      const bool on[5] = {b.tapeEchoHead1 >= 0.5, b.tapeEchoHead2 >= 0.5,
                           b.tapeEchoHead3 >= 0.5, b.tapeEchoRev >= 0.5,
-                          b.tapeEchoSync >= 0.5, b.tapeEchoPingPong >= 0.5};
-      const char* tl[6] = {"H1", "H2", "H3", "Rev", "Sync", "PP"};
-      for (int i = 0; i < 6; ++i) {
+                          b.tapeEchoSync >= 0.5};
+      const char* tl[5] = {"H1", "H2", "H3", "Rev", "Sync"};
+      for (int i = 0; i < 5; ++i) {
         tbs[i]->setToggleState(on[i], juce::dontSendNotification);
         tbs[i]->setButtonText(juce::String(tl[i]) + (on[i] ? ": On" : ": Off"));
       }
@@ -3221,14 +3214,13 @@ void NodeView::layoutStripKnobs() {
       else
         st.scLatencyToggle().setBounds(14, 45, cw, 18);
     } else if (heads || taps || sdtaps) {
-      // The header-row toggle buttons: 7 rackDelay (24k + Vint + T1/T2/T3 + 2x +
-      // PP), 6 tapeEcho (H1/H2/H3/Rev/Sync/PP), 4 studioDelay taps (T1-T4).
-      const int nBtns = taps ? 7 : (sdtaps ? 4 : 6);
-      juce::TextButton* tbs[7] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
-                                  &st.tapE(), &st.tapeSync(), &st.tapF()};
+      // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 +
+      // 2x), 5 tapeEcho (H1/H2/H3/Rev/Sync), 4 studioDelay taps (T1-T4).
+      const int nBtns = taps ? 6 : (sdtaps ? 4 : 5);
+      juce::TextButton* tbs[6] = {&st.tapA(), &st.tapB(), &st.tapC(), &st.tapD(),
+                                  &st.tapE(), &st.tapeSync()};
       if (heads) {
         tbs[4] = &st.tapeSync();  // tapeEcho's 5th button is tapeSync, not tapE
-        tbs[5] = &st.tapE();      // ...and its 6th (PP) is tapE
       }
       const int tx = 14 + nameW + 8;
       const int rowW = nBtns * 44 + (nBtns - 1) * 6;
