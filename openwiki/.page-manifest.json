@@ -51,11 +51,11 @@
       "completedRunId": "188a4867-a1cb-4077-a2c1-b365816c0cba"
     },
     "/openwiki/systems/bbd-chorus.md": {
-      "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
-      "sourceFingerprint": "sha256:795640d44548f4dc2982ee177887994e6fa51f7d8323c3a96efcacdd23cc2ec8",
-      "pageVersion": "sha256:102616092d3764ce6b2b2998d390553fe23994727c7992990d925649e0fec629",
+      "pageVersion": "sha256:ed7dab0f437c448c80e42b67a41a9ff09171a35befe74c8c0b173e7076b04b56",
       "completedBy": "pi",
-      "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
+      "completedRunId": "27aabe85-8b20-41b2-8f72-40b654b1fd2d",
+      "gitHead": "0498fe962167115e50b82910000ef3fc5f2f870c",
+      "sourceFingerprint": "sha256:beecddbae08067de5f975759650a5c9d6a2e0a6d8853696f3c971b84c31d412e"
     },
     "/openwiki/systems/bbd-delay.md": {
       "gitHead": "b8186cf454d92eec40ea40791daf187f53b53af9",
@@ -107,11 +107,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/june-chorus.md": {
-      "pageVersion": "sha256:572c4a5256131eabb442f8778522240266433bfb0557e0f1821ceed5de4321ff",
+      "pageVersion": "sha256:d3ce7f03bb7afcadf58f57d1c0906406ccd0813ae25468b10bc163251adc329d",
       "completedBy": "pi",
-      "completedRunId": "3ecfd5ed-c6b0-42b7-8371-e576573ef355",
-      "gitHead": "09608e78e763be2d137df208cb6f84b290d0682b",
-      "sourceFingerprint": "sha256:25974dc33d4cea70deb4c30aa704947a8a3acb8ecd40001e764bbdb9632a312c"
+      "completedRunId": "27aabe85-8b20-41b2-8f72-40b654b1fd2d",
+      "gitHead": "0498fe962167115e50b82910000ef3fc5f2f870c",
+      "sourceFingerprint": "sha256:beecddbae08067de5f975759650a5c9d6a2e0a6d8853696f3c971b84c31d412e"
     },
     "/openwiki/systems/nam-amp-tone.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
@@ -128,11 +128,11 @@
       "completedRunId": "b21dee14-41f9-419c-87ec-24399b320d13"
     },
     "/openwiki/systems/presets-persistence.md": {
-      "gitHead": "e88b6ab093be828138327677ab41d9238470de03",
-      "sourceFingerprint": "sha256:e837337e35796050207e658bfcce436b47d4238c14f8d96f5b5fa5305619c672",
-      "pageVersion": "sha256:384e3f3e138285531f53be8f719b828a7df39f1a52713d147463155374fa467b",
+      "pageVersion": "sha256:06f07ea9da83e53d8a8da03c06eb094abcdd2c1f55c08edae08a2dd2efbc3de2",
       "completedBy": "pi",
-      "completedRunId": "d3fa61b0-b6f8-4e8f-b30d-22be44d025c3"
+      "completedRunId": "27aabe85-8b20-41b2-8f72-40b654b1fd2d",
+      "gitHead": "0498fe962167115e50b82910000ef3fc5f2f870c",
+      "sourceFingerprint": "sha256:beecddbae08067de5f975759650a5c9d6a2e0a6d8853696f3c971b84c31d412e"
     },
     "/openwiki/systems/rack-delay.md": {
       "gitHead": "e88b6ab093be828138327677ab41d9238470de03",

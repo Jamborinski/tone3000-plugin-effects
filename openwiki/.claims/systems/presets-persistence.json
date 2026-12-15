@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:384e3f3e138285531f53be8f719b828a7df39f1a52713d147463155374fa467b",
+  "pageVersion": "sha256:06f07ea9da83e53d8a8da03c06eb094abcdd2c1f55c08edae08a2dd2efbc3de2",
   "claims": [
     {
       "id": "claim_378df33e39884564bfff7be53f163b62",
@@ -21,19 +21,19 @@
       "statement": "Dual-key persistence fallback law for param renames (ProcessorState.cpp:1121-1125; write side :566): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) then clamp to FetCompressor::kMinParam..kMaxParam — write the new key, read new-then-old with the same range so old preset files still load; the lfoWave rename followed the same pattern via the legacy/v2 store mapping (lfoWaveV2FromStore/lfoWaveLegacyFromStore, :703-704 and :1143-1144). Any param rename must ship with its dual-key read, not a silent break of user presets.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1145-L1149",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1168-L1172",
           "version": "repo-lines-v1:sha256:a0cb07632462e422acafc9c7733d874ab7ffabbf9c53c0cc032d6057319a3e3f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUwMDdiNjE2NjVmOWI5MGZmYjk5MjFmYTBhYjYwMmQxNzk2YWE3MDViYWZkYzhkNTY5OTljNjJiNTBlZDIyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIxYWMzOTgwOGNjMGNmNTAzMzU2OGUyOWE1NjI3YmE4YTBiNjM0ZDYyMzEwMTQ2ZDQ2NDlkYTVjYzg1OGIxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVhNTIwYTVhYmM0NmNkMTlkNTMxOTI0ZmRlOGZmOTMwNmEwMWZmNzEwNjQ0NjczYWFiNGM5ZGFmYzE2MzM1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjYzOGM2MDJkODRjNGIyMjA4YzUwNjFkZjkxMmU4ZDliYzBlNjFiNzFlMTAwMTc1YTk0OGQyNzcxMjhlNDFiYiJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1167-L1168",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1190-L1191",
           "version": "repo-lines-v1:sha256:20dbbd320bc10e00e499fd4e2cfb35fac5c953f9c17e27c9f48f55f4faac0e19:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI5Y2IyMTczODg2ODdhNTlhOGYyNTk4NDYwMmE1MDI2M2M1OTYxYTFkMWRkYzRiNjI4MDczOWMzNWMwN2JmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGM3ZTdjM2YyZjMwOGZmZWVmNDQxYTRkZDc0NDhiNGQ1M2UxMDYxNWRmNjIxZThlYTY3MDBmMmJmODBiNjI0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGI3MjhkY2U5NDkyOGVkNDdhNjQxN2RjMWNjODc4ODEzOGZiNWMxNTFmZDUyYWVkY2QwMTg4NjAwZDYwODRiNyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L577-L577",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L586-L586",
           "version": "repo-lines-v1:sha256:6483ecdd5827a9bca83b12f8588d068efc48adc0f443b2e083b72b6d1bcc35e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGEyY2IzYWRjMzZmMDdmYzE1MjIyNDczY2UxMjA2MDczNzcxNTU4OWUzM2MyZDA0MGJmNDc5M2E3M2Y5MDgwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE0NTkxZTQxOTMzZTU1ZDhiNGQyOTI3NjJjZjkzMTBlZTMxNDBhYWNkOGQxNzM3Zjg4NTg5MjI0NGQyOWY0MCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L714-L715",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L723-L724",
           "version": "repo-lines-v1:sha256:6363306e50eaf1a38e2be44afd58435ed8efa6801447726e43d1c541945468ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODI1ZTI5ZjczOWJmNjIzMzdlMDRmNzkzZjE3MTg5MTg1YzE3M2E1NGNkZDNhMmZiYWZiN2YwZTYyNjczNmFiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTY5ZDhjMmRlMTVhZmVmZTA0MzRjYjExMTVjZTgzYjU0ZjkwNzdlN2E5ZDgyNGNjYjlmMTRlYTM3MGI4ZmEzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDllOTYwNWZmMDEwNmQxMjlmYmI5ZDY2MjU3MmU5MTkzYzY0NGYxMWM0NmMyZmFlNmEzNTIxNzE1ZjI2ZWQ5MyJ9"
         }
       ]
@@ -48,7 +48,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:dbd551267d9ff8a1552f7dfd1a97021900438eb40e84a8f3277a3d5fedec53bb"
+          "version": "repo-file-v1:sha256:36c66137c7af7de2a087b790a8b8569874ed6ab7e214b032d890d5a822c153c1"
         },
         {
           "resource": "repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset",
@@ -65,19 +65,19 @@
       "statement": "The Rack Delay mode wave appends rackDelayMode (int 0..8, append-only save contract; the display-only Crunch-to-Grit rename leaves index 8 and the kCrunch identifier unchanged) and rackDelayPingPong (0/1) to the five persistence carriers with jlimit clamps on every load path and 0 defaults everywhere: ChainBlock.h:1238/1245/:1257, ProcessorState.cpp:469-470/:1053-1054, ProcessorChain.cpp:2018/:2421/:2910/:3569/:3595/:4395-4406, ChainState.cpp:390-392.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1244-L1263",
+          "resource": "repo://plugin/include/ChainBlock.h#L1462-L1481",
           "version": "repo-lines-v1:sha256:2b89f8472658b94d38c0bd22921fe4a8e902b6c7cb2f3748d83819559c291355:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYjVlY2E0OGY2NGU1M2RiMGMwOTU1MDhhNmM3MzFlMWNhYWU4YmY5ZWFkMzRhN2RkODU2YmI2ODQxNGM5ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNmVkZDlhMjJlMjQ5OWVkZWM5ZGY1MmFlOTlmNTc3ZjRkNDIyZDczYjhlYmFkZTZmMWU5OTUxZTBlZTZhNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzOGRlMzExZWY5Y2UwYTczZGY3OWVhMTZiYTUwYjRjN2ZlZWRhNTAxMGI5NDhjNzRhZjA1MDc0YjA2N2JjNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMjY1ODE3MjY0MGRlYThlZTcwNzJmZmIxMTJkZmM0ZDJjNzEwM2JmMjg1MWU3ZDc0MzNjMWE4ZjJiYWI5NjMifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4453-L4464",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4559-L4570",
           "version": "repo-lines-v1:sha256:e9d9f53b84483cb351f23bdf0790039305b96f76eb7eae74503e6a3ce7b89aa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2UzNWM4YTE2NDE4YzAxYmJjOTIwYzhkYzFhNWYzNjg3MDg1YzAzOGQwYjgyNjcxY2IwMzI4M2E5M2E3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZDcxOGIwZGM3YjUyYmYyYThlY2NlMWJiYjY4NWY4MjA4ZGZkMTM2ZmNhZmJkNWQ5ZWQ4MjQ2NDcwMWQ4MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwMmVhMzM5MWI0ZTk2Zjg1MTk3ZTU3MjJmZDM1OGU3YTY2ODA1YzM4Y2E5ZDc3NGJhMmI1OTFkMzg3MTgwYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3ZTk2OTM3NGFhMDY4YWQ4YTdkNmJkYmRmNTI0MGJlMTgxMGU1ZTU4ZTY2YmQ5NmI5ZjJiYTgxZGRmMWEzNTYifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1066-L1067",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1089-L1090",
           "version": "repo-lines-v1:sha256:7db9b28420d9cc4f66a6d424d9923f9cba6a77ecf934e4fbdd19eafdbda65e5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRiYzdiYWZmY2Q0YjA5MmZmODg2NmVkNzhjNDIxOWMwMzdjNDQ0ODU2OTRkNWU3NzY4MzFiMWJlYTBmMmFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk3MTFjZDMwYzQ5NTNlZTQ0YzFkODU3MmJhNDIzNjhhNDRiMTVmNjljODBlNDJmMjI5YjUzZDQ0N2VhMzUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGY4OGYxM2NkMjk1NjdhZDIwNjRlOWZlOWJhZDcyMmVlMzNhZTVkNTJjNmNlOTcxOTk4MDZmNmUyZDg5MjQxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDYzZDBiNjJhZDY4YTdiZDZmMjllMGM3ODRmYzg0MjVkZDUwODYwZDIwYTljMzE4OTg3ODRhNDUxMjkxODQ4ZCJ9"
         },
         {
-          "resource": "repo://plugin/ui/model/ChainState.cpp#L400-L402",
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L414-L416",
           "version": "repo-lines-v1:sha256:3d1b1e2dc2d5fd75f73308b23c6a902858723afd75a8c88e8541e365cd3f7344:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ2NmQ4MDgwYjYwMTdjZTExNTNkZTlhOTkwNjQzMzZiMDg5ZDUwNDEwNzMxZDIyYzYwNjg3NTVlMjA4MzFjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3YzcyYmUxODliNDlkMTAwNWM5OGVjOWU2NzYzOTgwYjk4OTg5M2IwYzJlNDkwYWM1Y2RhYmQ3NGI4MDExZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDI5N2I5MjhhMjc0ZWVhZWFmMmIxMjY0YzhiN2NlNTkxYjYyOGU2MjEyMjQ1NWU1ZGEyZjUzNjVlYzNlZjFhMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDhhZWFkODllMjNmMTY5MzRiMDcyMTIzMzhjODllMmUwMTIyMWM4OTNiZjBmM2MxMzQ4ODRhZTg4MTAyZDg5OCJ9"
         }
       ]
@@ -87,7 +87,7 @@
       "statement": "Rack Delay per-mode entry fidelity seeds (vintage for Standard/Tape/BBD/Grit, hi-fi for Smooth/Drift/Doubler/FET/Opto) fire only on live mode-change edges via the lastMode_ latch; the restore funnel RackDelay::setParamsFromState pre-syncs lastMode_ before setParams so saved-state loads never fire an entry preset, and the ProcessorChain rackDelayMode setter mirrors fidelity fields only on live into-mode transitions.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4463-L4464",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4569-L4570",
           "version": "repo-lines-v1:sha256:bcbc96977b73334a21fa597fc0a607257996ef7ed67d8e4d01a5d1129887e082:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTk4ZTYxNzI5ZjlkYzkxNTVhN2JlY2MwMjYxODg0OGJjYjk1MTBjOWY4OTk1M2M1YmU1ZWFkODRjZGE3MDNhMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTdkNzE4YjBkYzdiNTJiZjJhOGVjY2UxYmJiNjg1ZjgyMDhkZmQxMzZmY2FmYmQ1ZDllZDgyNDY0NzAxZDgwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmNjNzNhNDAzMGIyMDI3M2M1MWZmZTlkMjdhMzhmMjUzZmQ0NWQwNzk0NTZlZDE5ZmJjZGRmOThkNWY3ZGUwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDdlOTY5Mzc0YWEwNjhhZDhhN2Q2YmRiZGY1MjQwYmUxODEwZTVlNThlNjZiZDk2YjlmMmJhODFkZGYxYTM1NiJ9"
         },
         {
@@ -105,7 +105,7 @@
       "statement": "Rack Delay per-mode level parity is wrapper-side: ChainBlock holds a smoothed rackDelayModeTrimGain driven by kRackDelayModeTrimDb over the clamped mode index, so engine renders stay digest-pinned while the chain trims per-mode level.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1308-L1323",
+          "resource": "repo://plugin/include/ChainBlock.h#L1526-L1541",
           "version": "repo-lines-v1:sha256:2d446d1fd54e214e089050693eddab6fa6463d4ec60c6c5c6593f2f45decca8d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5Yzg0NDJlNjEyZmI2Y2Q1MTFkMWM3OTY3OTc2NTJjYmRjZjAzZDJjMDBkYTIyMzE2MjY1MjRhNjNmOTU2MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYWNhM2M4M2QyNjRiNzczNTkwNWE0ZWM0YjI4ODJlYTYzZDY5YTVmMjc4OTlmMTAzMDc0MGVhZmUwMGQ0ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2YjU3ZDE5NGE4M2VmMjc3OGU3NGVhM2E4YzZiNGYyMDMyMDdjZWUyZTRlY2Q3NmQ5OWNiZjJhY2IyOGZmMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1ZWUzODZlY2E5N2MwYzA3YzcyMzJhOTQwNWQwMWMzNGExMTg3ZjNjMjM0NDUwNTdlMTkyZmY4NGNiYzE1ZjgifQ"
         }
       ]
@@ -115,19 +115,19 @@
       "statement": "TapeEcho adds two append-only save-contract params — tapeEchoMode (int 0..8, TapeEcho::kNumModes = 9) and tapeEchoPingPong (0/1) — riding all five carriers (ChainBlock fields + positional tapeEchoParams() append ending [..., width, detune, mode, pingPong], ProcessorState save/load, ProcessorChain row default/copy/push/both whitelist lists/setter, ChainState parse, NodeView UI), both defaulting to 0 when the key is missing and jlimit-clamped on every load path.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1008-L1024",
+          "resource": "repo://plugin/include/ChainBlock.h#L1076-L1092",
           "version": "repo-lines-v1:sha256:b0c8f87a873482f5dd7ea18578f4a0af85c23fa5172caceecfbc81971f1b266b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwNGI5NzJhMGUyNDlmZGRjYWRmYWU3MDRiMzE3ZWI1MWQwOTc5YmVkNmNiMGY4NWUyMzgzZjMzMzQ3YTFiMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhODQ0MDEzMmRmNjFlY2QyYzg0NDM3OGRhNDg0ZGJhYTczZjNmZjU0ODczMjg1NzA4OGFmMTViNjc3YjIwZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkOGMyYTQyYmNlZjI2MTNmMTY3NTQ2OTNiM2YyYTM0Njk4YzgwYThkYzQzMDc5NzgwNzUxMTJlZTJiMTkyNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2ZmNiMGZhYTVlYWNmZDQxODJkZGYxNmJiNjJlMjgyNjRkZDFhYzFmZjQwMWZmZDdjODI3MTRlMmVmNjY4YzIifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L3575-L3601",
-          "version": "repo-lines-v1:sha256:77388d69da3a5e54bf440c03e6a7be54168a3402e7917b7f153b37fc76e0910b:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlmOGE4YzFmOGYzNTg4YzZiMGI1MjEzMDkyMWYzNWM4NGM2YjAzZTBmNzM3NDI0ZmU4ZGU0YmIwODU2ZjljNTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVjNTg5YzM2M2NiNDU0ZjNhYzVjY2YxNTBiN2M0MmZkM2I4ZDNjOTNlYzQ4OTNmMTlmNzVmMzVkMTg3ZmYzM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMTUxNTRmNGNjODNlYWI0MmQyNDdjNDA3ZTlkODg2Mjc2MjZjYTk4N2EyNGMxOWY2ZDVlZTMyZGUzMDc3ZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhMTA3OWM2ZGNmNWJkMjE1MGUyZjc3YzZkM2JkM2VjNzYxZjQ5MzI5NGNhMjcyMWE2ZGMyMmE2OGY4ZDAzOTIifQ"
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L3613-L3639",
+          "version": "repo-lines-v1:sha256:5e0b0a0edd02cb9ee223b637565150bb43f2bf96f6d87b1546f60e626af2aab9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBlMWI5Njg0MzMxNWJjMzMxNjYxYTI5OWNjMzliZmRlOGVkM2NiMjkwY2RkYjM0NTgxMDUwMjFiYmJhNzA0NWEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2MjQ4MWI3Y2JkZGE4MDY4ODNjNzNkOGU5Y2E3MzVkYTVkZTRkYTAyNjA3NzlmNTFlZmE3OWMzNjAwZmVlODEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxMTUxNTRmNGNjODNlYWI0MmQyNDdjNDA3ZTlkODg2Mjc2MjZjYTk4N2EyNGMxOWY2ZDVlZTMyZGUzMDc3ZGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhMTA3OWM2ZGNmNWJkMjE1MGUyZjc3YzZkM2JkM2VjNzYxZjQ5MzI5NGNhMjcyMWE2ZGMyMmE2OGY4ZDAzOTIifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L922-L925",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L938-L941",
           "version": "repo-lines-v1:sha256:ef72bf0a0efb6cbc2addaed574c572da8df90bdf76f035d971c93d0272c95cc2:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJiNDRiZWYyOWI0ZGJhYzMzYmFhZDU4NzBmNWQ4ZDM2OGQ3MjI5MmM4YTFhODY3ODhhYjZjOWQ0MzM2ZTBlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEwZDZhMjYxN2IxYzExNWU4ODc0ZDFjNDlhYWVmOTIwN2M2N2I5ZWViNGY1ZTdmOGVhZjQ0NjY5ZjI3MmFlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg4YzFiZTM0MjI0NDQ4ZDZkMDZjMTRmMGJiOTQ3NzQ4N2UyZTk5MGUxMzVhMGFiOGE1NGEyZmZmNDZlOTExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODk4NWNiOWRkZDBjODVkMjVlYmQ2N2Q2YjUwN2JmOGQwNWQyZGFmNGNhNGIyOWE0YjIxNDkzNzg1MjQ2MTJkYiJ9"
         },
         {
-          "resource": "repo://plugin/ui/model/ChainState.cpp#L269-L275",
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L277-L283",
           "version": "repo-lines-v1:sha256:0a451cc211991bcc9359ab35b1fce2f6aee19270847a416d1c7a5af7690021dc:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjk5NDNkYWE3ZTkxZmQ3YTFkNTk1NzcwMjk0MGVmOGE4NjRmMWU2MzI1MTUxOTViYmM2ZGQwOWVkNGEwZTkzMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZiNDU1MTBkMDYwN2Q0MGM5Y2FjODU0ZWUzYzM5Y2RmZGUwNWYwNzExNTZjOTEyZGU4OTU4NzFiMmU4MDBjOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzhiM2ZhOThjMzU2OTNmNTA0YTg2YmRmZjUyZGMyNzlhNmI3YjMzZWNhY2ZkN2YyODQyZjljM2I4MmM2NTc1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmU2MjI4ZWE3MDE5ZDg5M2EzZDA0NTc3Y2I0MzI4NmY0NTFlNDNjNmNiMmJlMDRjYjhhMGY4ZDRhZWI4OTNhYiJ9"
         }
       ]
@@ -141,7 +141,7 @@
           "version": "repo-lines-v1:sha256:83957bd41bcf7c3240117f094c3aa752952d16d8fd7f8f9236136fe4055c9969:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDAwMDYzNjY1ZDczYzI3ZjQ1NTQ0ZTk4ODQxNjYyY2ZhODZkYTUxNGRiODhmM2Q4NjQ1MzMxZDZkZjliNmJkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmUzNjU5MmY3ZjRlYWNiMjA4MDdjNjUwZTM0MjE5MmM5YjlmNzIyZmU0MmJmODEwNmI2NDU3NTk2MjdkMDlkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk0ODRjNzQ4OTNkNmRhZWZjMTUyNjliM2RiOGQwYTg0NmQzMTFmMTlhZTdhNDdkMzg0YTlmZjUyNGZmZWM1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTBlZWUyZDg2MTRkZTAwYTQ5YTc1ZWNiZDY2MjhmNjEyZGNmZTkyZGEzMTUwYWY1MTVkNmRkYTE1MzIzMDI5OCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1306-L1306",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1333-L1333",
           "version": "repo-lines-v1:sha256:3b9852185526bb16626595c0ed94974bca55712d0f8246e7b97f3373c01b6d46:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I5ODUyMTg1NTI2YmIxNjYyNjU5NWMwZWQ5NDk3NGJjYTU1NzEyZDBmODI0NmU3Yjk3ZjMzNzNjMDFiNmQ0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I5ODUyMTg1NTI2YmIxNjYyNjU5NWMwZWQ5NDk3NGJjYTU1NzEyZDBmODI0NmU3Yjk3ZjMzNzNjMDFiNmQ0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA0ZWZiMmU4NTY0MGJmNDgwMjcwYmM5ODQ2OTQxOTkyM2ZjMDc0Njg4NjljNTc4ZGQ3OTBmZTNjNWNhYjMzZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTY2NWYxYzllNGQ4MjUzNTk2MDE0MjFhNjBmNGM4ZDEwY2Y5MTI2NjM4N2UzNTlhYzZhMmRjZmUzODliZjk2ZCJ9"
         },
         {
@@ -159,11 +159,11 @@
       "statement": "The ProcessorChain tapeEchoMode setter clamps the incoming int and mirrors the mode's entry-seed fields onto the block fields ONLY on a live intoMode transition, while the tapeEchoPingPong setter is a plain (value >= 0.5) ? 1 : 0 clamp with no seed mirror — PP is an independent toggle with no latch.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4107-L4117",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4197-L4207",
           "version": "repo-lines-v1:sha256:124b63ac88b6e77410ed15d36b2fc5e1f2d63e547641e0235457a38635a2a41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZjI4ZWZhM2VmMWJhMjAyM2ZhNTc5NGYyZGQyYzQyYzI4MDdlZGQxMTBhMTNiNDdjYjBhYzIzYTk4M2Y4NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4YTI4OTdlZjBlNWJiMGZhZGE0NzNjMjk1ZWJlY2ExYTk4MDIwNDI1NGNhZGYzOTQ5ZmVmZDg5ZjVhMDJlODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyMTEzNzEyNmUzNjNlMzgxMzBlYzljNzQwMGUwNmRiYzljODYwZjYwZTlmZDJjOTE2NWExNjhmMWY0OTFlMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlYThjNTk0ZTI0MmVmOTcyYjhlZWQ1YWMyODZmYWNlZjllNDdiZGE1Njc5ODAyOGYyYzY1ZTFlMjRiYzE1MzgifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4153-L4157",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4243-L4247",
           "version": "repo-lines-v1:sha256:ce946e6a7102154cd0ecc86f55ef9b0da72c2abab2338cdcc5ded534400021cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjcyMGE0MDc3ZThiNWYwMzFjNTk3YWE5ZTkwMTMxMDEwOTkwNzFiOGMyNmE1NzRiNWFjYWI5ZDE0YzYwY2E3MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGIwNmY0ZTFmYzliZmExZjNlZmI1NGI1NGU3YmRlYmRmN2ZlZWUxNjU2YzBlNjBmOTljNGYwOWZjNzQ0OGY2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTY2NjUwMjJiOGNjODU5NGVkOGE4NGY5NDZjMWFkODUyODg2ZTU0NjU0NDhkZjQ0MzRkOGI0YTY1NTQ0NmMyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJkMjZlZDUxYTdjYWE4MWEwYjA1NGNhYTFjNjgzMTU2ZDM5YzYyMTIzMTdkNmI1MzUxN2NjNGM3NzI2OTI0NiJ9"
         }
       ]
@@ -173,11 +173,11 @@
       "statement": "TapeEcho per-mode level parity lives wrapper-side: tapeEchoModeTrimGain (smoothed, kTapeEchoTrimTauSec = 0.05) is driven by kTapeEchoModeTrimDb under the surgical law (every entry exactly 0 or ≤ −3 dB; the shipped table trims only Chrome at −4.0 dB) and applied post-engine/pre-mix in Processor.cpp with snap-on-prepare, keeping engine renders digest-pinned — Standard's golden digest 0x528B23C4 and PP-off bit-identity are both test-pinned.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1343-L1392",
+          "resource": "repo://plugin/include/ChainBlock.h#L1561-L1610",
           "version": "repo-lines-v1:sha256:29c08c8519e9ce4288477d447a54e1aa760f245ff9fda508814b513ef10efd7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYjQ5NGM2NmZkYjZmZGU4MGQyYTQ3Mjg1MWRlZTgxNmYwOTVlZDFmMmUzYTFjYzAwMWZmZjQwNjNmYzY2ODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwY2I5YjE2MjBiZDkwNGIxNDg4YmE2YjE4OTAxYTA0Mjk3ZTcwYjUzODI1NzE0NzIzZjI2MGJmYjUwMzgxYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MmY4ZWFkZThjYjE4MWQ0NWQwYTZmODlhZjU0Yzg4YWFkYTkwNzY1ZGRiOTFiYzMwNGFlMDk5OWQ0Y2I2ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjMDhjYjdiODU0OTI2NGYxNWIyNGMyM2EzOTJiOTQ2YjM0ODM1ZTMyMDg1NGUwYWM1YTA1MzNjNTZjOWMzNmQifQ"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1890-L1891",
+          "resource": "repo://plugin/src/Processor.cpp#L1921-L1922",
           "version": "repo-lines-v1:sha256:90d2ba327da96ff3d431c9c522eb24150a27f4babba6b0d685c02400e03cb944:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgxNDFhZjhiODcxMTJkOTNlODY1MDYzMzYzNTdmZDZiYmM1MzhlNjM4OWExNmI3NGViN2U4NDk5Mzg3MjYzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjMwZGIwMzAzMDk4NDY4ZmY3ZGRiYjYwODgzNmY2MGM2YjBlMzAyOWNkZjc2MGFlYzRkNjIwYjc3YTg1MGE5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGNlYTE0MTY0M2U1MjZjNGRkYzc3YzY5NzZhMjQyNGIxNmJlMTM2ZDRmNjkyMTRiOThlY2VmM2ViOTgyNjY5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjZhZDAyNzk2MWEwODFiZWE2OGMxZGNmNmNiNjY1N2FjNjdmODM5OWExYzc3Nzk0MTQ2ZWIxNWQ5YThhNWFlYyJ9"
         },
         {
@@ -199,15 +199,15 @@
           "version": "repo-lines-v1:sha256:6b0ddd409189f96b9a89eaa43a184c1a38d822efda821ff07d6883e042e72ce6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYjQyYTIyOWFlY2FjYTg2ZTcwNmFmNmQyNTAwNWJmMDg5YzM5NWYxMWI0NWY3MTA5YTI5NTk5MTRmZjJhM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzMmJhOTFjNDdkZjQ4YmVlNGU2ZDExZmI3OGEyOTEyYTUyNDRiODFhZjhmMDRkNTIzMDZiNWMzNmIxZmZjMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiYjU5YTAwZWI0ZTQ1YTc1YTlmZTA3OGFlZjBiZTM5YTE1MmZjYjVmZjM4NTdiZGJiZjhmNzY4MjY5YjMyZjIifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2066-L2079",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2180-L2193",
           "version": "repo-lines-v1:sha256:7eca9b108b455a2566597893625f0e2b80c2b887a4a6c1976edb6978682de0f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4N2NkMDdmYmM3NTYwZjU0MGVjZThiMDAyNDE2OWVjNzY2ZDIxMGYxZTlkZTQ5NDQ1YWRhMTljNGE0ZDYxMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZWJkY2U0ZTJhYzc3ZDYxOWQ2YTU0ZDk4NWQ2NzAzNWJlOGMzNjVmOTVjMmJlZWJkODBmNWIwMzhjNzc3NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMmQzNWQ5ZjRjMjZkOTVlMGNjZTY1YTIzYjU3N2NhYTViNjc1NTM0MTdjMDBiMGQxOTViYzRmOTFiNjFkNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNTg0NDZmY2Q0YzUzNzIwMmEzY2IwNmVmZDVlYjU5NjlkYTk1YmY4NGJkMjBjOTQ1NjgzMzVmMjM1OTliNjgifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4177-L4215",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4639-L4677",
           "version": "repo-lines-v1:sha256:b7293679bea302b18bbd13aca36bca563d80fd73d252165535f442429e17d03b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjYTQzNTkzYWFjZDhhZjdiMDgzNDA5M2JkYTM1NTQyZGU4NzQ1MDA1NTI3OGFiOGJmOTYzM2Y0NWM3MWJlODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYTI3ZDFiMjZiNjRkMjE0YzkyYmE1YmYxZDkyZTBmNGI1N2Q2MmE5N2QyZDMxMGVkYzNjOWUzMzliNmMyZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4YmZiZDhkOWQ3YTZlMWUxM2Y3YmI0MzI5OWU1MmFiOWUzMTVlYzY0NDY5NmI5YWQ1ZWRiNDllMzBhOTBlYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxMGNkNTA5YjVlNTU0Y2FjNzUzZDc5MDFjZDAyZmJiMDRlM2I2ZDAwMzc0YWJlYzQyOGVjN2E5ZWVjOTcyYTMifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4463-L4511",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5058-L5106",
           "version": "repo-lines-v1:sha256:088af0a81de9abec342a72a14a59b6ea613b1d25dcf7c986a0d21d21a8dae3bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNWEyODNhMDQwMTNmOWE4NWM4OTg0NTgwOGE5OWQwNzY0MThiZTEyNGMwMmU5YzU2ZjEwYzk2ZDQ5YzZmMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwODQ5ZDc1YWRlYzk5NjU0MDdlNjk2NTU2NGMxNmRmMDkzZTA3MThhZTMwM2NkZTgwYTA4YWFkMDc2ODI3ZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMDkzODZkYmUzZjIyNWRmYzUwNTRlZTBkMjY0MWZmNTdlYTk3MGQ5YjQ1MTBiNzk5YWI2ZjEyZWI1NjIzNDMifQ"
         }
       ]
@@ -217,34 +217,52 @@
       "statement": "Both ping-pong strip toggles (tapeEchoPingPong, rackDelayPingPong) were removed from the effect-strip UI on 2026-12-13 (commit e88b6ab0, product call pending character tuning), while both parameters REMAIN full persistence carriers — ChainBlock fields, positional packers, ProcessorState save/load with jlimit, ProcessorChain whitelists + setters, ChainState parse, preset capture keys (NodeView.cpp:4215) and factory seeds (:4357, :4511) all unchanged, defaults 0 everywhere — so both stay settable via saved states and HostState; the PP engine laws and test gates remain intact underneath for the re-enable decision.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1009-L1009",
+          "resource": "repo://plugin/include/ChainBlock.h#L1077-L1077",
           "version": "repo-lines-v1:sha256:48918ea86ca7bd431d7a05ccaf6314232c9b7c373b06f0c474712b4a9ff1d9da:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzZlYWMzOGM1MjExZjAyYTQ5NjY0YjRmZjM4ZGJiNTIxOTljODgxZWY4ZTJlNWRmNjA0OTUwYjI1NGE0MWIzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2NjMjQwY2E1ZTM2NWU5NmZlMWFhNjVlMmQxZWEwYTNlYzI4NWIyZmY5OTU0ODM5Y2ZhNzAzZmZhMGQ2N2EwNyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2036-L2036",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2150-L2150",
           "version": "repo-lines-v1:sha256:9e956981dc0bcdb828e1e47d63e4ab84c7e6d8a95ad63d71bfe6799b7cb07e10:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGFlZDlmMDFmNTVlY2YwODFjOTAxMGFjZGM3NGY2Mzk4MTJmN2Q3NTgwZmQ0MGFjN2JiNDhkNzMxOTUyNjhmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDE0ZjEzMDFhZjFmMDE5Y2U2MTEyYzBiYWNiNGNjYzZkM2JmZDkyMjNjNzMxYmM2MjIwODJhZDg4ODkzYjRlYSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2109-L2109",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2223-L2223",
           "version": "repo-lines-v1:sha256:de3a02fb751596529d864771671a86b3703f55d66496a5b62c6922d98cb560e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBiMzNkNmUwNWJlY2NhYjYxMTAxOGQyNzVlY2VjZDViZDVkNGMzYjgwMjExZWVmNGE0NmM2YjI5MzkzNzg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI5N2JmZTFkZjg5OTI3N2YxMWQxYzk0MjAxMTgyNmIwNTFmZjE5YzJmYjQzN2QwMGJkODVhMGRlYTk1YWFlNCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4215-L4215",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4677-L4677",
           "version": "repo-lines-v1:sha256:0da27d1b26b64d214c92ba5bf1d92e0f4b57d62a97d2d310edc3c9e339b6c2d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGI1NjFmZjE0YjQzYWJmMTBkYTlhY2NkZWZlNTQ0MmFmZGMxNzQ3YWVkNTNhYmQ2MGE4NTk1MDg5ZjIyN2YwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjEwY2Q1MDliNWU1NTRjYWM3NTNkNzkwMWNkMDJmYmIwNGUzYjZkMDAzNzRhYmVjNDI4ZWM3YTllZWM5NzJhMyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4357-L4357",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4819-L4819",
           "version": "repo-lines-v1:sha256:8f31d16b8912a9537a6e44677c5bb5934170d7ec7c634b7a11f022ffd6dc4a2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUxMTBmMmNjYmI2YWQ4N2ZjOThkMzAzOWM5NGE4ODFmODlmYWY4MzE0MDVkNTAwZTY0NDljOTU3OTcwMDU5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTI5MmQ3Y2I3MzJmNTliNTYxYmUzNGIyOWU1ZDIwNWY0MGRhNWE2ZDAwYmY2OTFhNWQ2ZGM0ZjU1YjUxMzU1MyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4511-L4511",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5106-L5106",
           "version": "repo-lines-v1:sha256:10849d75adec9965407e6965564c16df093e0718ae303cde80a08aad076827e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmYzkzMWZhOWNiOGEzNDVkMzM3ZTU2OWRhZGIzMDgxODk1MmY5YmFkNmJmNzBlYzdlOTBiNGI5YWYxZjY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQwOTM4NmRiZTNmMjI1ZGZjNTA1NGVlMGQyNjQxZmY1N2VhOTcwZDliNDUxMGI3OTlhYjZmMTJlYjU2MjM0MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_40a28ab35c9a4f9d98b844010e7d34cf",
+      "statement": "BbdChorus adds one append-only save-contract param — bbdChorusMode (int 0..8, BbdChorus::kNumModes = 9, appended LAST in the engine Params and the 16-field positional bbdChorusParams() packer) — riding all five carriers: ChainBlock field + packer → ProcessorState save/load with jlimit(0,8) + factory fallback 0 + setParamsFromState pre-sync on restore (never fires the mode edge) → ProcessorChain row default/copy/ValueTree push/zero-seed setter (clamp + setParams, no knob mirrored) + BOTH whitelists isEffectParam AND isDiscreteEffect → ChainState clamped parse → NodeView mode line/family menu/presetCapture with the mode key FIRST + Factory/Ensemble/Warm presets (2026-12-14). Same law as the other mode axes: defaults 0 triple-consistent, never renumbered, mode ints never persisted as help::Key enums. The restore path depends on the BBD factory-default reconciliation: engine NSDMI now equals the chain defaults for all 15 params (delay 0.12, regen 0.08, slowRate 0.35, fastRate 0.3, aa 0.4, lpfFreq 0.4, lpfQ 0.65), verified by ChainLoadParamRestoreTest.AuditedDefaultsAgreeAcrossEveryMirror, and the fresh-block post-splice re-arm push closes the arming gap (SpringReverb/OceanReverb pattern).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fe69bbb2adb551ec56924b7e3c39ace533484708e18eb5aa982f79c812a063ef"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:b322ffe4969a8136893e3225460653933a204503e828f1db1704cb8c46df6685"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:36c66137c7af7de2a087b790a8b8569874ed6ab7e214b032d890d5a822c153c1"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T04:09:27.739Z"
+    "at": "2026-12-15T01:50:10.278Z"
   }
 }

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:102616092d3764ce6b2b2998d390553fe23994727c7992990d925649e0fec629",
+  "pageVersion": "sha256:ed7dab0f437c448c80e42b67a41a9ff09171a35befe74c8c0b173e7076b04b56",
   "claims": [
     {
       "id": "claim_b75c9068edcb48bead634b9a9ca9ef0c",
-      "statement": "EffectKind::BbdChorus is an ensemble-chorus BBD chorus port: DSP derived from an open-source ensemble-chorus work under BSL-1.0, with the BBD line model after C. Raffel (MIT, DAFX 2010); attribution lives in the source-file headers (BbdChorus.h, bbd.h, bbd.cpp) — THIRD-PARTY-NOTICES.md currently covers only the wet-delay/reverb MIT components, leaving the BSL-1.0 entry a tracked gap.",
+      "statement": "EffectKind::BbdChorus is a BBD chorus derived from an open-source ensemble-chorus DSP, with the BBD line model after C. Raffel (DAFX 2010); attribution lives in the source-file headers only (BbdChorus.h, bbd.h, bbd.cpp). Per user ruling 2026-12-14 this page deliberately carries NO license-label and NO THIRD-PARTY-NOTICES gap-tracker content — provenance is a code-comment concern, not a wiki concern.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
-          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+          "version": "repo-file-v1:sha256:8bdd5b25015b7d9a05e218273680e8ed7fa12de96bff17e6e5d3c2efdba95afb"
         },
         {
-          "resource": "repo://plugin/include/effects/bbdchorus/bbd.h",
-          "version": "repo-file-v1:sha256:452f22ba4dd0930f08ebf8dcf349726c57c0c42a29fa1a83f3bf1a406b155aca"
+          "resource": "repo://plugin/src/effects/bbdchorus/bbd.cpp",
+          "version": "repo-file-v1:sha256:89d5fece8945a57407786294166b7a78cce14aaf744d9c196de79aae7190fddb"
         }
       ]
     },
@@ -32,41 +32,49 @@
     },
     {
       "id": "claim_c47187902196467b800c4733ebd55fa5",
-      "statement": "Param maps: stages = 5 detents 512/1024/2048/4096/8192; wave = 5 detents Sine/Square/Saw/Ramp/Triangle; delay's design value is nstages/(2·clock) but the ACTUAL line delay is one full lap ≈ 2× the design value (upstream convention) with the per-detent table in ChainBlock.h bbdChorusDelay; mix wet gain is sqrt(mix) (0.5 → 0.707) with the dry copy as the block Mix; regen is BBD line regen 0..0.5.",
+      "statement": "Param maps: stages = 5 detents 512/1024/2048/4096/8192; wave = 5 detents Sine/Square/Saw/Ramp/Triangle; delay's design value is nstages/(2·clock) but the ACTUAL line delay is one full lap ≈ 2× the design value (upstream convention) with the per-detent table in ChainBlock.h bbdChorusDelay; mix wet gain is sqrt(mix) (0.5 → 0.707) with the dry copy as the block Mix; regen is scaled to engine 0..0.2 (knob 1.0 = 0.2; the stale '0..0.5' comments were corrected 2026-12-14). After the 2026-12-14 drift reconciliation the engine NSDMI and every chain mirror agree: delay 0.12, regen 0.08, slowRate 0.35, fastRate 0.3, aa 0.4, lpfFreq 0.4 (raised from 0.3 so the AA knob is audible, user ruling), lpfQ 0.65. bbdChorusMode (0..8, append-only) is appended LAST in engine Params and the ChainBlock positional packer.",
       "evidence": [
         {
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fe69bbb2adb551ec56924b7e3c39ace533484708e18eb5aa982f79c812a063ef"
+        },
+        {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
-          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+          "version": "repo-file-v1:sha256:8bdd5b25015b7d9a05e218273680e8ed7fa12de96bff17e6e5d3c2efdba95afb"
         }
       ]
     },
     {
       "id": "claim_6b074628b8614bc3b98eb8eb5eba5051",
-      "statement": "Shared laws with sibling effects: BbdChorus.cpp is the M/S width law's home (g = 2*width on the WET only, DRY untouched: 0 = mono collapse, 0.5 = unity side gain bit-identical to the pre-width path, 1 = extended) — JuneChorus's decorrelated widener (2026-12-12) applies the same landmarks to its 2ch wet from an averaged input. Clarity is the one documented Clarity law: grain amount (1 − clarity) plus an exponential 4th-order wet LPF with cutoff = 24 kHz·(6 kHz/24 kHz)^clarity (BbdChorus.cpp applyParams), 0 = full lo-fi grain, 1 = clean smoothed line; the knob is always live. Clean (default ON, BbdChorus.h NSDMI clean = 1.0) steps down into the grain stage (grain → 0, full S&H interpolation), turns shaper/noise off, applies kCleanMakeup = 2.512 (10^(8/20)) after the engine, and does NOT override Clarity; saved-project identity for clean=1 + clarity<1 is preserved by a one-time state migration (clean=1 stamps clarity=1).",
+      "statement": "Shared laws with sibling effects: BbdChorus.cpp is the M/S width law's home (g = 2*width on the WET only, DRY untouched: 0 = mono collapse, 0.5 = unity side gain bit-identical to the pre-width path, 1 = extended) — JuneChorus and TapeEcho cite the same landmarks. Wide mode adds g = 2*width + 1.0 at the same law site (ramped entry, hard-skip outside the mode, 2026-12-14). Clarity: grain amount (1 − clarity) plus an exponential 4th-order wet LPF, cutoff = 24 kHz·(6 kHz/24 kHz)^clarity; the knob is always live. Clean (default ON) steps down into the grain stage (grain → 0), turns shaper/noise off, applies kCleanMakeup = 2.512 (10^(8/20)) after the engine, does NOT override Clarity or AA/LPF, and saved-project identity is preserved by the one-time migration (clean=1 stamps clarity=1). New (2026-12-14): the mode axis forces grain IN-MODE — Damped (grain floor 1.0 + noise floor 0.35) and Chip (grain = 1 + feedthrough/noise floors) override Clean's grain→0 per the forced-voice precedent; mode changes never move the user's Clean/Clarity knobs (zero-seed ruling).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
-          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+          "version": "repo-file-v1:sha256:8bdd5b25015b7d9a05e218273680e8ed7fa12de96bff17e6e5d3c2efdba95afb"
         },
         {
           "resource": "repo://plugin/src/effects/bbdchorus/BbdChorus.cpp",
-          "version": "repo-file-v1:sha256:e3cb6838d482fc9d3b3dd6c3ac2e5adc37641f3169e50f4e3556e532ca8cbccb"
+          "version": "repo-file-v1:sha256:fde697cf8593b077a023832d1431ce47f66643e82e32a58b75ab4de93a0cbe92"
         }
       ]
     },
     {
       "id": "claim_83c11760a3c44aa1a842983ea4b54a38",
-      "statement": "25 TESTs in test/src/bbd_chorus_tests.cpp (family BbdChorusTest): no-clipping-at-defaults, every-knob-moves-the-sound coverage, and off-state render-compare guards.",
+      "statement": "test/src/bbd_chorus_tests.cpp keeps the 25 BbdChorusTest-family tests (no-clipping-at-defaults, every-knob-liveness, off-state render-compare) and adds the 17-test BbdChorusModeTest battery + AA liveness guards (2026-12-14): golden digest RE-CUT 0x17427f84 → 0x7a240ca0 (deliberate, factory lpfFreq 0.3→0.4 documented in-test), churn self-consistency, pairwise distinctness (raised min 0.2987 / clean-canvas min 0.0565; known mono-probe note: Standard-vs-Wide 0.0481 on an L==R canvas — Wide is a stereo character), bounded/finite at regen-max in all modes, clamp+name pins, zero-seed latch, click-free, trim-surgical + ±3 dB parity, Warm/Damped character guards with measured signatures (Warm h3 127× Standard; Damped HF ratio 0.2125, no ZOH steps), and AA audibility (ratio 4.286× at factory defaults; carrier + UiTestbed strip-drag liveness scenarios). Suite context: default tier 1822 green; sweep KindSpec BbdChorus with intModeAxis 9.",
       "evidence": [
         {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:a30a8106820285d6e307ba0f6e9e5339c1b758a6a663d15a98d67eb021ece89d"
+        },
+        {
           "resource": "repo://test/src/bbd_chorus_tests.cpp",
-          "version": "repo-file-v1:sha256:7b0e3ef0b2d5791ae25a0bbd3e5e90a6f3cc5968f803656c68910e0ff74167f5"
+          "version": "repo-file-v1:sha256:501ebba4a833f428f63e1dc799c1fd2739fd9edb075f3c618c96583d8c35d5c0"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-15T01:50:10.278Z"
   }
 }

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:572c4a5256131eabb442f8778522240266433bfb0557e0f1821ceed5de4321ff",
+  "pageVersion": "sha256:d3ce7f03bb7afcadf58f57d1c0906406ccd0813ae25468b10bc163251adc329d",
   "claims": [
     {
       "id": "claim_560f42e3150542839f9f56ca8d180e4b",
-      "statement": "EffectKind::JuneChorus is a dual-voice studio chorus (\"June-60\" internal designation): two independent voices per channel side, each a circular delay line with a 7 ms base read at a triangle-LFO-swept position with linear interpolation + integrated DC block then a 1-pole low-pass (cutoff⁴ rolloff); voice 1 at 0.5 Hz (L phase +1.0 / R phase −1.0) and voice 2 at 0.83 Hz (L phase −1.0 / R phase +1.0) — the two side pairs form the anti-phase voice pair the 2ch wet widener drives (sideProc JuneChorus.cpp:398, 2ch call sites :499-500); each voice is gated by its own enable + DC block and summed into the wet at the 1.4 wet gain; process() replaces the buffer with the WET sum (no internal dry+wet mix). The delay READ path is also the output path (read → LP → voice out; feedback write is in + smoothFb·lastOut capped at 0.6), and every mode-wave character stage is a hard-skip whole-term branch so mode 0 (kStandard) renders the pre-wave law bit-identically.",
+      "statement": "EffectKind::JuneChorus is a dual-voice studio chorus (\"June-60\" internal designation): two independent voices per channel side, each a circular delay line with a 7 ms base read at a triangle-LFO-swept position with linear interpolation + integrated DC block then a 1-pole low-pass (cutoff⁴ rolloff); voice 1 at 0.5 Hz (L phase +1.0 / R phase −1.0) and voice 2 at 0.83 Hz (L phase −1.0 / R phase +1.0) — the two side pairs form the anti-phase voice pair the 2ch wet widener drives (sideProc/2ch call sites in JuneChorus.cpp); each voice is gated by its own enable + DC block and summed into the wet at the 1.4 wet gain; process() replaces the buffer with the WET sum (no internal dry+wet mix). The delay READ path is also the output path (read → LP → voice out; feedback write is in + smoothFb·lastOut capped at 0.6), and every mode-wave character stage is a hard-skip whole-term branch so mode 0 (kStandard) renders the pre-wave law bit-identically. The 2026-12-14 round replaced the mode 6/7 character stages (Grit/LoFi → Warm/Dark) without changing this topology.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
-          "version": "repo-file-v1:sha256:186c15b74dfbbbc32230d6f9ffbc8b620925a5dcabc5291c48afee4e28a6612f"
+          "version": "repo-file-v1:sha256:2d72ca360c0e205d2ddd055374e8f3f964049aa87e16e25503a59bc0e720da5c"
         },
         {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L398-L534",
-          "version": "repo-lines-v1:sha256:7b838068dbf8310c7054e106f579e9edc60c8f1f5edde1c1ec16b0b3af536685:eyJzZWxlY3RlZExpbmVDb3VudCI6MTM3LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiIyMGRjNjU2ZjNkNDcxNjA0YTIxOThjNDg5NTM4OWI0ZjIzYjk2ZjAzYjBhMWQxY2NmMjM0NDc2MjVkMzlmOTRlIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3YWVhNjUyN2NjMDg4YTZlZmZiMjkyZmFmNjBiOWI3MjA0MGVmODc2YWRjNWY5M2JkYmZjMWY0MTdlOTk0ZTdiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJiOTg5NzIyM2RhZWE3OWNmYmE3ZDIwZGE0NDY2NTY0YWJlZThhMmQzMDQ5ZjM3ZmM3ZmRlMmUwNjJlMmY5N2JlIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZTBmNzI5M2QxNTZhNmQxMjUyOGRiMTI5MzM3OWU1MmE1ZjgzNjcwNDQyOTdiMjI4MmI5N2ZmMmM4NjA0MzhkIn0"
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
+          "version": "repo-file-v1:sha256:32a4dc8f84659c904ffb02c9688b2e6a249ccc4e770a15a829c27444590a5218"
         }
       ]
     },
@@ -26,10 +26,10 @@
         },
         {
           "resource": "repo://plugin/src/effects/bbdchorus/BbdChorus.cpp",
-          "version": "repo-file-v1:sha256:e3cb6838d482fc9d3b3dd6c3ac2e5adc37641f3169e50f4e3556e532ca8cbccb"
+          "version": "repo-file-v1:sha256:fde697cf8593b077a023832d1431ce47f66643e82e32a58b75ab4de93a0cbe92"
         },
         {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L478-L534",
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L487-L543",
           "version": "repo-lines-v1:sha256:0f749af97f4811079b62ceba4def4246869de4d197d848eb16351fa815097f45:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1M2U3ZTZjY2Q0MTJiMGEzNjYyYmZkMzc5ZGNmMDZiN2RlNzQ5YWM2ZmVjNmFlN2ZjMGJjYTRhZTU1M2I3YTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhZWE2NTI3Y2MwODhhNmVmZmIyOTJmYWY2MGI5YjcyMDQwZWY4NzZhZGM1ZjkzYmRiZmMxZjQxN2U5OTRlN2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1YWU5NmUyYWEwYzMwOTNiZDIxMzIwODQxYzRhNWIxODAyMTg4OWJiODM3Yzc3NTFkM2QwOTJlNzA1Zjc2ZDIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBlMGY3MjkzZDE1NmE2ZDEyNTI4ZGIxMjkzMzc5ZTUyYTVmODM2NzA0NDI5N2IyMjgyYjk3ZmYyYzg2MDQzOGQifQ"
         }
       ]
@@ -46,83 +46,71 @@
     },
     {
       "id": "claim_58fbb5876921466091b442ae02f5dc21",
-      "statement": "UI: the node strip is 14 knobs in 2 rows of 7 (the juneChorusStrip branch, NodeView.cpp:3510/:3656) with the two voice-enable toggles labelled Voice 1 / Voice 2 (2026-12-14 help rename that freed the word \"mode\" for the new axis) riding the shared tapA_/tapB_ TextButtons (params juneChorusC1Enable/juneChorusC2Enable, ≥0.5 = on); the strip's mode line shows modeName(mode) + voice summary and opens the display-only 4-column family menu (ModeTableEntry NodeView.cpp:4087): Standard {0} · Ensemble {1,2} · Motion {3,4,8} · Character {5,6,7}. Icon research/icons/juneChorus.svg registered as kJuneChorus/kJuneChorusNode (AudioIcons.h). Tests live in test/src/junechorus_tests.cpp — 43 TESTs: the original 24 (split out of rack_delay_tests.cpp in the 2026-12-12 wave-3 suite split) plus the 19-test JuneChorusModeTest battery from the mode wave.",
+      "statement": "UI: the node strip is 14 knobs in 2 rows of 7 (the juneChorusStrip branch, NodeView.cpp juneChorusStrip) with the two voice-enable toggles labelled Voice 1 / Voice 2 (the 2026-12-14 help rename that freed the word \"mode\" for the new axis) riding the shared tapA_/tapB_ TextButtons (params juneChorusC1Enable/juneChorusC2Enable, ≥0.5 = on); the strip's mode line shows modeName(mode) + voice summary and opens the display-only 4-column family menu (ModeTableEntry): Standard {0} · Ensemble {1,2} · Motion {3,4,8} · Character {5,6,7}. Icon research/icons/juneChorus.svg registered as kJuneChorus/kJuneChorusNode (AudioIcons.h). Blurbs (jc[] array, NodeView.cpp) were rewritten 2026-12-14 for Warm/Dark AND the two known-stale entries fixed (the old 'doubler -- rates floored at 4 Hz' and 'throb -- ~1.2 Hz' texts described retired pre-tuning-round laws); Help.cpp juneChorusMode help rewritten to match the pinned guards. Tests live in test/src/junechorus_tests.cpp — 44 TESTs: the original 24 plus the 20-test JuneChorusModeTest battery (19 from the mode wave + 1 net from the Warm/Dark guard replacement).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:8ad7cdc6606cf9cc64ebe18adece3b6db7fc53822912b629c454f6cf2f42426d"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3510-L4087",
-          "version": "repo-lines-v1:sha256:a028becdf373cd5f0964daa8a231dbf4d038050aea1fd6b0678017eca3041632:eyJzZWxlY3RlZExpbmVDb3VudCI6NTc4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI1ZjI1NmNlNDg5NmE0Mzk0MGNjYzM3ZDY0YzE0YjE3OTZjYTU4MTgzOTE3ZWIxZDM2OTc0YzhhZmQwYzA5YjRmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJlMzBmM2U2ZDdmODlhNGY1ZDQ0NjExNTA2NjQ2MjFmOTJmMzFiOTY2NjM5OWNkMGQ5OGIzNjNmZmUwODU5NTY5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIyOTk0ZjY5NzZjOTU0NmRhNjQ2N2NjMmNmM2E1M2Q1YmExNGU2ZmExZmI3YTRiYTNiOWU4YmM0ZmRjOGUwMjlkIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3N2QyMDRiYmI2YjY0ZTVlNGJmZjA3OWFkNzQ3N2VhM2ZjYTY0OWQxOTcxMzhiZmQ2NDc3NzA1MDk0NzhhN2Y2In0"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:691fdb7a6bd03bc7aa8c027a5184b19305f7ef8f5094d4195fb8d1ea380f9ed1"
         },
         {
           "resource": "repo://test/src/junechorus_tests.cpp",
-          "version": "repo-file-v1:sha256:69bafb8ff747a877a7b5f22ad359aaf46653d354dd589bf7b5e0313aadc6fb64"
+          "version": "repo-file-v1:sha256:e4a536cb1d6fa7cde01dee750deca1fd6d0eb78e36b8424612375717f9457c36"
         }
       ]
     },
     {
       "id": "claim_228593ed59a2448e86e9b1a75f2d9800",
-      "statement": "The JuneChorus Mode enum is an append-only save contract: kNumModes = 9 (kStandard=0 bit-identical default, kEnsemble, kWide, kWarped, kDoubler, kThrob, kGrit, kLoFi, kSub=8), display-only modeName() clamps through juce::jlimit(0, kNumModes-1) (JuneChorus.h:64-83), and every load path clamps the same way (ProcessorState.cpp:1007, ChainState parse, NodeView mode menu :1913). No mode machinery ever existed in this engine before the wave (git history), so every index was free; the family menu is display-only categorization, never a separate persisted axis.",
+      "statement": "The JuneChorus Mode enum is an append-only save contract: kNumModes = 9 — kStandard=0 (bit-identical default), kEnsemble, kWide, kWarped, kDoubler, kThrob, kWarm (index 6, REPLACED kGrit in place per user ruling 2026-12-14), kDark (index 7, REPLACED kLoFi), kSub=8; indices were NEVER renumbered (shipped presets carrying 6/7 adopt the new character — user-accepted). Display-only modeName() clamps through juce::jlimit(0, kNumModes-1) (JuneChorus.h), and every load path clamps the same way (ProcessorState.cpp, ChainState parse, NodeView mode menu). No mode machinery ever existed in this engine before the wave (git history), so every index was free; the family menu is display-only categorization, never a separate persisted axis.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L51-L83",
-          "version": "repo-lines-v1:sha256:fb6cbcfd6dd2a8f4635c094f4d7c95ec1862713ccf9c7a0482db931844116363:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4OTM1MDI2N2E2MWMwNjQ4MTI4MjQzMTk5MGY4MjY3ZGVjNGI4NGJhYjU3NjYxN2RmYWI0OGYzMGI2YjNmZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhMGY0YWQ0NmIyYmJjMDExODFmNTNkYThmY2YwMDA2MTc0ZTQyYTM5NTIwNzY2NDBlZWY5Njc5MzdkMzZjZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRhOWY3NmMwNzMyZWM2MGFkYWE5NmJiY2ExMzYyN2UyZWYyNTRlOTYxM2ZkNTA4Mzc3MzlhNjlmZmJlOWMzNjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjNTU0YTE1MjU0OWFhMWNiYWVkMjkzOWI5NjVlYjcxZjNkZDFhZDY1MzY2NTBmMTZlNzMzOGE0ODJhZDZkMGMifQ"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:2d72ca360c0e205d2ddd055374e8f3f964049aa87e16e25503a59bc0e720da5c"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1007-L1007",
-          "version": "repo-lines-v1:sha256:0085ce9a368232e3dd130d1b027da6edd74e448184a25fad4ca0f0bda5fdc41c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDA4NWNlOWEzNjgyMzJlM2RkMTMwZDFiMDI3ZGE2ZWRkNzRlNDQ4MTg0YTI1ZmFkNGNhMGYwYmRhNWZkYzQxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDA4NWNlOWEzNjgyMzJlM2RkMTMwZDFiMDI3ZGE2ZWRkNzRlNDQ4MTg0YTI1ZmFkNGNhMGYwYmRhNWZkYzQxYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDM5N2VkNjYxYWZjNTc0YzYwMGQ2ZDg0MzVkNzRhY2ZjNmI2MmMyNWMyOTg3OGFjZjFlZGU3MGVjNjZlYzJiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzMxZWM4OGVhMWM1ZjgwMWE5YjMzMzNkNGQzYThlOWI5ZDFlNTlhNTFmNmExZTVlN2ExMGU2M2ZhNTgzZjViMyJ9"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4087-L4087",
-          "version": "repo-lines-v1:sha256:e30f3e6d7f89a4f5d4461150664621f92f31b9666399cd0d98b363ffe0859569:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMwZjNlNmQ3Zjg5YTRmNWQ0NDYxMTUwNjY0NjIxZjkyZjMxYjk2NjYzOTljZDBkOThiMzYzZmZlMDg1OTU2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMwZjNlNmQ3Zjg5YTRmNWQ0NDYxMTUwNjY0NjIxZjkyZjMxYjk2NjYzOTljZDBkOThiMzYzZmZlMDg1OTU2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDBlZjE3MjAwMjJkYjhiMzFlNWIxY2I2OTYwMWZmZDdlMDliZTVjMGMxMDI3ZDgxYTRmODFkNzRlNjA1ZjE0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzdkMjA0YmJiNmI2NGU1ZTRiZmYwNzlhZDc0NzdlYTNmY2E2NDlkMTk3MTM4YmZkNjQ3NzcwNTA5NDc4YTdmNiJ9"
+          "resource": "repo://plugin/src/ProcessorState.cpp",
+          "version": "repo-file-v1:sha256:36c66137c7af7de2a087b790a8b8569874ed6ab7e214b032d890d5a822c153c1"
         }
       ]
     },
     {
       "id": "claim_80d2c900e7144dc19ba7d366fb822f5f",
-      "statement": "Zero-seed ruling (2026-12-14, strictest reading of the never-seed law): NO mode change ever moves a user-owned knob — all character rides mode-internal always-on floors (max(user, floor) / min(user, ceil) whole-term selects in setParams, JuneChorus.cpp:242-267) and hard-skip branch swaps, so knobs stay put across mode changes and remain overlays. The lastMode_ latch mechanics remain for edge dynamics only: latch updated AFTER the live-edge check (:215-218), reset() re-syncs (:160), setParamsFromState() pre-syncs so a restore never fires the edge (:192); the live edge calls resetModeDynamics() for mode-gated state (warp walk, ZOH counter, throb phase).",
+      "statement": "Zero-seed ruling (2026-12-14, strictest reading of the never-seed law): NO mode change ever moves a user-owned knob — all character rides mode-internal always-on floors (max(user, floor) / min(user, ceil) whole-term selects in setParams) and hard-skip branch swaps, so knobs stay put across mode changes and remain overlays. The lastMode_ latch mechanics remain for edge dynamics only: latch updated AFTER the live-edge check, reset() re-syncs, setParamsFromState() pre-syncs so a restore never fires the edge; the live edge calls resetModeDynamics() for mode-gated state (warp walk, throb phase, warmMix_/darkFb transition ramps — the old LoFi ZOH-counter seeding was removed with the mode).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L274-L274",
-          "version": "repo-lines-v1:sha256:bd10be7a0ac59bab92ff066b66dada26a5c1e3819c9380d397eaab643fb8848e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQxMGJlN2EwYWM1OWJhYjkyZmYwNjZiNjZkYWRhMjZhNWMxZTM4MTljOTM4MGQzOTdlYWFiNjQzZmI4ODQ4ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQxMGJlN2EwYWM1OWJhYjkyZmYwNjZiNjZkYWRhMjZhNWMxZTM4MTljOTM4MGQzOTdlYWFiNjQzZmI4ODQ4ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2YwMDY1YjYwZjAxYWU2NDU0NDdjYzgxZjY5ZDc3Y2NhNGZiMWRmMmEyMzUxN2M0ODZlMmM3NzkwOWI3MThiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmUzOTVlMjQ2ZDJkM2Q3Yjg5Yjg5ODdjZTJiZmRkZmYzYWZkOWZjNjI1Yjc2MTc2MGFhZDljZTY1NTM4MjcxNyJ9"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:2d72ca360c0e205d2ddd055374e8f3f964049aa87e16e25503a59bc0e720da5c"
         },
         {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L160-L267",
-          "version": "repo-lines-v1:sha256:487e8a0929fdc650c1ada541d36cc2e79da296d7ff5a15622fa8c2ef9a7e52ea:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA4LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJlNWM4Zjg0ZDc5YTdjYjAzYzdlYTI2OTc4ZDliOTljOWVjMDgwMTM1MzRkMDUwZTdhY2U0ZTdiMTY0NmI2MGNiIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiJhZGU3MDc2NDIwMjFiOGFmNjFhOTVhMmNjOTRjNTgyZmJmNjAwOGNjZDdlMDY1OTJhMTJiNDRiNmE2MDMwZGI1IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmNTg1NDQ4OWE1NzJlNTViZTZjNmVmODVhNGIxNzI0N2U2M2FlNTkyMGYxZWQ2NmEzZmQ2MDNmOTAxOGM5NWRjIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIyMmM4YTUyNmQ5NTRkMmNjYzc4MDgxOTBhODExNTkwOTMzZmIwZjc1MWQ1ZDI3NDYwZGMwOTZiNjM2Nzk0NGE2In0"
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
+          "version": "repo-file-v1:sha256:32a4dc8f84659c904ffb02c9688b2e6a249ccc4e770a15a829c27444590a5218"
         }
       ]
     },
     {
       "id": "claim_6ebdc824898446cc9d3e10c046a15732",
-      "statement": "Per-mode character laws incl. tuning round 1 (user ground truth: Sub/Throb \"sound the same as Standard\", Doubler \"weird detuned vibrato\"): Sub = forced voice 2 (in-phase) + 12-sample static spread (kSubSpreadSamples, :308) for immediate beating with the half-rate swell as overlay; Throb = whole wet-bus output pump post-M/S at 2.75 Hz, depth 0.75 downward-only (:449-458, :520-534) with engine-side normalization kThrobMakeup = 1/(1−depth/2) (JuneChorus.h:228) keeping AM level-neutral; Doubler = static double-track (forced voice 2, 14-sample spread kDoublerSpreadSamples :306, gain imbalance 0.7) with the rate floor REMOVED (a ≥4 Hz floor on a 7–20 ms delay is audio-rate vibrato); Grit = unit-gain write saturation softClipUnit(x, kGritWriteDrive=2.0) (:103-104) + feedback floor + coarse wet output stage so the first signal is audibly coarse; Warped = deterministic two-LFO beat walk bounded ±420 samples; LoFi = ZOH div 2 (24 kHz at 48k) + ~8-bit read quantiser + dark tone ceiling; Ensemble = forced voice 2 + phase decorrelation + rate detune + depth floor 0.45.",
+      "statement": "Per-mode character laws incl. tuning round 1 AND the 2026-12-14 mode 6/7 replacement (user ruling: \"grit and lofi ... sound bad, replace them\"): Sub = forced voice 2 (in-phase) + 12-sample static spread for immediate beating with the half-rate swell as overlay; Throb = whole wet-bus output pump post-M/S at 2.75 Hz, depth 0.75 downward-only with engine-side normalization kThrobMakeup = 1/(1−depth/2); Doubler = static double-track (forced voice 2, 14-sample spread, gain imbalance 0.7) with NO rate floor (a ≥4 Hz floor on a 7–20 ms delay is audio-rate vibrato); Warped = deterministic two-LFO beat walk bounded ±420 samples; Ensemble = forced voice 2 + phase decorrelation + rate detune + depth floor 0.45. NEW mode 6 WARM (was Grit): unit-gain softClipUnit write saturation at kWarmWriteDrive=2.0 — drive 4.0 was TRIED AND MEASURED-FATAL (crushed factory parity and the feedback ring; reverted, lesson recorded in the header) — + feedback floor kWarmFbFloor=0.3 + gentle 6 kHz warmth one-pole blended onto the wet via warmMix_ ramp; the coarse fold/quant wet stage is REMOVED. NEW mode 7 DARK (was LoFi): June's tone law is POLE-SIDE (higher tone = darker), so the approved 'dark ceiling' was corrected in intent-preserving fashion to a tone FLOOR kDarkToneFloor=0.95 (~1.4 kHz/voice; a ceiling would have BRIGHTENED — measured 1.64× HF) + gentle per-voice feedback damping one-pole kDarkDampHz=4000; ZOH/lofiQuant REMOVED.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h#L191-L267",
-          "version": "repo-lines-v1:sha256:70da5e8984f9112ac6bfead5ddc4b23177363100f3c605ed22f6762dd2548dc0:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyYTExMmYzNzRkMDg1YTU1NWI5ODFkZDQwZGQ3MzYxNDViZWI0NGQ3MzUwMGI3YWMyNGE2ZTgyNDYzYzE4ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2NzUyMDExZDBlNTEyNmE3NGIzNWUwMTEzYzNhNzJjZTQwYWZkMWUwNGZmZTA1MWVmOWNjNTkwMDNhZjZkZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY2NDk5OGQ4Zjc5ZjYyZTE3ZTJjYTliYzViZDI4MTJjMWFkZDk2ODIxYmE2MWYzNmMwYTI2MjRmYjYxN2VhODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIwMTFhMTk5MGFhZTgzOTg1MmJhMTQxMDE4OWM1MDhlM2RmYzMxNDMzMTZkYmQ3ODIxMTU5MzJkYTYxMTU5YmQifQ"
+          "resource": "repo://plugin/include/effects/junechorus/JuneChorus.h",
+          "version": "repo-file-v1:sha256:2d72ca360c0e205d2ddd055374e8f3f964049aa87e16e25503a59bc0e720da5c"
         },
         {
-          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp#L300-L534",
-          "version": "repo-lines-v1:sha256:eb5495765bee0e184d73069112e8f3697694e85cf135ce322f7b7be923037639:eyJzZWxlY3RlZExpbmVDb3VudCI6MjM1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4ZDdmZTc5MDgwOTFhOTgxMzc0YzU5YmZmYTkzMTk4NGRjZmY5ZGRlZjI2YTBjMmZiNDFiYzYwNGMxZTVkOWM3IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI3YWVhNjUyN2NjMDg4YTZlZmZiMjkyZmFmNjBiOWI3MjA0MGVmODc2YWRjNWY5M2JkYmZjMWY0MTdlOTk0ZTdiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxMjI4NDdmOGFhY2M3ODM4M2ZiN2UxMTNiODQxMTg3ZjU0ZGFjNWE0MTcyYjMwNjMxMmE2NTliOTYwNWQyZDAwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiIwZTBmNzI5M2QxNTZhNmQxMjUyOGRiMTI5MzM3OWU1MmE1ZjgzNjcwNDQyOTdiMjI4MmI5N2ZmMmM4NjA0MzhkIn0"
+          "resource": "repo://plugin/src/effects/junechorus/JuneChorus.cpp",
+          "version": "repo-file-v1:sha256:32a4dc8f84659c904ffb02c9688b2e6a249ccc4e770a15a829c27444590a5218"
         }
       ]
     },
     {
       "id": "claim_86a7532955da4f8eac852cf7de08a5bd",
-      "statement": "Level parity is wrapper-side: kJuneChorusModeTrimDb[9] (ChainBlock.h:1232) is surgical — every entry exactly 0.0f or ≤ −3 dB, measured at factory dials: Wide −4.0 (raw +3.92), LoFi −5.25 (raw +5.22), Sub −3.0 (raw +3.02 from the forced-V2 body), all others 0.0; Throb's raw −3.97 dB was fixed ENGINE-side via kThrobMakeup (never by a positive trim, per the surgical law). kJuneChorusTrimTauSec = 0.05 (:1255); the LinearSmoothedValue applier (:1271) runs post-engine/pre-mix in Processor.cpp with snap-on-prepare (:820-823) and application at :1931.",
+      "statement": "Level parity is wrapper-side: kJuneChorusModeTrimDb[9] (ChainBlock.h) is surgical — every entry exactly 0.0f or ≤ −3 dB, measured at factory dials: Wide −4.0 (raw +3.92), Sub −3.0 (raw +3.02 from the forced-V2 body), all others 0.0 — including the re-measured entries 6/7 (Warm −2.10 dB, Dark −2.00 dB, both inside ±3 → 0.0f; the old LoFi −5.25 entry's rationale died with the mode, 2026-12-14). Throb's raw −3.97 dB was fixed ENGINE-side via kThrobMakeup (never by a positive trim, per the surgical law). kJuneChorusTrimTauSec = 0.05; the LinearSmoothedValue applier runs post-engine/pre-mix in Processor.cpp with snap-on-prepare.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1232-L1271",
-          "version": "repo-lines-v1:sha256:531cc3d2cdfa84602e4d6310e2036990d1b5eb0140fe2169a1e03e7a43832c39:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzYzc5YjE5MjQ0M2U2N2Q1MDhkZDEzMjI2YWI1OWVkYWE1OTVmMTE5YzVjYjEwODk0YWFjNzhjZjI0YzU4YmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ0YmRlZmEwNTg5NjIxOWFjOThiYzA4M2U4ZGQ3YTllN2MyOTYzYzRkZjAyN2RmNThjZTY2NTcxODlhM2ZiNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGRmYWQ2OGEyZDRjMWUzOWJiMDgwYmQwNmMwNTE2MzBkNjQwY2U0MWZiNmRkYWMxMTZhMDQ5NzEwMDg2NzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImMyNmQ5NDM3YjY5MDYwN2M3OTA0YjZlOTQ2ZmRjMzBiMDFhZDU3Y2U2ZTRkYzJjYzhjYzlkNjNkYjkzNmY3MmQifQ"
+          "resource": "repo://plugin/include/ChainBlock.h",
+          "version": "repo-file-v1:sha256:fe69bbb2adb551ec56924b7e3c39ace533484708e18eb5aa982f79c812a063ef"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1931-L1931",
-          "version": "repo-lines-v1:sha256:65ce8c2c71180ba66df58064ae478196bc598e126ec624ace1b5656650e400b1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjVjZThjMmM3MTE4MGJhNjZkZjU4MDY0YWU0NzgxOTZiYzU5OGUxMjZlYzYyNGFjZTFiNTY1NjY1MGU0MDBiMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjVjZThjMmM3MTE4MGJhNjZkZjU4MDY0YWU0NzgxOTZiYzU5OGUxMjZlYzYyNGFjZTFiNTY1NjY1MGU0MDBiMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDQyOGM3Y2M1YzI1OWI1YWIwOWRkNzVmNGRhNzJlODkwODY4NmZkODlkMWVmZjdmNWY4MzNmNGVlOGI1Njk5OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjc4ZWM5MjI3ZTE5NmJmYzcwOGEzMTdmODJmN2VjMTVjM2M1ODc5YTczMWQxMjllY2YzMWRjMDNmYWRlMWZkZiJ9"
-        },
-        {
-          "resource": "repo://plugin/src/Processor.cpp#L820-L823",
-          "version": "repo-lines-v1:sha256:68eeeacb42a8f650728287ccbbe08188a547d477de821a1d179d9378cba0eb3e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjJjN2I1MjAyMmY4ZjVmODZlZDFjN2JjOWQ3ZjYwOTc0OGEyNTY1YjYxMjIyNDAwMmNiNjljYjMyODhkNDQzYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjg0ZjE5MDM3ZmMyNGRlNjhlNWJjZjFiMjYzMDA0OGRkN2U5NzJiODdmNDVlNWU1YmUzZmIxOWJhMzY2MTQ4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmRmYWFiZmVlYzlhOTVhNGQ0NDE2YmE3Yzg1MzI4OTQxNWQyNGMyNTY0MjNlMDBhOWY4ZWZkMjQ1NTFiNjY3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQzNWYyYTk0YmZhYTJkMzkxMTIwMjA5MTYzYmNhMzIyMWQ1YzQwMDhhNTM4YjM3Y2E0OGUyZTY5YjU1MjY2MSJ9"
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:62f586e30ac2aa858e6ec2fd5d007b40a49b479dcfdf6c614ccd2db846cd3339"
         }
       ]
     },
@@ -132,7 +120,7 @@
       "evidence": [
         {
           "resource": "repo://test/src/junechorus_tests.cpp",
-          "version": "repo-file-v1:sha256:69bafb8ff747a877a7b5f22ad359aaf46653d354dd589bf7b5e0313aadc6fb64"
+          "version": "repo-file-v1:sha256:e4a536cb1d6fa7cde01dee750deca1fd6d0eb78e36b8424612375717f9457c36"
         }
       ]
     },
@@ -141,12 +129,12 @@
       "statement": "juneChorusMode rides all five carriers: ChainBlock.h field + positional packer (mode LAST) → ProcessorState save :439 / load :1007 with jlimit + factory fallback 0 → ProcessorChain row default :1994 / block↔row copy :2405 / ValueTree push :2904 / setBlockParam clamp branch / BOTH whitelists — isEffectParam :3600 AND isDiscreteEffect :3626 (a param missing from either is silently dropped) → ChainState clamped parse → NodeView UI; defaults are 0 (kStandard) triple-consistent.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L3600-L3600",
-          "version": "repo-lines-v1:sha256:bd6c77f0efc7f4c64697d9b2bb358c900e423f2387184e58e1df2fcea01c92ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ2Yzc3ZjBlZmM3ZjRjNjQ2OTdkOWIyYmIzNThjOTAwZTQyM2YyMzg3MTg0ZTU4ZTFkZjJmY2VhMDFjOTJjYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ2Yzc3ZjBlZmM3ZjRjNjQ2OTdkOWIyYmIzNThjOTAwZTQyM2YyMzg3MTg0ZTU4ZTFkZjJmY2VhMDFjOTJjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjExNTE1NGY0Y2M4M2VhYjQyZDI0N2M0MDdlOWQ4ODYyNzYyNmNhOTg3YTI0YzE5ZjZkNWVlMzJkZTMwNzdkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWZhZWVmZjQyNzhmN2ZlMzAyMzk3MzRiNjkyMDViZDY2YmI4NjY2YjFmNmY3NmUyN2NmOGYyZGMxM2Q3YTcyZiJ9"
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L3613-L3613",
+          "version": "repo-lines-v1:sha256:0e1b96843315bc331661a299cc39bfde8ed3cb290cddb3458105021bbba7045a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGUxYjk2ODQzMzE1YmMzMzE2NjFhMjk5Y2MzOWJmZGU4ZWQzY2IyOTBjZGRiMzQ1ODEwNTAyMWJiYmE3MDQ1YSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGUxYjk2ODQzMzE1YmMzMzE2NjFhMjk5Y2MzOWJmZGU4ZWQzY2IyOTBjZGRiMzQ1ODEwNTAyMWJiYmE3MDQ1YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjExNTE1NGY0Y2M4M2VhYjQyZDI0N2M0MDdlOWQ4ODYyNzYyNmNhOTg3YTI0YzE5ZjZkNWVlMzJkZTMwNzdkZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWZhZWVmZjQyNzhmN2ZlMzAyMzk3MzRiNjkyMDViZDY2YmI4NjY2YjFmNmY3NmUyN2NmOGYyZGMxM2Q3YTcyZiJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L3626-L3626",
-          "version": "repo-lines-v1:sha256:3650439f40dd3a2633eed965d97dded2f3f8d79e1e9309ca2873955f229f1a75:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY1MDQzOWY0MGRkM2EyNjMzZWVkOTY1ZDk3ZGRlZDJmM2Y4ZDc5ZTFlOTMwOWNhMjg3Mzk1NWYyMjlmMWE3NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzY1MDQzOWY0MGRkM2EyNjMzZWVkOTY1ZDk3ZGRlZDJmM2Y4ZDc5ZTFlOTMwOWNhMjg3Mzk1NWYyMjlmMWE3NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDE3YmE3ZGM0ZTgwNDdlZjY3MDEyMTVjZmU0NmZjZTk1ZDQ1MzVlNjQ4NWEzNzAzMWY4MDAyMGY1ZDY1YmViNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWExMDc5YzZkY2Y1YmQyMTUwZTJmNzdjNmQzYmQzZWM3NjFmNDkzMjk0Y2EyNzIxYTZkYzIyYTY4ZjhkMDM5MiJ9"
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L3639-L3639",
+          "version": "repo-lines-v1:sha256:e62481b7cbdda806883c73d8e9ca735da5de4da0260779f51efa79c3600fee81:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYyNDgxYjdjYmRkYTgwNjg4M2M3M2Q4ZTljYTczNWRhNWRlNGRhMDI2MDc3OWY1MWVmYTc5YzM2MDBmZWU4MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYyNDgxYjdjYmRkYTgwNjg4M2M3M2Q4ZTljYTczNWRhNWRlNGRhMDI2MDc3OWY1MWVmYTc5YzM2MDBmZWU4MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDE3YmE3ZGM0ZTgwNDdlZjY3MDEyMTVjZmU0NmZjZTk1ZDQ1MzVlNjQ4NWEzNzAzMWY4MDAyMGY1ZDY1YmViNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWExMDc5YzZkY2Y1YmQyMTUwZTJmNzdjNmQzYmQzZWM3NjFmNDkzMjk0Y2EyNzIxYTZkYzIyYTY4ZjhkMDM5MiJ9"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp#L439-L439",
@@ -156,21 +144,21 @@
     },
     {
       "id": "claim_4802f01c15924b22ab6af531e6a29519",
-      "statement": "June persistence/coverage surface: the factory preset table ships three June presets — Factory (mode 0), Ensemble, Grit — each carrying all june params with juneChorusMode FIRST (the bbdDelay rule, NodeView.cpp:4885-4901), and presetCapture records the same key order (:4503-4508); the all-params sweep carries a JuneChorus KindSpec row with intModeAxis=true and companion rows pairing the M2-gated knobs with juneChorusC2Enable = 1.0 (all_params_sweep_tests.cpp:175, T3K_SWEEP_KIND_TEST(JuneChorus) :807). No user-facing string carries a third-party product name.",
+      "statement": "June persistence/coverage surface: the factory preset table ships three June presets — Factory (mode 0), Ensemble, Warm (the old Grit preset re-pointed/re-tuned 2026-12-14, now carrying factory tone 0.87) — each carrying all june params with juneChorusMode FIRST (the bbdDelay rule), and presetCapture records the same key order; the all-params sweep carries a JuneChorus KindSpec row with intModeAxis=true and companion rows pairing the M2-gated knobs with juneChorusC2Enable = 1.0 (T3K_SWEEP_KIND_TEST(JuneChorus), green in the 1822-test default tier). No user-facing string carries a third-party product name.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4503-L4901",
-          "version": "repo-lines-v1:sha256:4daff5e835d3a803151a326102e2c5b66fdfbbcb7cbe253a7464978fceb01f2e:eyJzZWxlY3RlZExpbmVDb3VudCI6Mzk5LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJiYzVhNTM4MTU5YWMyMDAwZWY3NDdmZWFhNzA2ZjNmMGNkMmJiNGI4NWJlNGFhMjA5YWJhZGQyYzE4YWZhZTI2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI0NTRkNTM5MTBkZTRkMTQxZDE1MTQ4MTA0OTU5ZTE2ZGM2NzA3ZTQ1NGJlMjVjNDk5Njc3ODdjNGQzYmRmZTM5IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiIxOTY5NGQ3ZDE1NDEyOTA5N2Q3ZDcwOTcwYTQ5OTNiYTQ1ODc1MWQzZDJmZTA3ZmM5OTE4YzdlYmZlZTU1OTExIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiJhN2FiNTBkYTQyZmIyZjQ0N2UxZWIxN2Y0NGY4YmU1MGFjMmUyYjllMzA0ODJhZmMxNjM2NWYzNTc5YjNkNGUzIn0"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:691fdb7a6bd03bc7aa8c027a5184b19305f7ef8f5094d4195fb8d1ea380f9ed1"
         },
         {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp#L175-L175",
-          "version": "repo-lines-v1:sha256:79f11b53240ebfed052880b361be97710731b730a49e8dad3565c067044432b3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlmMTFiNTMyNDBlYmZlZDA1Mjg4MGIzNjFiZTk3NzEwNzMxYjczMGE0OWU4ZGFkMzU2NWMwNjcwNDQ0MzJiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzlmMTFiNTMyNDBlYmZlZDA1Mjg4MGIzNjFiZTk3NzEwNzMxYjczMGE0OWU4ZGFkMzU2NWMwNjcwNDQ0MzJiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzVjYmVhNDVlMjhkMTBkMTE0NDgxODcxOWQ1ZGYxZTEzNzQwMDE4MTdkYTUwNzk4Yjc2ODRjMTU4NjFjZjcyZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTU3YmIyMmU5NjA2ZDgwOWE0OTQ0YTgwOGNkN2RlMWE5M2JjOTIxOGJiYmRjNWNkZGM1MzViNTAwYTE2MmRhMCJ9"
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:a30a8106820285d6e307ba0f6e9e5339c1b758a6a663d15a98d67eb021ece89d"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T21:58:30.558Z"
+    "at": "2026-12-15T01:50:10.278Z"
   }
 }

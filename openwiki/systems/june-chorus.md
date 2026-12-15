@@ -5,7 +5,7 @@ openwiki_generated: true
 generated: { by: "pi", at: "2026-12-14T21:58:30.558Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T21:58:30.558Z
+    at: 2026-12-15T01:50:10.278Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -21,8 +21,6 @@ sources:
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
-  - id: openwiki-source-e57b45326a18fab8a4fe2253
-    resource: repo://plugin/ui/core/Help.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-c181f978df7f65c97221e13e
