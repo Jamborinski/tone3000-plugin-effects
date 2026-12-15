@@ -374,7 +374,7 @@ TEST(AmpTremoloTest, IdenticalStereoInputStaysMono) {
 // ALL 4 params with the style first; applied through the ChainBlock packer
 // funnel the values must reach the engine at their stored units, render a
 // finite audible tremolo, and no two rows may be inert duplicates. The
-// Factory row must equal the engine defaults at style 0.
+// Default row must equal the engine defaults at style 0.
 // ---------------------------------------------------------------------------
 TEST(AmpTremoloTest, FactoryPresetSeedsApplyAndRender) {
   struct Seed {
@@ -382,14 +382,14 @@ TEST(AmpTremoloTest, FactoryPresetSeedsApplyAndRender) {
     double style, rateHz, depth, gainDb;
   };
   const Seed seeds[] = {
-      {"Factory",        0.0, 4.0, 0.50,  0.0},
+      {"Default",        0.0, 4.0, 0.50,  0.0},
       {"Slow Chop",      0.0, 1.5, 0.70,  0.0},
       {"Bias Grind",     1.0, 5.0, 0.85,  3.0},
       {"Harmonic Pulse", 2.0, 8.0, 0.60,  0.0},
       {"Clean Trem",     0.0, 4.0, 0.30, -6.0},
   };
 
-  // The Factory row IS the engine defaults at style 0: a fresh ChainBlock's
+  // The Default row IS the engine defaults at style 0: a fresh ChainBlock's
   // packer output must match it field-for-field (the ChainBlock.h defaults).
   {
     ChainBlock dflt("amp-trem-factory-default", ChainBlockType::EFFECT);
@@ -440,7 +440,7 @@ TEST(AmpTremoloTest, FactoryPresetSeedsApplyAndRender) {
   // Distinctness: every pair of rows must render audibly different. The
   // threshold sits at 0.10 (the tapeEcho pin's 0.05 doubled for safety):
   // two inert duplicate rows score ~0, while the closest real pair here
-  // (Factory vs Clean Trem -- same style/rate, depth 0.5 vs 0.3, 0 vs -6 dB)
+  // (Default vs Clean Trem -- same style/rate, depth 0.5 vs 0.3, 0 vs -6 dB)
   // differs by a gain scale + depth blend, far above the line.
   ASSERT_EQ(outs.size(), 5u);
   for (size_t a = 0; a < outs.size(); ++a)

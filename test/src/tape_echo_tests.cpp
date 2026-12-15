@@ -1145,17 +1145,21 @@ TEST(TapeEchoModeTest, ModeChangeIsClickFree) {
 }
 
 TEST(TapeEchoModeTest, FactoryPresetsSeedsApplyAndRender) {
-  // The two per-kind UI factory presets (NodeView.cpp presetFactoryTable's
+  // The two per-kind UI factory rows (NodeView.cpp presetFactoryTable's
   // tapeEcho branch -- the table is static UI code, so the seed rows are
   // duplicated here per the effect_ui_scale/spring_reverb precedent): applying
   // a preset's fields through the ChainBlock path must reach the engine and
-  // render finite, and the two presets must differ audibly.
+  // render finite, and the two presets must differ audibly. The 2026-12-15
+  // default-preset law wave renamed "Fresh" -> "Default" and re-cut its wow
+  // 0.15 -> 0.25 + treble 0.6 -> 0.5 so the row IS the exact fresh-insert
+  // NSDMI (ChainBlock.h tapeEchoWow/tapeEchoTreble) -- one click restores
+  // the factory state.
   struct TePreset {
     const char* name;
     double age, noise, hum, wow, treble;
   };
   const TePreset presets[] = {
-      {"Fresh", 0.0, 0.0, 0.0, 0.15, 0.6},
+      {"Default", 0.0, 0.0, 0.0, 0.25, 0.5},
       {"Vintage", 2.0, 0.5, 1.0, 0.5, 0.35},
   };
   const auto in = teBurst();
@@ -1189,8 +1193,14 @@ TEST(TapeEchoModeTest, FactoryPresetsSeedsApplyAndRender) {
     outs.push_back(std::move(out));
   }
   ASSERT_EQ(outs.size(), 2u);
-  EXPECT_GT(tePairNrmsd(outs[0], outs[1]), 0.05)
-      << "Fresh and Vintage render identically -- the preset rows are inert";
+  // MEASURED for the 2026-12-15 default-preset law wave report: Default's
+  // wow/treble re-cut (0.15->0.25 / 0.6->0.5, the NSDMI alignment) moved the
+  // Default-vs-Vintage distance -- printed here so the number is on record
+  // (the gate itself is unchanged).
+  const double dv = tePairNrmsd(outs[0], outs[1]);
+  std::printf("-- tape preset Default-vs-Vintage pairwise nrmsd: %.5f --\n", dv);
+  EXPECT_GT(dv, 0.05)
+      << "Default and Vintage render identically -- the preset rows are inert";
 }
 
 TEST(TapeEchoWidthTest, WidthIsLiveOnStereoSide) {

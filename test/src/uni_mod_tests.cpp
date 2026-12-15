@@ -2410,13 +2410,13 @@ TEST(UniModModeWave, FactoryPresetRowsRender) {
         spread, width;
   };
   static const Row kRows[] = {
-      {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+      {"Default",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
       {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
       {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
       {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},
       {"Grit",     6.0, 0.50, 0.75, 0.30, 0.60, 0.50, 0.45, 0.70, 0.50, 0.50},
   };
-  // The Factory row IS the ChainBlock packer defaults (the amptremolo law).
+  // The Default row IS the ChainBlock packer defaults (the amptremolo law).
   {
     t3k::ui::ChainItem def;
     EXPECT_DOUBLE_EQ(kRows[0].speed, def.uniModSpeed);
@@ -2493,7 +2493,7 @@ TEST(UniModModeWave, PresetRowsSurviveStateRoundTrip) {
         spread, width;
   };
   static const Row kRows[] = {
-      {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+      {"Default",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
       {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
       {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
       {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},

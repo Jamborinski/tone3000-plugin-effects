@@ -1579,11 +1579,13 @@ TEST(SpringReverbTest, LushFiniteUnderNaNInput) {
     EXPECT_TRUE(std::isfinite(s));
 }
 
-// The 5 factory spring presets (NodeView.cpp's presetFactoryTable
+// The 6 factory spring rows (NodeView.cpp's presetFactoryTable
 // springReverb branch -- the rows are duplicated here; the table is static UI
-// code with no test seam). Applied through the exact struct the UI's apply
-// path produces (ChainBlock::springReverbParams()), each seed must reach the
-// engine at its pinned mode and render a finite, audible spring.
+// code with no test seam): Default (the EXACT fresh-insert NSDMI, the
+// 2026-12-15 default-preset law) + the 5 characters. Applied through the
+// exact struct the UI's apply path produces (ChainBlock::springReverbParams()),
+// each seed must reach the engine at its pinned mode and render a finite,
+// audible spring.
 TEST(SpringReverbTest, FactoryPresetSeedsApplyAndRender) {
   struct Seed {
     const char* name;
@@ -1592,6 +1594,7 @@ TEST(SpringReverbTest, FactoryPresetSeedsApplyAndRender) {
     double coils, stages, modRate, width, modDepth;
   };
   const Seed seeds[] = {
+      {"Default",      0, 0.50, 0.65, 0.40, 0.20, 0.20, 0.50, 0.167, 0.12, 0.00, 0.50, 0.40},
       {"Tape Spring",  1, 0.50, 0.70, 0.75, 0.30, 0.20, 0.45, 0.25, 0.50, 0.00, 0.50, 0.40},
       {"Classic '63",  2, 0.55, 0.72, 0.55, 0.25, 0.25, 0.50, 0.30, 0.30, 0.15, 0.50, 0.35},
       {"Lush Tank",    3, 0.60, 0.78, 0.45, 0.40, 0.35, 0.42, 0.45, 0.35, 0.20, 0.60, 0.40},

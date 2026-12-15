@@ -1249,12 +1249,18 @@ TEST(VibratoChainTest, FactoryPresetsApplyAndRender) {
   // Rows duplicated VERBATIM from NodeView.cpp presetFactoryTable("vibrato")
   // (mode, rate, depth, time, spread, tone, feedback) -- keep both copies in
   // sync. Applied through the REAL setBlockParam path at mix 1.0 (100% wet;
-  // at the default mix the nrmsd gate is meaningless).
+  // at the default mix the nrmsd gate is meaningless). The Default row (the
+  // 2026-12-15 default-preset law: the EXACT fresh-insert NSDMI) must
+  // apply+render finite+audible like every character row, but it is EXCLUDED
+  // from the pairwise matrix below -- a defaults row is legitimately close to
+  // gentle character rows (Default vs Shimmer are both gentle mode-0
+  // vibratos); the matrix guards the CHARACTER rows against each other.
   struct Row {
     const char* name;
     double mode, rate, depth, time, spread, tone, feedback;
   };
   static const Row kRows[] = {
+      {"Default",       0.0, 0.50, 0.50, 0.40, 0.00, 0.50, 0.00},
       {"Shimmer",       0.0, 0.25, 0.30, 0.30, 0.40, 0.50, 0.00},
       {"Classic",       0.0, 0.62, 0.50, 0.40, 0.00, 0.55, 0.00},
       {"Tape Wobble",   1.0, 0.35, 0.55, 0.45, 0.20, 0.30, 0.10},
@@ -1282,8 +1288,8 @@ TEST(VibratoChainTest, FactoryPresetsApplyAndRender) {
     EXPECT_GT(level, 1e-3) << "preset " << row.name << " renders silence";
     renders.push_back(out);
   }
-  for (int a = 0; a < 6; ++a)
-    for (int b = a + 1; b < 6; ++b) {
+  for (int a = 1; a < 7; ++a)  // index 0 = Default: excluded (see above)
+    for (int b = a + 1; b < 7; ++b) {
       const double d = viPairNrmsd(viConcat(renders[a].L, renders[a].R),
                                    viConcat(renders[b].L, renders[b].R));
       std::printf("  [vibrato-preset] %-13s vs %-13s nrmsd=%.4f\n", kRows[a].name,
@@ -1303,6 +1309,7 @@ TEST(VibratoChainTest, PresetStoreRoundTrip) {
     double mode, rate, depth, time, spread, tone, feedback;
   };
   static const Row kRows[] = {
+      {"Default",       0.0, 0.50, 0.50, 0.40, 0.00, 0.50, 0.00},
       {"Shimmer",       0.0, 0.25, 0.30, 0.30, 0.40, 0.50, 0.00},
       {"Classic",       0.0, 0.62, 0.50, 0.40, 0.00, 0.55, 0.00},
       {"Tape Wobble",   1.0, 0.35, 0.55, 0.45, 0.20, 0.30, 0.10},
@@ -1330,7 +1337,7 @@ TEST(VibratoChainTest, PresetStoreRoundTrip) {
       << " (appdata root unwritable in this env?)";
   const auto loaded = t3k::presets::Store::load(kind);
   f.deleteFile();  // cleanup FIRST (even if the asserts below fail)
-  ASSERT_EQ(loaded.size(), 6u);
+  ASSERT_EQ(loaded.size(), 7u);
   for (size_t i = 0; i < loaded.size(); ++i) {
     EXPECT_EQ(loaded[i].name, kRows[i].name);
     ASSERT_EQ(loaded[i].values.size(), 7u);
