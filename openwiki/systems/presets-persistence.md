@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Presets & persistence"
-description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo branch, the preset-bar reveal law, and the parked brand-metadata state."
+description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo and uniMod branches, the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
+generated: { by: "pi", at: "2026-12-15T17:34:08.628Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T15:22:43.102Z
+    at: 2026-12-15T17:34:08.628Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -43,6 +43,8 @@ sources:
     resource: repo://test/src/factory_preset_tests.cpp
   - id: openwiki-source-95d19d59abc2626104f1ad90
     resource: repo://test/src/state_size_tests.cpp
+  - id: openwiki-source-e64abcf08d0a00570997e629
+    resource: repo://test/src/uni_mod_tests.cpp
 ---
 
 # Presets & persistence
@@ -200,7 +202,7 @@ versioning/schema). TapeEcho joined it in the mode wave:
 - **Visibility:** `refreshModeLine` hides the four preset buttons by
   default and the shared reveal branch never sees tapeEcho (it has its own
   earlier branch), so the tapeEcho branch reveals
-  presetB/presetNameB/savePresetB/deletePresetB itself (`:2192-2201`,
+  presetB/presetNameB/savePresetB/deletePresetB itself (`:2190-2202`,
   `updatePresetButtons()` at `:2201`). Note `openPresetMenu` early-returns when the
   factory table is empty — a kind needs at least one factory preset for the
   bar to function at all.
@@ -216,9 +218,9 @@ versioning/schema). TapeEcho joined it in the mode wave:
 Amp Tremolo joined the per-kind preset layer with the full wave
 (BBD-Chorus pattern):
 
-- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4782`): the
-  ampTremolo branch (`:5010`) ships five rows — `kAmpTremPresets`
-  (`:5024-5030`): **Factory** (0 Optical / 4.0 Hz / 0.50 / 0 dB — the
+- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4835`): the
+  ampTremolo branch (`:5063`) ships five rows — `kAmpTremPresets`
+  (`:5077-5083`): **Factory** (0 Optical / 4.0 Hz / 0.50 / 0 dB — the
   engine-default reference law), **Slow Chop** (0 / 1.5 / 0.70 / 0),
   **Bias Grind** (1 / 5.0 / 0.85 / +3), **Harmonic Pulse** (2 / 8.0 /
   0.60 / 0), **Clean Trem** (0 / 4.0 / 0.30 / −6). Every row carries ALL
@@ -226,11 +228,11 @@ Amp Tremolo joined the per-kind preset layer with the full wave
   defaults), values in REAL units (Hz / dB) inside the engine clamps, and
   product-language SHORT names (the ocean rule — the 156px menu column
   ellipsizes).
-- **Capture** (`presetCapture`, `NodeView.cpp:4641`): the same 4 keys in
-  the same order — style first; mix/In/Out are NEVER captured (they are
-  block-level, not effect params).
+- **Capture** (`presetCapture`, `NodeView.cpp:4581`; keys `:4680-4683`):
+  the same 4 keys in the same order — style first; mix/In/Out are NEVER
+  captured (they are block-level, not effect params).
 - **Visibility:** ampTremolo rides the SECOND chain's reveal list
-  (`:2586-2588`) — see the reveal law below.
+  (`:2588-2590`) — see the reveal law below.
 - **User persistence:** saved user presets land in
   `ampTremoloPresets.json` automatically (`t3k::presets::Store`).
 - **Law test:** `FactoryPresetSeedsApplyAndRender`
@@ -239,13 +241,47 @@ Amp Tremolo joined the per-kind preset layer with the full wave
   finite+audible renders with pairwise distinctness (0.10 nrmsd) — so a
   factory-table edit that drifts from the test fails the suite.
 
+## Per-kind UI presets — the uniMod branch (2026-12-15)
+
+UniMod joined the per-kind preset layer with its mode wave (the June
+pattern, mode key first):
+
+- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4835`): the uniMod
+  branch (`:5185`) ships five rows — `kUniModPresets` (`:5203-5209`):
+  **Factory** (mode 0 at engine defaults — the bit-identical reference
+  law), **Swirl** (mode 2: swirl 0.60 over the mode's 0.45 bias floor,
+  feedback 0.15 for body), **Ensemble** (mode 3: spread 0.70 / width 0.75
+  so the static decorrelation reads wide; the engine's 0.85/0.70 floors do
+  the heavy lifting), **Throb** (mode 5: feedback 0.30 so the pump has
+  signal to breathe), **Grit** (mode 6: feedback 0.70 — the mode's 0.35
+  floor is the minimum, the dial is the grit amount). Every row carries
+  ALL 12 uniMod params with `uniModMode` FIRST (the zero-seed law — the
+  juneChorus rule); Deep/Dark ship no dedicated row (the character dials'
+  universality covers them).
+- **Capture** (`presetCapture`, `NodeView.cpp:4581`; uniMod keys
+  `:4715-4726`): the same 12 keys in the same order — mode first,
+  SpeedDiv2/Big last.
+- **Visibility:** uniMod rides the SECOND chain's reveal list
+  (`:2588-2590`) — see the reveal law below. The mode selection itself
+  moved to the family menu (the Chor/Vib toggle pair is gone); the header
+  slot keeps only /2 + Fat (`:3390-3391`).
+- **User persistence:** saved user presets land in `uniModPresets.json`
+  automatically (`t3k::presets::Store`); `openPresetMenu` (`:5516`) no
+  longer early-returns for uniMod because the factory table is non-empty.
+- **Law tests:** the `UniModModeWave` suite (`test/src/uni_mod_tests.cpp`)
+  duplicates the factory rows verbatim, applies them through the real
+  `setBlockParam` path at 100% wet mix (the audition regime — at the
+  default 50% mix the chain nrmsd collapses to 0.016-0.041), and asserts
+  finite+audible renders with pairwise distinctness (measured 0.21-0.50 vs
+  the 0.10 gate), plus a capture→store→load state round-trip.
+
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
-`refreshModeLine` (`NodeView.cpp:1804`) runs TWO if-chains over the kind:
+`refreshModeLine` (`NodeView.cpp:1822`) runs TWO if-chains over the kind:
 the first holds the per-kind mode-line/knob branches, the second holds the
 reverb-family-style list that reveals the preset bar
-(`:2586-2588` — retroreverb, studioreverb, rackreverb, studioChorus,
-springReverb, oceanReverb, **ampTremolo**). The four preset buttons are
+(`:2588-2590` — retroreverb, studioreverb, rackreverb, studioChorus,
+springReverb, oceanReverb, ampTremolo, **uniMod**). The four preset buttons are
 hidden by default (no-leak rule) and only a reveal branch shows them.
 
 **The squash law (the bug class this closes):** a kind-branch reveal placed
@@ -253,17 +289,19 @@ in the FIRST chain was historically squashed by the final `else` of the
 second chain, which re-hid `presetB` for every kind not on its list. The
 fix (ampTremolo wave): the final `else` no longer hides the bar, and new
 kinds either join the second-chain list or get their own reveal branch (as
-tapeEcho does at `:2192-2201`). Five UiTestbed pins prove the repaired
+tapeEcho does at `:2190-2202`). Five UiTestbed pins prove the repaired
 state (`plugin/ui/testbed/SelfTests.cpp:5823,5884,5930,5973,6026` —
 ampTremolo + the four siblings, each proven to FAIL pre-fix).
 
 **Sibling repairs shipped in the same wave:** the juneChorus
-(`:1975-1986`), bbdChorus (`:2017-2028`), and bbdDelay (`:2327+`) preset
-bars were restored with their `layoutStripKnobs` shifts (juneChorus
-+2×44+6, bbdChorus +44+6, bbdDelay +3×44+6, `:3384-3389`); tapeEcho keeps
-its PP toggle REMOVED (product call `e88b6ab0`) but its five routing
-toggles wrapped to header row 2 (y=45, 44×18 cells, `:3411-3416` +
-`:3560-3566`) per the user's product decision. Verification standard:
+(`:1991-1999`), bbdChorus (`:2033-2041`), and bbdDelay (`:2327-2335`)
+preset bars were restored with their `layoutStripKnobs` shifts (rackReverb
+and juneChorus +2×44+6, uniMod +2×44+6 for /2+Fat, bbdChorus +44+6,
+bbdDelay +3×44+6, `:3386-3395`); tapeEcho keeps its PP toggle REMOVED
+(product call `e88b6ab0`) but its five routing toggles wrapped to header
+row 2 (y=45, 44×18 cells, `:3422` + `:3563-3571`) per the user's product
+decision. The uniMod mode wave moved its mode selection into the family
+menu and kept /2 + Fat in the header slot (`:3390-3391`, `:3435`). Verification standard:
 real-app `UiTestbed --capture` — TileShot strip PNGs do NOT paint preset
 buttons for ANY kind, so they are not evidence.
 

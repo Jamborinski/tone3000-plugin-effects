@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5a5735787a31232f68040f504b20f352fdaa501396aa9f42c07204164385b35f",
+  "pageVersion": "sha256:722d4ff4fc3a8ec50404f0162216dadaadad50a45e64239d350f3330a4bda56e",
   "claims": [
     {
       "id": "claim_378df33e39884564bfff7be53f163b62",
@@ -48,7 +48,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:5648a8acd1fd1bd6c681ee8c509c48ec4c056762431257f2917075e68828e177"
+          "version": "repo-file-v1:sha256:08e5ee5c33eafeaa014d76d780225443d0f092acb95e2850d3d286b0a785e869"
         },
         {
           "resource": "repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset",
@@ -203,15 +203,15 @@
           "version": "repo-lines-v1:sha256:6b0ddd409189f96b9a89eaa43a184c1a38d822efda821ff07d6883e042e72ce6:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEyYjQyYTIyOWFlY2FjYTg2ZTcwNmFmNmQyNTAwNWJmMDg5YzM5NWYxMWI0NWY3MTA5YTI5NTk5MTRmZjJhM2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgzMmJhOTFjNDdkZjQ4YmVlNGU2ZDExZmI3OGEyOTEyYTUyNDRiODFhZjhmMDRkNTIzMDZiNWMzNmIxZmZjMWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiYjU5YTAwZWI0ZTQ1YTc1YTlmZTA3OGFlZjBiZTM5YTE1MmZjYjVmZjM4NTdiZGJiZjhmNzY4MjY5YjMyZjIifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2188-L2201",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2190-L2203",
           "version": "repo-lines-v1:sha256:7eca9b108b455a2566597893625f0e2b80c2b887a4a6c1976edb6978682de0f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4N2NkMDdmYmM3NTYwZjU0MGVjZThiMDAyNDE2OWVjNzY2ZDIxMGYxZTlkZTQ5NDQ1YWRhMTljNGE0ZDYxMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZWJkY2U0ZTJhYzc3ZDYxOWQ2YTU0ZDk4NWQ2NzAzNWJlOGMzNjVmOTVjMmJlZWJkODBmNWIwMzhjNzc3NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMmQzNWQ5ZjRjMjZkOTVlMGNjZTY1YTIzYjU3N2NhYTViNjc1NTM0MTdjMDBiMGQxOTViYzRmOTFiNjFkNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNTg0NDZmY2Q0YzUzNzIwMmEzY2IwNmVmZDVlYjU5NjlkYTk1YmY4NGJkMjBjOTQ1NjgzMzVmMjM1OTliNjgifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4724-L4762",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4777-L4815",
           "version": "repo-lines-v1:sha256:b7293679bea302b18bbd13aca36bca563d80fd73d252165535f442429e17d03b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBjYTQzNTkzYWFjZDhhZjdiMDgzNDA5M2JkYTM1NTQyZGU4NzQ1MDA1NTI3OGFiOGJmOTYzM2Y0NWM3MWJlODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkYTI3ZDFiMjZiNjRkMjE0YzkyYmE1YmYxZDkyZTBmNGI1N2Q2MmE5N2QyZDMxMGVkYzNjOWUzMzliNmMyZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4YmZiZDhkOWQ3YTZlMWUxM2Y3YmI0MzI5OWU1MmFiOWUzMTVlYzY0NDY5NmI5YWQ1ZWRiNDllMzBhOTBlYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYxMGNkNTA5YjVlNTU0Y2FjNzUzZDc5MDFjZDAyZmJiMDRlM2I2ZDAwMzc0YWJlYzQyOGVjN2E5ZWVjOTcyYTMifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5178-L5226",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5278-L5326",
           "version": "repo-lines-v1:sha256:088af0a81de9abec342a72a14a59b6ea613b1d25dcf7c986a0d21d21a8dae3bd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNmNWEyODNhMDQwMTNmOWE4NWM4OTg0NTgwOGE5OWQwNzY0MThiZTEyNGMwMmU5YzU2ZjEwYzk2ZDQ5YzZmMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwODQ5ZDc1YWRlYzk5NjU0MDdlNjk2NTU2NGMxNmRmMDkzZTA3MThhZTMwM2NkZTgwYTA4YWFkMDc2ODI3ZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMDkzODZkYmUzZjIyNWRmYzUwNTRlZTBkMjY0MWZmNTdlYTk3MGQ5YjQ1MTBiNzk5YWI2ZjEyZWI1NjIzNDMifQ"
         }
       ]
@@ -225,23 +225,23 @@
           "version": "repo-lines-v1:sha256:48918ea86ca7bd431d7a05ccaf6314232c9b7c373b06f0c474712b4a9ff1d9da:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzZlYWMzOGM1MjExZjAyYTQ5NjY0YjRmZjM4ZGJiNTIxOTljODgxZWY4ZTJlNWRmNjA0OTUwYjI1NGE0MWIzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2NjMjQwY2E1ZTM2NWU5NmZlMWFhNjVlMmQxZWEwYTNlYzI4NWIyZmY5OTU0ODM5Y2ZhNzAzZmZhMGQ2N2EwNyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2158-L2158",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2160-L2160",
           "version": "repo-lines-v1:sha256:9e956981dc0bcdb828e1e47d63e4ab84c7e6d8a95ad63d71bfe6799b7cb07e10:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGFlZDlmMDFmNTVlY2YwODFjOTAxMGFjZGM3NGY2Mzk4MTJmN2Q3NTgwZmQ0MGFjN2JiNDhkNzMxOTUyNjhmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDE0ZjEzMDFhZjFmMDE5Y2U2MTEyYzBiYWNiNGNjYzZkM2JmZDkyMjNjNzMxYmM2MjIwODJhZDg4ODkzYjRlYSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2231-L2231",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2233-L2233",
           "version": "repo-lines-v1:sha256:de3a02fb751596529d864771671a86b3703f55d66496a5b62c6922d98cb560e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBiMzNkNmUwNWJlY2NhYjYxMTAxOGQyNzVlY2VjZDViZDVkNGMzYjgwMjExZWVmNGE0NmM2YjI5MzkzNzg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI5N2JmZTFkZjg5OTI3N2YxMWQxYzk0MjAxMTgyNmIwNTFmZjE5YzJmYjQzN2QwMGJkODVhMGRlYTk1YWFlNCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4762-L4762",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4815-L4815",
           "version": "repo-lines-v1:sha256:0da27d1b26b64d214c92ba5bf1d92e0f4b57d62a97d2d310edc3c9e339b6c2d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGI1NjFmZjE0YjQzYWJmMTBkYTlhY2NkZWZlNTQ0MmFmZGMxNzQ3YWVkNTNhYmQ2MGE4NTk1MDg5ZjIyN2YwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjEwY2Q1MDliNWU1NTRjYWM3NTNkNzkwMWNkMDJmYmIwNGUzYjZkMDAzNzRhYmVjNDI4ZWM3YTllZWM5NzJhMyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4904-L4904",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4957-L4957",
           "version": "repo-lines-v1:sha256:8f31d16b8912a9537a6e44677c5bb5934170d7ec7c634b7a11f022ffd6dc4a2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUxMTBmMmNjYmI2YWQ4N2ZjOThkMzAzOWM5NGE4ODFmODlmYWY4MzE0MDVkNTAwZTY0NDljOTU3OTcwMDU5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTI5MmQ3Y2I3MzJmNTliNTYxYmUzNGIyOWU1ZDIwNWY0MGRhNWE2ZDAwYmY2OTFhNWQ2ZGM0ZjU1YjUxMzU1MyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5226-L5226",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5326-L5326",
           "version": "repo-lines-v1:sha256:10849d75adec9965407e6965564c16df093e0718ae303cde80a08aad076827e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmYzkzMWZhOWNiOGEzNDVkMzM3ZTU2OWRhZGIzMDgxODk1MmY5YmFkNmJmNzBlYzdlOTBiNGI5YWYxZjY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQwOTM4NmRiZTNmMjI1ZGZjNTA1NGVlMGQyNjQxZmY1N2VhOTcwZDliNDUxMGI3OTlhYjZmMTJlYjU2MjM0MyJ9"
         }
       ]
@@ -260,24 +260,32 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:5648a8acd1fd1bd6c681ee8c509c48ec4c056762431257f2917075e68828e177"
+          "version": "repo-file-v1:sha256:08e5ee5c33eafeaa014d76d780225443d0f092acb95e2850d3d286b0a785e869"
         }
       ]
     },
     {
       "id": "claim_19b6cff62ffa4317909a914fb6b02db2",
-      "statement": "Amp Tremolo joins the per-kind preset layer with the full wave: presetCapture (NodeView.cpp:4641) captures the same 4 keys in order with ampTremoloStyle FIRST in real units (rate REAL Hz, gain REAL dB); mix/In/Out are never captured. The factory table branch (presetFactoryTable, NodeView.cpp:5010) ships kAmpTremPresets (:5024-5030): Factory (0 Optical/4.0 Hz/0.50/0 dB — engine-default reference law), Slow Chop (0/1.5/0.70/0), Bias Grind (1/5.0/0.85/+3), Harmonic Pulse (2/8.0/0.60/0), Clean Trem (0/4.0/0.30/−6) — every row carries ALL 4 params with style first (zero-seed law), real-unit values inside the engine clamps, product-language SHORT names (the ocean rule). The preset-bar reveal rides the second chain's list (NodeView.cpp:2586-2588). User presets land in ampTremoloPresets.json via t3k::presets::Store automatically. The law test FactoryPresetSeedsApplyAndRender (test/src/amptremolo_tests.cpp:379) duplicates the table rows verbatim and asserts finite+audible renders with pairwise distinctness (0.10 nrmsd).",
+      "statement": "Amp Tremolo joins the per-kind preset layer with the full wave: presetCapture (NodeView.cpp:4581) captures the same 4 keys in order with ampTremoloStyle FIRST in real units (rate REAL Hz, gain REAL dB; keys at :4680-4683); mix/In/Out are never captured. The factory table branch (presetFactoryTable, NodeView.cpp:4835; branch :5063) ships kAmpTremPresets (:5077-5083): Factory (0 Optical/4.0 Hz/0.50/0 dB — engine-default reference law), Slow Chop (0/1.5/0.70/0), Bias Grind (1/5.0/0.85/+3), Harmonic Pulse (2/8.0/0.60/0), Clean Trem (0/4.0/0.30/−6) — every row carries ALL 4 params with style first (zero-seed law), real-unit values inside the engine clamps, product-language SHORT names (the ocean rule). The preset-bar reveal rides the second chain's list (NodeView.cpp:2588-2590). User presets land in ampTremoloPresets.json via t3k::presets::Store automatically. The law test FactoryPresetSeedsApplyAndRender (test/src/amptremolo_tests.cpp:379) duplicates the table rows verbatim and applies through real setBlockParam, asserts finite+audible+pairwise distinct (0.10 nrmsd).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2586-L2606",
-          "version": "repo-lines-v1:sha256:b43cd3c138f6628718b0c1f792d42474b6eef4b90d1d0144b50aa7aea217d751:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNTg5OWI1MjViNGU3NWExYWZhZmRhNDg2NDQ5YTkwOWMzNzZhY2NmYjg0MmZlNzIwOWI0ZTYyMDIwYzg3NmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YmJkZTQ1OTMwMWMyMDRiMzRiNTQ1Mzg4MTI3ZjQzNTdlMmEyZDlmMDk2ODUyMjY4Yjg2Y2E2YThkNWIwZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MjA3NjE1Mzg0ZDJlOWE5NmM5NDJjMDZhYTRkZWZmYWQ4NTU1YmYyMjNkNmI1MmQ2NDQ4MGM4NTkzMjM2NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxMzY3NzQ4NTkzYzA3YzBiZjUwMDE3OTczNjlmZWFlN2QwN2Q4ODAwZDVhNGZmYTNkMTZmMWRiODhkZmZiOTMifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2588-L2590",
+          "version": "repo-lines-v1:sha256:8767706f04eb601f266e66f066e10dbaddec9ac231c6502f80fdc35f52cbf892:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1ODk5YjUyNWI0ZTc1YTFhZmFmZGE0ODY0NDlhOTA5YzM3NmFjY2ZiODQyZmU3MjA5YjRlNjIwMjBjODc2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2I0YzBhNDI0NWNhZDliYzAwMTIxNmJkNjM5YjFkNzQ0Y2Q2YTJkYTBkYzVhZDRiNjI5NDcxYmRkMTU5MjcyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgyMDc2MTUzODRkMmU5YTk2Yzk0MmMwNmFhNGRlZmZhZDg1NTViZjIyM2Q2YjUyZDY0NDgwYzg1OTMyMzY2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY1MTg2NWEzYjc3OGQ3NmFhZWE3NWYxYTRjYTY0NzZjZThkYzQxMGE5NjJjZTA3MmViZDg4NTI5ZDUxMTljMiJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4641-L4651",
-          "version": "repo-lines-v1:sha256:542ff8f9185333419d9ce0ad00d688a1a81f706787adcceb125f0ae4a76dbec9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiODcxOWU1YzZlYmZmNjRiNjU2MWMzZTBlYTEyNTE0NTNlMmFlMGQ4NjA0ZGZlNzk4ZDBiNTZiZGJmYmY4ZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhOTNlZWEwNzljN2UzODEyMjVlMzI2NGQ3YzE4Njg5MmJjODE0NTYxNGQzMjBlZTM3OGVmNzZlNjFiYTAyNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4YmZiZDhkOWQ3YTZlMWUxM2Y3YmI0MzI5OWU1MmFiOWUzMTVlYzY0NDY5NmI5YWQ1ZWRiNDllMzBhOTBlYzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE5Njk0ZDdkMTU0MTI5MDk3ZDdkNzA5NzBhNDk5M2JhNDU4NzUxZDNkMmZlMDdmYzk5MThjN2ViZmVlNTU5MTEifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4581-L4583",
+          "version": "repo-lines-v1:sha256:8ecaac0ce87c71f551ea69c72d5610638f0cf094b91b300c769e1dc4b4d435ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3NmQwOWU4YTE0MGNiMjM3MDEyN2IyNmM3NzhiZjgyMmQ4NmY5ZjdiOGIyYzFkYWVjZTYxOGQzNGRkM2Q5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzY3N2ZlMWYxY2QxYmEyY2ZjYzcwYTY2MWVlYjFhYjhhOWMyZjRlMmQxMmE5ZWYyNGQ1MTk4NjY0MmMwMTc5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWQ5ZTU5Y2VjMzYwNjNhN2JhZDUxZTVhZTg3NzkyOTMwOGMzNTYzNjMzYzJlODFmMGZhMWJlNjQ5MDkxODNhZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmNmODJjNTYyNmQwYjgxNzQyZGIyYzFjZWU2ZDY3ZmI5ZGY0Mzg5MWUyNjYyYmE0MTM0MzljOTdmZTQxMTVjOCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5010-L5030",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4680-L4683",
+          "version": "repo-lines-v1:sha256:4a3f54e4a1d44c2e016820ee75a17241fa8922b72ed79b31ff3d20c1c09a83b6:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjVjNWVkMjBhZjM3YTRkZjhlNGY0MTIyODY5MzUyZjBkOWQwNDA2ZGYzNjU3YjIwMGM2NGFlMjlmMTk2N2M2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWE5M2VlYTA3OWM3ZTM4MTIyNWUzMjY0ZDdjMTg2ODkyYmM4MTQ1NjE0ZDMyMGVlMzc4ZWY3NmU2MWJhMDI2MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWNmMTUyY2FlYzEyNGRlYmY2ZWNiMTU5ODI1NjhlYTIyOTJlZGNiNGQ5ZmQ1YWVmZGQ3YTlkNTBkNWZiOWRjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTk2OTRkN2QxNTQxMjkwOTdkN2Q3MDk3MGE0OTkzYmE0NTg3NTFkM2QyZmUwN2ZjOTkxOGM3ZWJmZWU1NTkxMSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4835-L4837",
+          "version": "repo-lines-v1:sha256:b88c81134a3629763554eb5600613b06d4209f32ca83bfbc7e0affe9fed5a632:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGZlNDRlZjVlMjU5ZTdiOTllYjFiMTE3NDEyNjg0YTUxYzZkZjkwY2NlZGIyNDA3ZGZiMzQ2ZWIyZmE4NmNjMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDY0ZTU5ZTA4MjdiNzk3MzBiYjFjN2Q2NTc1YTJiNDQ4NTk1YzU2NTY0MTE4NWVlYmQxOGRlNzBkMDUyMDgzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjIyNzFhNWE4OWU1YzQyN2QyMjZhYWMzZWY1YjhiMjg5OWQ4ZWY0OTZiMmIxZWYyNmY1NjhhN2IzYjNlZDRhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA5NWRiOGE0YjI1YTVjNjFmZTY3ZjU1MjNjYzA5YjIyNjIyNzg0NGUxOWQ2MWNkOWNlNGE2OTI3OWNjNmU4YiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5063-L5083",
           "version": "repo-lines-v1:sha256:8459f8a941288d1df74ce2bd6032ef8f0144a6b3c07b0bb15b3c498cb0d72e56:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNGZkMWY4MGExY2NiYzViOTM1MWVkMWQ3Mjc0YzBjNmY5MjZiNzg0MmU5NDUyNWMzMmFjYjliNWVhNzM0MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlN2JkMjlhM2VhYzFmNGQ4Nzk0MjNjMTYzZTUxZmU0NzNhM2YwNjAwMWU0MThmMzcwZWQyMjJkMTFmN2IyOWMifQ"
         },
         {
@@ -288,7 +296,7 @@
     },
     {
       "id": "claim_a401440fb6c0445eb1fbdee245a2c69d",
-      "statement": "The preset-bar reveal law: refreshModeLine (NodeView.cpp:1804) runs TWO if-chains over the kind; the second chain's list (:2586-2588 — retroreverb, studioreverb, rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo) reveals the preset bar, and the four preset buttons are hidden by default (no-leak rule). Historical squash law: a kind-branch reveal in the first chain was re-hidden by the second chain's final else; the fix removes that hide, and new kinds join the second-chain list or get their own reveal branch (tapeEcho at :2192-2201). Sibling repairs shipped in the same wave (2026-12-15): juneChorus (:1975-1986), bbdChorus (:2017-2028), bbdDelay (:2327+) preset bars restored with layoutStripKnobs shifts (juneChorus +2×44+6, bbdChorus +44+6, bbdDelay +3×44+6, :3384-3389); tapeEcho keeps its PP toggle REMOVED (e88b6ab0) but its five routing toggles wrapped to header row 2 (y=45, 44×18 cells, :3411-3416 + :3560-3566) per user product decision. Five UiTestbed pins (SelfTests.cpp:5823/5884/5930/5973/6026) — all proven to FAIL pre-fix. Verification standard: real-app UiTestbed --capture; TileShot strip PNGs do not paint preset buttons for any kind.",
+      "statement": "The preset-bar reveal law: refreshModeLine (NodeView.cpp:1822) runs TWO if-chains over the kind; the second chain's list (:2588-2590 — retroreverb, studioreverb, rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod) reveals the preset bar, and the four preset buttons are hidden by default (no-leak rule, :1828). Historical squash law: a kind-branch reveal in the first chain was re-hidden by the second chain's final else; the fix removes that hide, and new kinds join the second-chain list or get their own reveal branch (tapeEcho at :2190-2202). Sibling repairs shipped in the same wave (2026-12-15): juneChorus (:1991-1999), bbdChorus (:2033-2041), bbdDelay (:2327-2335) preset bars restored with layoutStripKnobs shifts (rackReverb/juneChorus/uniMod +2×44+6, bbdChorus +44+6, bbdDelay +3×44+6, :3386-3395); tapeEcho keeps its PP toggle REMOVED (e88b6ab0) but its five routing toggles wrapped to header row 2 (y=45, 44×18 cells, :3422 + :3563-3571) per user product decision. The uniMod mode wave (2026-12-15) moved mode selection into the family menu and kept /2+Fat in the header slot (:3390-3391, :3435). Five UiTestbed pins (SelfTests.cpp:5823/5884/5930/5973/6026) — all proven to FAIL pre-fix. Verification standard: real-app UiTestbed --capture; TileShot strip PNGs do not paint preset buttons for any kind.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L5823-L5823",
@@ -311,26 +319,60 @@
           "version": "repo-lines-v1:sha256:20b477de9431983c61bc042e22c19ba8845b2cab7f3052dc2ddc3557cbb702a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBiNDc3ZGU5NDMxOTgzYzYxYmMwNDJlMjJjMTliYTg4NDViMmNhYjdmMzA1MmRjMmRkYzM1NTdjYmI3MDJhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBiNDc3ZGU5NDMxOTgzYzYxYmMwNDJlMjJjMTliYTg4NDViMmNhYjdmMzA1MmRjMmRkYzM1NTdjYmI3MDJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQ1YTk2YTBmOGNlZmU5MTM2OWRiYzIyMzRjYmRkODcwNDU3OThlNzU4YTRhYTgwNGUxYTkyZjVmOWZiOGE0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc0NzIwYWY2MzY4N2Y2MGFiZDUwNWU5OThjMWU2NzdhNTI4M2ViZDI3NjFmMDlkNmU0MGVhMjZkMDhmMTZhNCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2192-L2201",
-          "version": "repo-lines-v1:sha256:b84107c6eded1ed6c893739ec8aa0c79ac24a4c605a821ae1458ea322bfbf70c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YWMyZWYyZGY1NDNlODRjNDk0N2FmNWVmMzUwOTFiOWY0NDlhNmUxYjQ4MWYxZjg5NjViZDM3YjkxZTkzMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZWJkY2U0ZTJhYzc3ZDYxOWQ2YTU0ZDk4NWQ2NzAzNWJlOGMzNjVmOTVjMmJlZWJkODBmNWIwMzhjNzc3NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyYWZhMjM2YzM2MzdjYzRmMTRhYTJjYzYxNzRjOGQzMWRlZDZkNTI1NmI3ODMwYmE4YTM2NjMyNWNjYmRmMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNTg0NDZmY2Q0YzUzNzIwMmEzY2IwNmVmZDVlYjU5NjlkYTk1YmY4NGJkMjBjOTQ1NjgzMzVmMjM1OTliNjgifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1822-L1828",
+          "version": "repo-lines-v1:sha256:bee926a99af16bf12bca25cbbe4ebdfb92d7b74422e217b57da3f74ee78fbc3c:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzNhZDY5YTgzZTUwZGNlYWVmYzg1YjdjYmNjNDkzMTJiZGRiZGNhNWVmZTlhOWFkODRiMzlmODc4NDFiY2RhYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2IzMTE3NjA5MGMyNzEwYmRiMDcyNDlmYjdhNTBkMGQyODY0MGQwZDc1ZTNlZDlhYWRjYjg2YjAyODQwOGYwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjNkNmNlZWE3OTczNDhhYTM2ZmQ1Mzc5NWY5ZTBlNzEzZjdmZGIwNjgxYzY2ZjNjZWVjNzhmMGU5MDEzZWU0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWU4YmZlNGIyZmU5M2E0MjVhZmZmNzI2MjE2MTYyZmM5YTE4MmFiMjdiYjRhODI2YjU5YjgzMDM4YzFmMzFhNyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2586-L2606",
-          "version": "repo-lines-v1:sha256:b43cd3c138f6628718b0c1f792d42474b6eef4b90d1d0144b50aa7aea217d751:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNTg5OWI1MjViNGU3NWExYWZhZmRhNDg2NDQ5YTkwOWMzNzZhY2NmYjg0MmZlNzIwOWI0ZTYyMDIwYzg3NmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YmJkZTQ1OTMwMWMyMDRiMzRiNTQ1Mzg4MTI3ZjQzNTdlMmEyZDlmMDk2ODUyMjY4Yjg2Y2E2YThkNWIwZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MjA3NjE1Mzg0ZDJlOWE5NmM5NDJjMDZhYTRkZWZmYWQ4NTU1YmYyMjNkNmI1MmQ2NDQ4MGM4NTkzMjM2NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxMzY3NzQ4NTkzYzA3YzBiZjUwMDE3OTczNjlmZWFlN2QwN2Q4ODAwZDVhNGZmYTNkMTZmMWRiODhkZmZiOTMifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2190-L2202",
+          "version": "repo-lines-v1:sha256:81ea8861fd86d63ca5324669c5701d4d3e04fb0406baff273b4e61eaa62903dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM4N2NkMDdmYmM3NTYwZjU0MGVjZThiMDAyNDE2OWVjNzY2ZDIxMGYxZTlkZTQ5NDQ1YWRhMTljNGE0ZDYxMjQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwZjkxYzgwNGZiYzhmMmQ4ZjZkNGRhYzNhM2MxZjY3MTU4MjI2Mjc3NWJjYWM1MjdjOTIyMmYxMzJhMDEwYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMmQzNWQ5ZjRjMjZkOTVlMGNjZTY1YTIzYjU3N2NhYTViNjc1NTM0MTdjMDBiMGQxOTViYzRmOTFiNjFkNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1OTUwODc5ODcxYTc0MjViM2JjZjZiODQ1YTU2NDg1ZTE5NWUxYjNhY2FhMTIwZGZlZTE2NTA3OTBjODlkOTIifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3384-L3389",
-          "version": "repo-lines-v1:sha256:209722af103bca073b12878a47c890acd50a9cdd1a8e6bfa002ca237173ddaad:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM3M2YwYTY5NTU0YTA4MjRhMzYxMTJhZDI4NDdiYzg5NDdjMmQ3ZDYwZmFkNTA1NDM3MDRkOTQ4MGNkY2YyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyNzY4ZDA0ZWVhNzc1MzI4ZjdhYmI5ZDAzYmNiNTA2N2FlMmY2MDRmZDY1MWMxYzM5YzRlYzE0MTFkMjA2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDYzNmQxMDkyZDIxMzZiMDhhMTMwNDRkNjA0MWFhODA3OWEyNjgyN2Q4YzYyOWYwNWEwMmUzODE5OWUzMWUwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWEyODg2YTA4MzZmZDY3ZTNhYTNiZTZiYzZmMmVmYmFjNTdjZDA4NWIzNjk3NmUzMTM1ZWE3NjQ2NTgxYjFiMiJ9"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2588-L2590",
+          "version": "repo-lines-v1:sha256:8767706f04eb601f266e66f066e10dbaddec9ac231c6502f80fdc35f52cbf892:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1ODk5YjUyNWI0ZTc1YTFhZmFmZGE0ODY0NDlhOTA5YzM3NmFjY2ZiODQyZmU3MjA5YjRlNjIwMjBjODc2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2I0YzBhNDI0NWNhZDliYzAwMTIxNmJkNjM5YjFkNzQ0Y2Q2YTJkYTBkYzVhZDRiNjI5NDcxYmRkMTU5MjcyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgyMDc2MTUzODRkMmU5YTk2Yzk0MmMwNmFhNGRlZmZhZDg1NTViZjIyM2Q2YjUyZDY0NDgwYzg1OTMyMzY2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY1MTg2NWEzYjc3OGQ3NmFhZWE3NWYxYTRjYTY0NzZjZThkYzQxMGE5NjJjZTA3MmViZDg4NTI5ZDUxMTljMiJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3411-L3416",
-          "version": "repo-lines-v1:sha256:b62f9218edce11ab2bcd8d2a729d154e1173b5e1bc4683dcd7777b5c997912a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjOTAxYjIwMzQ2ZWI2ODUxYmFhMGJlYWUxMzBlOTdlYTBiNDFmNzI3ZTRjNmEyY2Y3YTVhNGE3ZjBmYTNmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRkZjQ4YWNhNGI5NGUwZDRiNjE3NWQyMWQ0MzY2ZWI5NWJiMTEyYWUyODcxNzBkMzExZmQ2ZTk4ZDI5YjhlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRjZjk2Yzg5YjEzMTMxNmFjNTI3MmVlYWRkMWFkNDBjMGRhMWMyNjI2MGUzNWVjZjFlYmE2N2MzY2FmYzhhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDAxYzg1MDA1ZGU3NzYzODA1NDk2ZDVmY2JmZmMzYTliNjBmMmY4YzJjZTg2NTRhZDNlNDVlMjA0ZjI2NGZmZCJ9"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3386-L3395",
+          "version": "repo-lines-v1:sha256:993f606e21966f4fdaf83e5319471838a457521b3159612eea93f8b5fcfc9a19:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFmNTRiOGI4OGM0MjU0MTRlZDYzOTkxNjE2NWNlMTk2YjQxYTM2ZGRlOTJjYjQwZmUyZDEyYjI1ZGZlNTJhZjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcwMjc2OGQwNGVlYTc3NTMyOGY3YWJiOWQwM2JjYjUwNjdhZTJmNjA0ZmQ2NTFjMWMzOWM0ZWMxNDExZDIwNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5Mzg3NGQyZDY0ZWRmNzAxOWYwZjVkOTExOTE4MDUyY2Q5NDE4Y2ExMDhkYWM4NjU3ZTg5ZjBmODk4MDYzZTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlhMjg4NmEwODM2ZmQ2N2UzYWEzYmU2YmM2ZjJlZmJhYzU3Y2QwODViMzY5NzZlMzEzNWVhNzY0NjU4MWIxYjIifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3422-L3422",
+          "version": "repo-lines-v1:sha256:2ddf48aca4b94e0d4b6175d21d4366eb95bb112ae287170d311fd6e98d29b8e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRkZjQ4YWNhNGI5NGUwZDRiNjE3NWQyMWQ0MzY2ZWI5NWJiMTEyYWUyODcxNzBkMzExZmQ2ZTk4ZDI5YjhlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRkZjQ4YWNhNGI5NGUwZDRiNjE3NWQyMWQ0MzY2ZWI5NWJiMTEyYWUyODcxNzBkMzExZmQ2ZTk4ZDI5YjhlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzIxNWI0OWM0ZDcxYjNkODA0NWIwYmEwYjRhZjBjYjZjNjRiZDg2ZDg5NmZjNTk4MDBmOGY5ODY4YmJlNzM5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDAxYzg1MDA1ZGU3NzYzODA1NDk2ZDVmY2JmZmMzYTliNjBmMmY4YzJjZTg2NTRhZDNlNDVlMjA0ZjI2NGZmZCJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3563-L3571",
+          "version": "repo-lines-v1:sha256:e4c965e0dbd15a4d48dc2cfccacf4441b7649a5615bca562240bb8b109cafe67:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWFmYmYzNTFkNzEwOGUxYWRhZGRlMmRmYTFlZjU0ODZjYzM4YTYzM2RhNzY0NGY0NGEwOTBiMTMxMzE1MjU0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjJhMjhkNmFjY2MzMDk1MTNiYmZkMGU0YTY0MDkzOWVkNTc4NmM5YjQ5NTFkOTJmODk1ZWVmYTRjNzE5MGQ5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDk2MTZiZmYwNjU1NDNkZmQ2MTc0Y2FhMGM2MjY2MjA4NGEwYjRhMmJhMzMxZjRlZWUyZGI2OTNjNDFhOWJkYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM5NDQyNmE1MzAwYmIwMzYwMTE3NjE1ZWVlMTRjZTMwM2U0ZjZlODBjNTBkOGZiMDJjYTA0YWRmMDE2MWE0OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_60354be2ae9e4ce6ae1b251a17ca27c7",
+      "statement": "UniMod joins the per-kind preset layer with its 2026-12-15 mode wave (June pattern, mode key first): the factory table branch (presetFactoryTable, NodeView.cpp:5185) ships kUniModPresets (:5203-5209) — Factory (mode 0 at engine defaults, the bit-identical reference law), Swirl (mode 2: swirl 0.60 over the 0.45 bias floor), Ensemble (mode 3: spread 0.70/width 0.75), Throb (mode 5: feedback 0.30), Grit (mode 6: feedback 0.70 over the 0.35 floor) — every row carrying ALL 12 uniMod params with uniModMode FIRST (zero-seed law); Deep/Dark ship no dedicated row (character-dial universality). presetCapture (:4581, uniMod keys :4715-4726) mirrors the order (mode first, SpeedDiv2/Big last). The preset-bar reveal rides the second chain's list (:2588-2590, uniMod joined); the mode selection moved to the family menu with /2+Fat keeping the header slot (:3390-3391). User presets land in uniModPresets.json via t3k::presets::Store; openPresetMenu (:5516) no longer early-returns for uniMod. Law tests: UniModModeWave (test/src/uni_mod_tests.cpp) duplicates the rows verbatim, applies them through real setBlockParam at 100% wet mix (pairwise 0.21-0.50 vs the 0.10 gate; at the default 50% mix the chain nrmsd collapses to 0.016-0.041), plus a capture→store→load round-trip.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2588-L2590",
+          "version": "repo-lines-v1:sha256:8767706f04eb601f266e66f066e10dbaddec9ac231c6502f80fdc35f52cbf892:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA1ODk5YjUyNWI0ZTc1YTFhZmFmZGE0ODY0NDlhOTA5YzM3NmFjY2ZiODQyZmU3MjA5YjRlNjIwMjBjODc2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2I0YzBhNDI0NWNhZDliYzAwMTIxNmJkNjM5YjFkNzQ0Y2Q2YTJkYTBkYzVhZDRiNjI5NDcxYmRkMTU5MjcyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODgyMDc2MTUzODRkMmU5YTk2Yzk0MmMwNmFhNGRlZmZhZDg1NTViZjIyM2Q2YjUyZDY0NDgwYzg1OTMyMzY2ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY1MTg2NWEzYjc3OGQ3NmFhZWE3NWYxYTRjYTY0NzZjZThkYzQxMGE5NjJjZTA3MmViZDg4NTI5ZDUxMTljMiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4715-L4726",
+          "version": "repo-lines-v1:sha256:4170ae561f1cc7c6f043e384cfc23c8a080b2e9c2f2116438c97faa5c853df5d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwMGYzNGNiYjFkMzkwN2E3NDllZjdiNDgyMTlmOTcyOTZkMzczZjgwMTFjMDJiZGNiNTljNTUzZjBlNWNiNGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YzRiOThmNDYwYTUxY2E4OWE4MDE4ZjM1NTViNTMzZWFlYzM0M2ZhMWU4NjE1YzgxZmM3NjJlYWNjODNmMzIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4NWU4ZjY0YTdhZGM0OWQ4NmIyODllNTkyZmU0ODVlMzliZjNiZmRmNjQxNDQyMGI0YmRkMjZhNWI5ODVmMTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY5NmQ4NGM5YzUwODc1ZWE3MDg2ZDc0YjgxMmVmNGQ5MDRiNmYyNTg1YjY2ZTE5Y2IwNDU5ZjU1MTVkMmFiYWYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5185-L5230",
+          "version": "repo-lines-v1:sha256:7e5a9bbc05c7f88cc7976bd03d264eee2f8e79237f449ee52bc6166baf7fa6b6:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhODMwYzNjNzU0NjkzMjRkZWMwZDZmZWM1NTdhYWIzNTJmMzIxNDM2ZDUwZDg0NGY4NTE1NDJiNWY2MGJiZDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM1NjJlNzViMTZiNTg4YTVhZDA2MDVkYTMwNmEwZWEyMDZkYzg2MzMzZTRkYjU3MjZkZDBiNzQ2NTJmZmYxZDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjE0MjZmOTE2ZWM1ZjhjZWMxNmVjM2ZlZTMwZGFiNTY0NDA1NTgyYzI0MDk1N2YyZjM3OTY1ZGE5OTNlYWQ0NWIifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5516-L5523",
+          "version": "repo-lines-v1:sha256:0088c280faea03a461a24d64093c764c9072fa4bc5f377f080dd6487fa75cb15:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ0NTgzMGM2Njg4NTg5NjAyZDEzMmNmNmZhZjYwYzk5ZGUxNjkwNzk0ZDIzY2E2YmUzY2M2ODJmMmIyNWFkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGM2NzNmYjYyNmQ4YjAwZGE2Mzk5ZTBjNTk0OWJmMGY1N2Y5Yzk2MmQ4YjI3N2RiOTIwZjYzM2M1Y2M3NDY3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWUzNzVhM2NiM2EyY2JlMmY5ZGVkOWM4Mjk2YTZhYjY2ODQ4Y2M4MjZmZDcxZjkxOTI0NmFjYjE3ZTBiZDQ1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjljZjk0YWFkYzBjNjM0YjIyOTRkN2M2MmM0YWE0Y2NmNGQ3NzgwOTg0MzlhZTJmZDBkNzFjZWQzYzljMmQ5ZSJ9"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_tests.cpp",
+          "version": "repo-file-v1:sha256:ff3c2664c7747342375143d1d8ac681e73df6a98723ec4342a7702a433daeb23"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-15T15:22:43.102Z"
+    "at": "2026-12-15T17:34:08.628Z"
   }
 }
