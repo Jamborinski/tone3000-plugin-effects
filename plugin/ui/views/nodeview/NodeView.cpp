@@ -335,6 +335,15 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "throb -- an always-on amplitude pump (~2.5 Hz) breathes the wet level, engine-side makeup holds the average up; the burst starts at the peak",
       "grit -- unit-gain soft clipping on the feedback recirculation + a feedback floor + a gentle output stage: the loop saturates and the harmonics stack (Feedback overlays)",
       "dark -- the Tone control is capped toward dark and the lamp thermal response slows ~1.6x: darker, smoother sweeps (Tone overlays)"};
+  static const char* vi[Vibrato::kNumModes] = {
+      // Classic:
+      "smooth sine wobble with a gentle high-frequency damping coloration -- the classic analog-style pedal vibrato",
+      // Tape:
+      "triangle walker under a slow wow plus a fast flutter plus a random drift -- a warped tape-style wobble with a dark tone floor",
+      // Modern:
+      "clean, fast, undamped sine with a 90-degree quadrature spread floor -- a tight, wide spin",
+      // Random:
+      "stepped sample-and-hold warble, smoothed -- a glitchy, wandering pitch drift"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -350,6 +359,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
   if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
   if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
+  if (kind == "vibrato") return vi[juce::jlimit(0, Vibrato::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -2088,6 +2098,18 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.grMeter().setVisible(true);
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
+  } else if (k == "vibrato") {
+    // Vibrato: the mode line carries the ACTIVE mode name (the mode button's
+    // family menu picks it -- modeTable's vibrato entry); no header-slot
+    // toggles in v1 (the six knobs ride the generic 2-rows-of-6 strip grid).
+    modeLine = juce::String(Vibrato::modeName(
+        juce::jlimit(0, Vibrato::kNumModes - 1, b.vibratoMode)));
+    st.tapA().setVisible(false);
+    st.tapB().setVisible(false);
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
   } else if (k == "uniMod") {
     modeLine = juce::String(UniMod::modeName(
         juce::jlimit(0, UniMod::kNumModes - 1, b.uniModMode)));
@@ -2587,7 +2609,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setVisible(nt > 1);
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
-             || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod") {
+             || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
+             || k == "vibrato") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
     // is empty -- no built-in presets are shipped with it); the rackreverb
@@ -2600,7 +2623,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // list from the original no-preset-UI fix; the final else no longer
     // squashes first-chain reveals, so either chain would do); the uniMod one
     // carries the 5 factory UniMod presets (the 2026-12-15 mode wave --
-    // Factory/Swirl/Ensemble/Throb/Grit).
+    // Factory/Swirl/Ensemble/Throb/Grit); the vibrato one carries the 6
+    // factory vibrato presets (the 2026-12-15 wave -- Shimmer/Classic/Tape
+    // Wobble/Spin/Wide Drift/Random Warble).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -4196,6 +4221,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "uniMod")
     return ModeTableEntry{UniMod::kNumModes, "uniModMode",
                           [](int m) { return juce::String(UniMod::modeName(m)); }};
+  if (kind == "vibrato")
+    return ModeTableEntry{Vibrato::kNumModes, "vibratoMode",
+                          [](int m) { return juce::String(Vibrato::modeName(m)); }};
   // Amp Tremolo: Style is a mode (the face knob is gone); the names come from
   // KnobScale::ampTremoloStyle, and the selection rides the existing
   // ampTremoloStyle param through setBlockParam -- no re-seed needed (the
@@ -4703,6 +4731,22 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"juneChorusWidth", b.juneChorusWidth},
         {"juneChorusC1Level", b.juneChorusC1Level},
         {"juneChorusC2Level", b.juneChorusC2Level},
+    };
+  if (b.effectKind.toStdString() == "vibrato")
+    return {
+        // Mode wave (2026-12-15): vibratoMode FIRST so the recall order is
+        // safe -- the zero-seed law means no mode transition re-seeds any
+        // field, but the mode key still leads (the juneChorus/uniMod rule)
+        // and every field is captured explicitly AFTER it. Key order mirrors
+        // ChainBlock.h's vibratoParams() packer (7 params; mode is LAST
+        // there, leads the capture).
+        {"vibratoMode", (double)b.vibratoMode},
+        {"vibratoRate", b.vibratoRate},
+        {"vibratoDepth", b.vibratoDepth},
+        {"vibratoTime", b.vibratoTime},
+        {"vibratoSpread", b.vibratoSpread},
+        {"vibratoTone", b.vibratoTone},
+        {"vibratoFeedback", b.vibratoFeedback},
     };
   if (b.effectKind.toStdString() == "uniMod")
     return {
@@ -5224,6 +5268,46 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"uniModWidth", p.width},
           {"uniModSpeedDiv2", 0.0},
           {"uniModBig", 0.0},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "vibrato") {
+    // The 6 factory vibrato presets (the 2026-12-15 wave): one per mode-law
+    // character -- Shimmer (mode 0, slow+shallow+gentle: the subtle guitar
+    // shimmer), Classic (mode 0, ~6 Hz medium depth mono: the analog-style
+    // pedal vibrato), Tape Wobble (mode 1, slow+dark+drifty: the warped
+    // tape-style wobble), Spin (mode 2, pushed rate/depth clean: the fast
+    // spin), Wide Drift (mode 2, spread maxed: the wide stereo drift),
+    // Random Warble (mode 3, the glitchy random warble). The zero-seed law
+    // means every preset carries ALL 7 vibrato params with vibratoMode FIRST
+    // (the juneChorus/uniMod rule); no mode ever moves a knob, so the
+    // captured dials ARE what runs.
+    struct VibratoPreset {
+      const char* name;
+      double mode, rate, depth, time, spread, tone, feedback;
+    };
+    static const VibratoPreset kVibratoPresets[] = {
+        {"Shimmer",       0.0, 0.25, 0.30, 0.30, 0.40, 0.50, 0.00},
+        {"Classic",       0.0, 0.62, 0.50, 0.40, 0.00, 0.55, 0.00},
+        {"Tape Wobble",   1.0, 0.35, 0.55, 0.45, 0.20, 0.30, 0.10},
+        {"Spin",          2.0, 0.80, 0.70, 0.40, 0.30, 0.60, 0.00},
+        {"Wide Drift",    2.0, 0.45, 0.50, 0.50, 0.90, 0.50, 0.00},
+        {"Random Warble", 3.0, 0.55, 0.65, 0.45, 0.50, 0.45, 0.15},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kVibratoPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"vibratoMode", p.mode},
+          {"vibratoRate", p.rate},
+          {"vibratoDepth", p.depth},
+          {"vibratoTime", p.time},
+          {"vibratoSpread", p.spread},
+          {"vibratoTone", p.tone},
+          {"vibratoFeedback", p.feedback},
       };
       out.push_back(std::move(pr));
     }

@@ -441,6 +441,14 @@ blockState.setProperty("juneChorusWidth", block.juneChorusWidth, nullptr);
 blockState.setProperty("juneChorusC1Level", block.juneChorusC1Level, nullptr);
 blockState.setProperty("juneChorusC2Level", block.juneChorusC2Level, nullptr);
 blockState.setProperty("juneChorusMode", block.juneChorusMode, nullptr);
+      // Vibrato (EffectKind::Vibrato) -- all stored 0..1 (the mode is the int).
+      blockState.setProperty("vibratoRate", block.vibratoRate, nullptr);
+      blockState.setProperty("vibratoDepth", block.vibratoDepth, nullptr);
+      blockState.setProperty("vibratoTime", block.vibratoTime, nullptr);
+      blockState.setProperty("vibratoSpread", block.vibratoSpread, nullptr);
+      blockState.setProperty("vibratoTone", block.vibratoTone, nullptr);
+      blockState.setProperty("vibratoFeedback", block.vibratoFeedback, nullptr);
+      blockState.setProperty("vibratoMode", block.vibratoMode, nullptr);
       // BbdChorus (EffectKind::BbdChorus) -- all 0..1; the engine maps to
       // real units (see BbdChorus::applyParams).
 blockState.setProperty("bbdChorusMix", block.bbdChorusMix, nullptr);
@@ -1018,6 +1026,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // The mode axis (the save contract): clamp to the enum range with a
       // factory-0 fallback (the bbdDelayMode load pattern).
       block.juneChorusMode = juce::jlimit(0, JuneChorus::kNumModes - 1, static_cast<int>(blockState.getProperty("juneChorusMode", 0)));
+      // Vibrato (all 0..1; the engine maps to real units -- see ChainBlock.h).
+      block.vibratoRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoRate", 0.5)));
+      block.vibratoDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoDepth", 0.5)));
+      block.vibratoTime = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoTime", 0.4)));
+      block.vibratoSpread = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoSpread", 0.0)));
+      block.vibratoTone = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoTone", 0.5)));
+      block.vibratoFeedback = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("vibratoFeedback", 0.0)));
+      // The mode axis (the save contract): clamp to the enum range with a
+      // factory-0 fallback (the juneChorusMode load pattern).
+      block.vibratoMode = juce::jlimit(0, Vibrato::kNumModes - 1, static_cast<int>(blockState.getProperty("vibratoMode", 0)));
       // BbdChorus (all 0..1; the engine maps to real units).
       block.bbdChorusMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusMix", 0.5)));
       block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.12)));
@@ -1358,6 +1376,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // dynamics over the saved values (the zero-seed wave has no seeds to
       // re-fire, but the latch must still be clean before audio resumes).
       block.juneChorus.setParamsFromState(block.juneChorusParams());
+      // Vibrato: NON-LATCHING restore of the mode wave (the JuneChorus
+      // precedent): setParamsFromState pre-syncs the mode latch edge so a
+      // restored Tape/Modern/Random state does NOT fire the live mode edge
+      // dynamics over the saved values -- the saved numbers win and the
+      // mode-gated state stays clean from the first sample.
+      block.vibrato.setParamsFromState(block.vibratoParams());
       // BbdChorus: NON-LATCHING restore of the mode wave (the JuneChorus
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // a restored Ensemble/Warm/... state does NOT fire the live mode edge

@@ -25,6 +25,7 @@
 #include "effects/tapeecho/TapeEcho.h"
 #include "effects/chorus/StudioChorus.h"
 #include "effects/unimod/UniMod.h"
+#include "effects/vibrato/Vibrato.h"
 #include "effects/imperator/Imperator.h"
 #include "effects/timotheos/Timotheos.h"
 #include "effects/echoboost/EchoBoost.h"
@@ -55,7 +56,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -85,6 +86,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Timotheos) return "timotheos";
   if (kind == EffectKind::EchoBoost) return "echoBoost";
   if (kind == EffectKind::AmpTremolo) return "ampTremolo";
+  if (kind == EffectKind::Vibrato) return "vibrato";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -116,6 +118,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "timotheos") return EffectKind::Timotheos;
   if (s == "echoBoost") return EffectKind::EchoBoost;
   if (s == "ampTremolo") return EffectKind::AmpTremolo;
+  if (s == "vibrato") return EffectKind::Vibrato;
   return EffectKind::Delay;
 }
 
@@ -1139,6 +1142,26 @@ struct ChainBlock {
             uniModMatch, uniModTone, uniModFeedback, uniModSpread,
             uniModWidth, uniModMode, uniModSpeedDiv2, uniModBig};
   }
+  // Vibrato (EffectKind::Vibrato): the dedicated pitch-vibrato block (see
+  // effects/vibrato/Vibrato.h). All params normalised 0..1; the rate face is a
+  // two-segment log law (0.1..1.6..10 Hz, noon 1.6), time 2..14 ms linear,
+  // tone a wet LP 2..20 kHz log (HIGH = BRIGHTER -- the OPPOSITE of June's
+  // pole-side tone law), spread 0..1 -> 0..180 degrees of LFO phase offset,
+  // feedback 0..0.9 loop gain (no clip inside the loop).
+  // ORDER MUST MATCH Vibrato::Params (positional).
+  double vibratoRate = 0.5;       // 0..1 -> LFO Hz (two-segment log 0.1..1.6..10)
+  double vibratoDepth = 0.5;      // 0..1 -> 0..+-1.2 ms excursion @48k (additive around the base)
+  double vibratoTime = 0.4;       // 0..1 -> 2..14 ms base delay (0.4 = 6.8 ms, the ~7 ms anchor)
+  double vibratoSpread = 0.0;     // 0..1 -> L/R LFO phase offset 0..180 degrees (0 = dual-mono)
+  double vibratoTone = 0.5;       // 0..1 -> wet LP 2..20 kHz log; HIGH = BRIGHTER (user ruling)
+  double vibratoFeedback = 0.0;   // 0..1 -> loop gain 0..0.9 (capped < 1; off by default)
+  int vibratoMode = 0;            // 0..Vibrato::kNumModes-1 (the mode axis; appended LAST -- matches Vibrato::Params order)
+  Vibrato::Params vibratoParams() const {
+    // ORDER MUST MATCH Vibrato::Params exactly (positional): {rate, depth,
+    //  time, spread, tone, feedback, mode}.
+    return {vibratoRate, vibratoDepth, vibratoTime, vibratoSpread,
+            vibratoTone, vibratoFeedback, vibratoMode};
+  }
   // Imperator (EffectKind::Imperator): single-channel dual-stage overdrive
   // (see effects/imperator/Imperator.h). All params normalised 0..1 except
   // the two 3-pos selects; volume stores the AUDIO-TAPER gain (not the knob
@@ -2075,6 +2098,7 @@ struct ChainBlock {
   TapeEcho tapeEcho;
   StudioChorus studioChorus;
   UniMod uniMod;
+  Vibrato vibrato;
   Imperator imperator;
   Timotheos timotheos;
   EchoBoost echoBoost;
@@ -2119,6 +2143,7 @@ struct ChainBlock {
     delay.setLane(lane);
     chorus.setLane(lane);
     uniMod.setLane(lane);
+    vibrato.setLane(lane);
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);

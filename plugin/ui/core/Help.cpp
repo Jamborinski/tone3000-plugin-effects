@@ -450,6 +450,19 @@ std::map<Key, String> buildTable() {
   t[Key::uniModFeedback] = knobDesktop("Feedback", "recirculates the phase-stack output back into the stack input: 0 = off, up to a hard-capped resonance that tightens and intensifies the sweep.");
   t[Key::uniModSpread] = knobDesktop("Spread", "the L/R cell mismatch: 0 = both channels run bit-identical (mono), 1 = unmatched-cell width with a slight thermal detune between the sides.");
   t[Key::uniModWidth] = knobDesktop("Width", "M/S side gain on the output: 0 = mono, 0.5 = noon (transparent), 1 = extended stereo image.");
+  // Vibrato (the dedicated pitch-vibrato block). Positioned as THE standalone
+  // vibrato effect -- distinct from the Uni-Mod's internal Vibrato mode (no
+  // brand names anywhere; Law 9).
+  t[Key::addEffectVibrato] =
+      U("Add Vibrato: insert the dedicated pitch-vibrato block in this slot. Right-click to pick one of four modes (Classic, Tape, Modern, Random) and tune rate, depth, time, spread, tone and feedback.");
+  t[Key::effectVibrato] = U("Vibrato setting: adjust the value for this pitch vibrato block.");
+  t[Key::vibratoMode] = knobDesktop("Mode", "The vibrato mode wave: Classic (a smooth sine wobble with a gentle high-frequency damping coloration), Tape (a triangle walker under a slow wow plus a fast flutter plus a random drift -- a warped tape-style wobble with a dark tone floor), Modern (a clean, fast, undamped sine with a quadrature spread floor), Random (a stepped sample-and-hold warble with a smoothed hold). Picking a mode NEVER moves any knob -- every mode keeps its character with your dials exactly where you put them, via always-on internal floors the knobs overlay.");
+  t[Key::vibratoRate] = knobDesktop("Rate", "The LFO rate on a two-segment log law (0.1 to 1.6 to 10 Hz; noon = about 1.6 Hz): slow = wide cinematic drift, fast = tight vocal-style vibrato.");
+  t[Key::vibratoDepth] = knobDesktop("Depth", "How far the modulated delay swings around the base time: 0 = static read, 1 = the full +/-1.2 ms excursion at 48 kHz. Each mode keeps an always-on depth floor so the vibrato never fully dies.");
+  t[Key::vibratoTime] = knobDesktop("Time", "The base delay time of the modulated line, 2-14 ms: low = tight vocal vibrato, high = a looser, chorale-like wobble.");
+  t[Key::vibratoSpread] = knobDesktop("Spread", "The left/right LFO phase offset: 0 = both sides move together (dual-mono), 1 = fully opposite (180 degrees) for a wide ping-pong drift. The Modern mode keeps a 90-degree quadrature floor.");
+  t[Key::vibratoTone] = knobDesktop("Tone", "The wet low-pass, 2-20 kHz on a log law. NOTE: high = BRIGHTER (the opposite direction of the chorus block's tone knob): 0 = dark and mellow, 1 = fully open.");
+  t[Key::vibratoFeedback] = knobDesktop("Feedback", "Recirculates the modulated wet back into the delay line input: 0 = off, 1 = a hard-capped resonance (loop gain below unity, so it can never run away). Adds ring and bloom to the vibrato.");
   // June Chorus (the dual-voice studio chorus)
   t[Key::addEffectJuneChorus] =
       U("Add June Chorus: insert a dual-voice studio chorus in this slot. Right-click to switch each voice on/off and set its LFO rate.");

@@ -318,6 +318,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 10) // 10-knob face: Rate/Depth/Offset/Width/Color/Tone/Input/Output/Delay/HPF; Pan rides the node strip (the tapeEcho pan pattern)
                              : (block.effectKind == "uniMod")
                           ? (size <= gallery::kStereoTileSize ? 5 : 9) // 9-knob face: Speed/Intensity/Swirl/Drive/Match/Tone/Feedback/Spread/Width; Mode + Div 2 are header toggles
+                             : (block.effectKind == "vibrato")
+                          ? (size <= gallery::kStereoTileSize ? 5 : 6) // 6-knob face: Rate/Depth/Time/Spread/Tone/Feedback; Mode rides the node strip's mode line + family menu (no gallery toggle in v1)
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern). Width = the house M/S side-gain on the 2ch WET (0=mono, 0.5=stock, 1=extended; see JuneChorus.h).
                              : (block.effectKind == "bbdChorus")
@@ -3338,6 +3340,7 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "wave" ? "Wave"
       : effectKind == "volume" ? "Volume"
       : effectKind == "uniMod" ? "Uni-Mod"
+      : effectKind == "vibrato" ? "Vibrato"
       : effectKind == "studioChorus" ? "Studio Chorus"
       : effectKind == "juneChorus" ? "June Chorus"
       : effectKind == "bbdChorus" ? "BBD Chorus"

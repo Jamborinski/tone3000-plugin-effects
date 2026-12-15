@@ -2285,6 +2285,79 @@ inline const KnobScale& uniModSpeed() {
   }();
   return s;
 }
+// Vibrato Rate face: the engine's TWO-SEGMENT log law (Vibrato.cpp
+// rateHzFrom01): 0..0.5 -> 0.1..1.6 Hz, 0.5..1 -> 1.6..10 Hz (noon = 1.6 Hz).
+// The display must mirror the engine curve exactly or the readout lies; the
+// storage pair stays identity 0..1.
+inline const KnobScale& vibratoRate() {
+  static const KnobScale s = [] {
+    KnobScale c = make(
+        [](double n) {
+          const double u = juce::jlimit(0.0, 1.0, n);
+          return u <= 0.5 ? 0.1 * std::pow(16.0, 2.0 * u)
+                          : 1.6 * std::pow(6.25, 2.0 * (u - 0.5));
+        },
+        [](double d) {
+          const double hz = juce::jlimit(0.1, 10.0, d);
+          return hz <= 1.6 ? std::log(hz / 0.1) / (2.0 * std::log(16.0))
+                           : 0.5 + std::log(hz / 1.6) / (2.0 * std::log(6.25));
+        },
+        "Hz", 2);
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    return c;
+  }();
+  return s;
+}
+// Vibrato Time face: STORES the engine's 0..1 normalised fraction (the engine
+// clamps and maps to 2..14 ms internally, Vibrato.cpp prepare), DISPLAYS the
+// base delay in ms. The storage pair stays identity 0..1 so a resync never
+// snaps (the bbdDelayTimeMs pattern).
+inline const KnobScale& vibratoTime() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 2.0 + juce::jlimit(0.0, 1.0, n) * 12.0; };
+    c.fromDisplay = [](double d) { return (juce::jlimit(2.0, 14.0, d) - 2.0) / 12.0; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) {
+      const double ms = 2.0 + juce::jlimit(0.0, 1.0, n) * 12.0;
+      return juce::String(ms, 1) + " ms";
+    };
+    c.editText = [](double n) {
+      return juce::String(2.0 + juce::jlimit(0.0, 1.0, n) * 12.0, 1);
+    };
+    return c;
+  }();
+  return s;
+}
+// Vibrato Tone face: the engine's log wet-LP law (Vibrato.cpp:
+// cutoff = 2 kHz * 10^tone, 2..20 kHz) -- HIGH = BRIGHTER (the user ruling;
+// the OPPOSITE direction of the chorus blocks' tone knob). Displays Hz.
+inline const KnobScale& vibratoTone() {
+  static const KnobScale s = [] {
+    KnobScale c = make(
+        [](double n) { return 2000.0 * std::pow(10.0, juce::jlimit(0.0, 1.0, n)); },
+        [](double d) {
+          const double hz = juce::jlimit(2000.0, 20000.0, d);
+          return std::log10(hz / 2000.0);
+        },
+        "Hz", 0);
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    c.format = [](double n) {
+      const double hz = 2000.0 * std::pow(10.0, juce::jlimit(0.0, 1.0, n));
+      return hz >= 10000.0 ? juce::String(juce::roundToInt(hz / 1000.0)) + " kHz"
+                           : juce::String(juce::roundToInt(hz)) + " Hz";
+    };
+    c.editText = [](double n) {
+      return juce::String(juce::roundToInt(
+          2000.0 * std::pow(10.0, juce::jlimit(0.0, 1.0, n))));
+    };
+    return c;
+  }();
+  return s;
+}
 // Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {

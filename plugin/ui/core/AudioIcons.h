@@ -301,6 +301,9 @@ inline constexpr const char* kVcaCompressor =
 inline constexpr const char* kVermin_distortion =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="2.2" width="14.4" height="19.6" rx="1.8"/><rect x="6.4" y="3.8" width="11.2" height="16.4" fill="#ffffff" stroke="none"/><rect x="7.6" y="5" width="8.8" height="4.2" fill="#1c1d22" stroke="none"/><circle cx="9.6" cy="7.1" r="1.05" fill="#ffffff" stroke="none"/><circle cx="12" cy="7.1" r="1.05" fill="#ffffff" stroke="none"/><circle cx="14.4" cy="7.1" r="1.05" fill="#ffffff" stroke="none"/><rect x="8.2" y="11" width="7.6" height="3.2"/><rect x="7.6" y="15.8" width="8.8" height="3.6" fill="#1c1d22" stroke="none"/><circle cx="12" cy="17.6" r="0.9" fill="#ffffff" stroke="none"/></svg>)svg";
 
+inline constexpr const char* kVibrato =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2"/><circle cx="12" cy="5.8" r="0.9" fill="#ffffff" stroke="none"/><path d="M7.5 11c1.5-2.4 3-2.4 4.5 0s3 2.4 4.5 0"/><path d="M7.5 15.5c1.5-2.4 3-2.4 4.5 0s3 2.4 4.5 0"/><rect x="9" y="18.6" width="6" height="2.4" rx="0.8"/></svg>)svg";
+
 inline constexpr const char* kVolume =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M14.5 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg>)svg";
 
@@ -601,6 +604,9 @@ inline constexpr const char* kVcaCompressorNode =
 inline constexpr const char* kVermin_distortionNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.8" y="2.2" width="14.4" height="19.6" rx="1.8"/><rect x="6.4" y="3.8" width="11.2" height="16.4" fill="#ffffff" stroke="none"/><rect x="7.6" y="5" width="8.8" height="4.2" fill="#1c1d22" stroke="none"/><circle cx="9.6" cy="7.1" r="1.1" fill="#ffffff" stroke="none"/><circle cx="12" cy="7.1" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.4" cy="7.1" r="1.1" fill="#ffffff" stroke="none"/><rect x="7.6" y="15.8" width="8.8" height="3.6" fill="#1c1d22" stroke="none"/><circle cx="12" cy="17.6" r="0.9" fill="#ffffff" stroke="none"/></svg>)svg";
 
+inline constexpr const char* kVibratoNode =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="2.5" width="15" height="19" rx="2"/><circle cx="12" cy="5.8" r="0.9" fill="#ffffff" stroke="none"/><path d="M7.5 11c1.5-2.4 3-2.4 4.5 0s3 2.4 4.5 0"/><path d="M7.5 15.5c1.5-2.4 3-2.4 4.5 0s3 2.4 4.5 0"/><rect x="9" y="18.6" width="6" height="2.4" rx="0.8"/></svg>)svg";
+
 inline constexpr const char* kVolumeNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19V5Z"/><path d="M14.5 9.5a4 4 0 0 1 0 5"/><path d="M17.5 7a8 8 0 0 1 0 10"/></svg>)svg";
 
@@ -709,6 +715,7 @@ inline constexpr Entry kTable[] = {
     {"vari-mu-compressor", kVariMuCompressor, kVariMuCompressorNode},
     {"vca-compressor", kVcaCompressor, kVcaCompressorNode},
     {"vermin_distortion", kVermin_distortion, kVermin_distortionNode},
+    {"vibrato", kVibrato, kVibratoNode},
     {"volume", kVolume, kVolumeNode},
     {"wah", kWah, kWahNode},
     {"wave", kWave, kWaveNode},

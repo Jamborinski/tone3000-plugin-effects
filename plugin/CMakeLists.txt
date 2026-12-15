@@ -465,6 +465,9 @@ target_sources(${PROJECT_NAME}
         src/effects/chorus/StudioChorus.cpp
         include/effects/unimod/UniMod.h
         src/effects/unimod/UniMod.cpp
+        include/effects/vibrato/Vibrato.h
+        include/effects/vibrato/VDenormals.hpp
+        src/effects/vibrato/Vibrato.cpp
         include/effects/imperator/Imperator.h
         src/effects/imperator/Imperator.cpp
         include/effects/timotheos/Timotheos.h
@@ -617,6 +620,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/vibrato
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/imperator
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/timotheos
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/echoboost

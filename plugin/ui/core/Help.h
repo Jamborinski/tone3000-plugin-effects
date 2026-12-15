@@ -90,6 +90,9 @@ enum class Key {
   addEffectStudioChorus, effectStudioChorus, studioChorusMode, studioChorusRate, studioChorusDepth, studioChorusOffset, studioChorusWidth, studioChorusColor, studioChorusTone, studioChorusInput, studioChorusOutput, studioChorusDelay, studioChorusHpf, studioChorusPan,
   // Uni-Mod (the optical phase-modulation swirl)
   addEffectUniMod, effectUniMod, uniModMode, uniModSpeedDiv2, uniModBig, uniModSpeed, uniModIntensity, uniModSwirl, uniModDrive, uniModMatch, uniModTone, uniModFeedback, uniModSpread, uniModWidth,
+  // Vibrato (the dedicated pitch-vibrato block -- NOT the Uni-Mod's internal
+  // Vibrato mode: this is the standalone vibrato effect).
+  addEffectVibrato, effectVibrato, vibratoMode, vibratoRate, vibratoDepth, vibratoTime, vibratoSpread, vibratoTone, vibratoFeedback,
 };
 
 // The (touch-reworded when applicable) copy for a key.

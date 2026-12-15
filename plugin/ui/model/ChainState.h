@@ -333,6 +333,15 @@ struct ChainItem {
   double juneChorusC1Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   double juneChorusC2Level = 0.5;      // 0..1 per-voice gain (0.5 = 0 dB)
   int juneChorusMode = 0;              // 0..kNumModes-1 (JuneChorus::kNumModes = 9 mode wave)
+  // Vibrato (EffectKind::Vibrato): the dedicated pitch-vibrato block. All
+  // params normalised 0..1 (mirrors ChainBlock.h defaults).
+  double vibratoRate = 0.5;         // 0..1 -> LFO Hz (two-segment log 0.1..1.6..10)
+  double vibratoDepth = 0.5;        // 0..1 -> 0..+-1.2 ms excursion @48k
+  double vibratoTime = 0.4;         // 0..1 -> 2..14 ms base delay
+  double vibratoSpread = 0.0;       // 0..1 -> L/R LFO phase offset 0..180 degrees
+  double vibratoTone = 0.5;         // 0..1 -> wet LP 2..20 kHz log (HIGH = brighter)
+  double vibratoFeedback = 0.0;     // 0..1 -> loop gain 0..0.9 (capped)
+  int vibratoMode = 0;              // 0..kNumModes-1 (Vibrato::kNumModes = 4 mode wave)
   // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima
   // ensemble-chorus port). All params normalised 0..1; the engine maps to
   // real units (mirrors ChainBlock.h defaults).

@@ -73,10 +73,12 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   // imperator landed in Drive (right after overdrive), then to 28 when
   // timotheos landed in Drive (right after imperator), then to 29 when
   // echoBoost landed in Drive (right after timotheos), then to 30 when
-  // ampTremolo landed in Modulation (right after tremolo). The order IS the menu
+  // ampTremolo landed in Modulation (right after tremolo), then to 31 when
+  // vibrato landed in Modulation (right after uniMod -- 2026-12-15, the
+  // dedicated pitch-vibrato wave; OLD pin was 30u). The order IS the menu
   // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 30u);
+  ASSERT_EQ(p.size(), 31u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -98,15 +100,16 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[18].toStdString(), "bbdChorus");
   EXPECT_EQ(p[19].toStdString(), "studioChorus");
   EXPECT_EQ(p[20].toStdString(), "uniMod");
-  EXPECT_EQ(p[21].toStdString(), "compressor");
-  EXPECT_EQ(p[22].toStdString(), "fetCompressor");
-  EXPECT_EQ(p[23].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[24].toStdString(), "overdrive");
-  EXPECT_EQ(p[25].toStdString(), "imperator");
-  EXPECT_EQ(p[26].toStdString(), "timotheos");
-  EXPECT_EQ(p[27].toStdString(), "echoBoost");
-  EXPECT_EQ(p[28].toStdString(), "namamp");
-  EXPECT_EQ(p[29].toStdString(), "cabinet");
+  EXPECT_EQ(p[21].toStdString(), "vibrato");
+  EXPECT_EQ(p[22].toStdString(), "compressor");
+  EXPECT_EQ(p[23].toStdString(), "fetCompressor");
+  EXPECT_EQ(p[24].toStdString(), "studioCompressor");
+  EXPECT_EQ(p[25].toStdString(), "overdrive");
+  EXPECT_EQ(p[26].toStdString(), "imperator");
+  EXPECT_EQ(p[27].toStdString(), "timotheos");
+  EXPECT_EQ(p[28].toStdString(), "echoBoost");
+  EXPECT_EQ(p[29].toStdString(), "namamp");
+  EXPECT_EQ(p[30].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");

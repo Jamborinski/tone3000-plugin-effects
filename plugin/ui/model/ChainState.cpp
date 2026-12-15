@@ -355,6 +355,15 @@ ChainItem parseItem(const juce::var& v) {
     item.juneChorusMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(JuneChorus::kNumModes) - 1.0,
         num(v["params"], "juneChorusMode", 0)));
+    item.vibratoRate = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoRate", 0.5));
+    item.vibratoDepth = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoDepth", 0.5));
+    item.vibratoTime = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoTime", 0.4));
+    item.vibratoSpread = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoSpread", 0.0));
+    item.vibratoTone = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoTone", 0.5));
+    item.vibratoFeedback = juce::jlimit(0.0, 1.0, num(v["params"], "vibratoFeedback", 0.0));
+    item.vibratoMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Vibrato::kNumModes) - 1.0,
+        num(v["params"], "vibratoMode", 0)));
     item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
     item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.12));
     item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));

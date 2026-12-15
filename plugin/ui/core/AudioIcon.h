@@ -99,6 +99,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorus;  // the dedicated ce-chorus art
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorus;  // the two-voice crossing-waves art
   if (kind == EffectKind::UniMod) return audio_icons::kUniMod;  // the console/pedal-face opto modulator art
+  if (kind == EffectKind::Vibrato) return audio_icons::kVibrato;  // the sine-wave vibrato art
   if (kind == EffectKind::RackDelay) return audio_icons::kRackDelay;  // the dedicated 80s studio-rack delay art
   return nullptr;
 }
@@ -148,6 +149,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::BbdChorus) return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == EffectKind::UniMod) return audio_icons::kUniModNode;  // the console/pedal-face opto modulator node art
+  if (kind == EffectKind::Vibrato) return audio_icons::kVibratoNode;  // the sine-wave vibrato node art
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
   if (kind == EffectKind::AmpTremolo) return custom_icons::kFxAmpTremolo;  // dedicated amp-tremolo art (same glyph as the tile/gallery, like the pedal faces)
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
@@ -198,6 +200,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "chorus") return custom_icons::kFxChorus;
   if (kind == "juneChorus") return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
   if (kind == "uniMod") return audio_icons::kUniModNode;  // the console/pedal-face opto modulator node art
+  if (kind == "vibrato") return audio_icons::kVibratoNode;  // the sine-wave vibrato node art
   if (kind == "bbdChorus") return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
   if (kind == "tremolo") return custom_icons::kFXTremolo;
   if (kind == "ampTremolo") return custom_icons::kFxAmpTremolo;  // dedicated amp-tremolo glyph (cab + pulse bars)

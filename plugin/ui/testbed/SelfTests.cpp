@@ -1350,13 +1350,14 @@ struct DragScrollerTests : juce::UnitTest {
       expectEquals(page.s.getViewPositionY(), DragScroller::kKeyLineStep);
     }
 
-    beginTest("add-tile menu: the approved 7-category tree, all 30 kinds present");
+    beginTest("add-tile menu: the approved 7-category tree, all 31 kinds present");
     {
       // Menu MODEL capture (headless): the gallery's empty-slot AddTile is not
       // rendered in a capturable scenario, so the categorized add menu is
       // asserted on its model — the exact Item tree the "+" opens — and
       // printed. A regression to the flat 25-row list (or a missing kind)
-      // fails here.
+      // fails here. Growth history: 30 kinds until vibrato landed in
+      // Modulation (right after Uni-Mod) on 2026-12-15 -- OLD count was 30.
       // The tile needs a live Services& (stored, never dereferenced by
       // menuItems()); the ScaledHost mock stack provides one.
       const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
@@ -1384,7 +1385,7 @@ struct DragScrollerTests : juce::UnitTest {
       expect(items[0].label == "Paste");
       const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
                                             "Dynamics", "Drive", "Amp"};
-      const juce::String expectedLeaves[7][7] = {
+      const juce::String expectedLeaves[7][8] = {
           {"Wave", "Volume"},
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
@@ -1394,10 +1395,10 @@ struct DragScrollerTests : juce::UnitTest {
           // juneChorus/bbdChorus have no case and hit the final
           // `return "Cabinet";`) -- pinned as-is, not a typo here.
           {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "Studio Chorus",
-           "Uni-Mod"},
+           "Uni-Mod", "Vibrato"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 7, 3, 4, 2};
+      const int expectedCount[7] = {2, 5, 7, 8, 3, 4, 2};
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1421,7 +1422,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 30);
+      expect(total == 31);
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1431,10 +1432,11 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 30 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 31 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 30 leaves, each leaf a
+      // the gallery's AddTile menu: seven categories, 31 leaves (30 until
+      // vibrato landed 2026-12-15 -- OLD count was 30), each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1461,7 +1463,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 30);
+      expect(total == 31);
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -3340,8 +3342,16 @@ struct RoutingTests : juce::UnitTest {
   }
 
   void runTest() override {
-    const juce::String amp = "'02 Vox AC30/6 Top Boost";
-    const juce::String cab = "UK Greenback - Marshall 1960TV 4x12 M201";
+    // Pin-drift fix (pre-existing, pre-Vibrato): these constants carried the
+    // OLD fixture titles ("'02 Vox AC30/6 Top Boost" / "UK Greenback -
+    // Marshall 1960TV 4x12 M201"); the origin-scrub commit 4d4b098d renamed
+    // the main-stereo scenario's tones to the current fixture titles (verified
+    // against plugin/ui/testbed/fixtures/scenarios.json: the main-stereo
+    // scenario's tone titles are "'02 Chime Combo Brilliant" and
+    // "UK Vintage - 4x12 M201"). The stale titles made the three
+    // "Chain routing / no routing dot" checks fail -- unrelated to Vibrato.
+    const juce::String amp = "'02 Chime Combo Brilliant";
+    const juce::String cab = "UK Vintage - 4x12 M201";
 
     // The rows of the menu the dot opens, read and closed again.
     const auto offered = [this](LiveScenario& live, Clickable* gap) -> juce::String {
@@ -6059,6 +6069,40 @@ struct GalleryViewTests : juce::UnitTest {
                "the bbdChorus preset bar must sit clear of the Clean toggle "
                "(the +44+6 header shift), got bar x=" + juce::String(bar.preset->getX())
                    + " vs Clean right=" + juce::String(clean->getRight()));
+    }
+    {
+      beginTest("the vibrato strip reveals the preset bar (VibratoStripShowsPresetBar)");
+      // The 2026-12-15 vibrato wave joins the SECOND-chain reveal list
+      // (k == "retroreverb" || ... || k == "uniMod" || k == "vibrato") --
+      // this pin proves the bar shows for the new kind (no header toggles
+      // in v1, so there is no M1/M2/Clean clearance assertion here).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string viId = svc.chain.addEffect("vibrato", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!viId.empty(), "vibrato addEffect returned no id");
+      if (viId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* viCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Vibrato")) viCell = ch;
+      expect(viCell != nullptr, "no Vibrato cell in the node grid");
+      if (viCell == nullptr) return;
+      drive::click(live.root(), *viCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the vibrato strip must show the Presets button (the six factory "
+             "characters come from presetFactoryTable(\"vibrato\"))");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the vibrato strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the vibrato strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the vibrato strip must show the Delete button");
     }
     {
       beginTest("the tapeEcho strip reveals the preset bar and wraps its five toggles to row 2 (TapeEchoStripShowsPresetBar)");

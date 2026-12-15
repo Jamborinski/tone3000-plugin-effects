@@ -269,6 +269,27 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "uniModWidth", "Width", b.uniModWidth,
          help::Key::uniModWidth},
     };
+  if (k == "vibrato")
+    return {
+        // 6-knob face (see Vibrato.h): Rate rides the two-segment log Hz law
+        // (0.1..1.6..10, noon 1.6); Time rides the 2..14 ms face; the other
+        // four are 0..1 fractions (Depth/Spread/Tone/Feedback). Mode rides
+        // the node strip's mode line + family menu (no gallery toggle in v1).
+        // List order matches the strip-grid order; the funnel is keyed by
+        // param name, not position.
+        {&scales::vibratoRate(), "vibratoRate", "Rate", b.vibratoRate,
+         help::Key::vibratoRate},
+        {&scales::fraction01(), "vibratoDepth", "Depth", b.vibratoDepth,
+         help::Key::vibratoDepth},
+        {&scales::vibratoTime(), "vibratoTime", "Time", b.vibratoTime,
+         help::Key::vibratoTime},
+        {&scales::fraction01(), "vibratoSpread", "Spread", b.vibratoSpread,
+         help::Key::vibratoSpread},
+        {&scales::vibratoTone(), "vibratoTone", "Tone", b.vibratoTone,
+         help::Key::vibratoTone},
+        {&scales::fraction01(), "vibratoFeedback", "Feedback", b.vibratoFeedback,
+         help::Key::vibratoFeedback},
+    };
   if (k == "juneChorus")
     return {
         // Dual-voice studio chorus (see JuneChorus.h): per-voice rate/time/tone

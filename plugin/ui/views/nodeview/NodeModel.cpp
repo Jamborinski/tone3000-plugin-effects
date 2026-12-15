@@ -28,6 +28,10 @@ const Kind kKindJuneChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("juneCho
 // Uni-Mod: a sibling blue of the modulation family (between the Chorus and
 // Tremolo blues) with the console/pedal-face opto modulator glyph.
 const Kind kKindUniMod = {juce::Colour(102, 152, 240), nodeKindGlyph("uniMod"), "Uni-Mod"};
+// Vibrato: the dedicated pitch-vibrato block -- a sibling blue of the
+// modulation family (between the Chorus and Uni-Mod blues) with its own
+// sine-wave glyph.
+const Kind kKindVibrato = {juce::Colour(96, 148, 238), nodeKindGlyph("vibrato"), "Vibrato"};
 // BBD Chorus: the modulation family blue -- the SAME border colour as June
 // Chorus (kKindJuneChorus.colour, referenced so the two can never drift),
 // with its own glyph. The user's 2026-12 call overrode the former distinct
@@ -93,6 +97,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "studioChorus") return kKindStudioChorus;
   if (effectKind == "juneChorus") return kKindJuneChorus;
   if (effectKind == "uniMod") return kKindUniMod;
+  if (effectKind == "vibrato") return kKindVibrato;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;

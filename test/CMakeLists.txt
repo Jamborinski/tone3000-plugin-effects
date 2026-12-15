@@ -69,6 +69,7 @@ target_sources(DspTests PRIVATE
     src/rack_delay_tests.cpp
     src/tape_echo_tests.cpp
     src/junechorus_tests.cpp
+    src/vibrato_tests.cpp
     src/rack_reverb_tests.cpp
     src/reverb_mix_parity_tests.cpp
     src/chain_load_param_restore_tests.cpp
@@ -156,6 +157,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/chorus/Chorus.cpp
     ../plugin/src/effects/chorus/StudioChorus.cpp
     ../plugin/src/effects/unimod/UniMod.cpp
+    ../plugin/src/effects/vibrato/Vibrato.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
     ../plugin/src/effects/overdrive/Overdrive.cpp
@@ -206,6 +208,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/PresetFile.cpp
     ../plugin/src/PresetBackup.cpp
     ../plugin/src/PresetManager.cpp
+    ../plugin/src/PresetStore.cpp
     ../plugin/src/Processor.cpp
     ../plugin/src/ProcessorChain.cpp
     ../plugin/src/ProcessorHistory.cpp
@@ -280,6 +283,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/unimod
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/vibrato
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/amptremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor
