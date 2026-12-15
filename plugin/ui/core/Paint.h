@@ -134,8 +134,10 @@ inline void edgeFades(juce::Graphics& g, juce::Rectangle<float> area, float widt
 inline void scrollFade(juce::Graphics& g, juce::Rectangle<float> band, bool solidAtTop, juce::Colour colour) {
   constexpr float kSolid = 0.2f, kPower = 1.5f;
   const float edge = solidAtTop ? band.getY() : band.getBottom();
-  const float far = solidAtTop ? band.getBottom() : band.getY();
-  auto fade = juce::ColourGradient::vertical(colour, edge, colour.withAlpha(0.0f), far);
+  // farP, not far: MinGW's windows.h defines an EMPTY `far` macro (the
+  // MultiCompOversampler nearP/farP precedent) -- `far` breaks the Win build.
+  const float farP = solidAtTop ? band.getBottom() : band.getY();
+  auto fade = juce::ColourGradient::vertical(colour, edge, colour.withAlpha(0.0f), farP);
   fade.addColour(kSolid, colour);
   for (const float t : {0.25f, 0.5f, 0.75f})
     fade.addColour(kSolid + t * (1 - kSolid), colour.withMultipliedAlpha(std::pow(1 - t, kPower)));
