@@ -38593,6 +38593,65 @@
    "hasDrive": true
   },
   {
+   "id": "node-bbdchorus-aa-knob",
+   "section": "main",
+   "title": "Signal chain - BBD Chorus block selected, AA knob committed",
+   "description": "The node view with a bbdChorus block. The drive selects it and commits the AA knob: the commit must land in the chain and survive the post-release resync (the AA-knob-committed-is-live regression guard).",
+   "chain": {
+    "revision": 1,
+    "canUndo": true,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-bbdchorus",
+      "kind": "effect",
+      "effectKind": "bbdChorus",
+      "params": {
+       "enabled": true,
+       "mix": 0.5,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "bbdChorusMode": 0,
+       "bbdChorusMix": 0.5,
+       "bbdChorusDelay": 0.12,
+       "bbdChorusRegen": 0.08,
+       "bbdChorusStages": 0.25,
+       "bbdChorusWave": 0.0,
+       "bbdChorusSlowRate": 0.35,
+       "bbdChorusFastRate": 0.3,
+       "bbdChorusDepth": 0.5,
+       "bbdChorusDetune": 0.0,
+       "bbdChorusAA": 0.4,
+       "bbdChorusLpfFreq": 0.3,
+       "bbdChorusLpfQ": 0.65,
+       "bbdChorusWidth": 0.5,
+       "bbdChorusClarity": 0.0,
+       "bbdChorusClean": 1.0
+      }
+     },
+     {
+      "blockId": "ins-1",
+      "kind": "insert"
+     }
+    ]
+   },
+   "hints": true,
+   "banner": false,
+   "auth": false,
+   "localStorage": {
+    "t3k.nodeView": "true"
+   },
+   "hasDrive": true
+  },
+  {
    "id": "node-studio-comp-svca",
    "section": "main",
    "title": "Signal chain - Studio Compressor block in STUDIO VCA mode",

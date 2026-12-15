@@ -26,6 +26,22 @@ static constexpr float lowpass_q_max = 1.0;
 // (delay param 0.12 @ 1024 stages = 32.43 ms) squared, so the normalizer is
 // ~1.0 at the default and the default depth lands on today's excursion.
 static constexpr float kDepthNormRefS2 = 1.0519e-3f;
+// Warped walk: the golden-ratio conjugate -- walker 1 runs at this ratio of
+// the walk rate, so the two triangles' PRODUCT is a non-harmonic beat that
+// never repeats in an audible window (the JuneChorus Warped law).
+static constexpr double kWarpedBeatRatio = 0.6180339887498949;
+
+// Triangle walker (the JuneChorus nextTri law, standalone): phase walks +-1,
+// `step` per sample with the sign flip at the endpoints.
+static float nextTri(float& phase, float& sign, float step) {
+    if (phase >= 1.0f) {
+        sign = -1.0f;
+    } else if (phase <= -1.0f) {
+        sign = 1.0f;
+    }
+    phase += step * sign;
+    return phase;
+}
 
 Chorus::Chorus() = default;
 Chorus::~Chorus() = default;
@@ -127,9 +143,27 @@ void Chorus::process(float* inout[2], unsigned nframes, ec_channel_layout ecc,
 
         float mod_depth = clock_mod_range * clock_mod_depth[d] * clock_mod_depth_range * nstages *
                           depth_norm;  // depth_norm: ms-normalized across Stages (item 5)
+        // Mode-wave hooks hoisted OUT of the sample loop (Law 1: at the
+        // defaults every branch below is hard-skipped or an identity, so the
+        // pre-wave render is bit-identical).
+        const bool hasSpread = staticClockFrac_[d] != 0.0f;
+        const float spreadMul = 1.0f + staticClockFrac_[d];
         for (unsigned i = 0; i < nframes; ++i) {
             float clock_mod = (lfo_slow_out[i] - 0.5f) + (lfo_fast_out[i] - 0.5f);
             float clock_f = clock_freq + clock_mod * mod_depth;
+            if (hasSpread)
+                clock_f *= spreadMul;
+            if (warped_) {
+                // Deterministic golden-ratio beat walk (the JuneChorus Warped
+                // law): two triangle walkers at an irrational ratio, their
+                // PRODUCT is a non-harmonic beat, one-pole smoothed and
+                // sign-decorrelated per line (the centre line stays calm).
+                const float beat = nextTri(warpPhase_[d], warpSign_[d], warpStep_[d]) *
+                                   nextTri(warpPhase2_[d], warpSign2_[d], warpStep2_[d]);
+                warpSmooth_[d] +=
+                    warpCoef_ * (beat * warpSignBase_[d] * warpAmp_ - warpSmooth_[d]);
+                clock_f += warpSmooth_[d];
+            }
             tmp_clock[i] = clock.tick(clock_f * ts);
         }
 
@@ -150,6 +184,9 @@ void Chorus::process(float* inout[2], unsigned nframes, ec_channel_layout ecc,
         line.process(nframes, tmp_out, tmp_clock);
 
         float routing_gain = (line_routing[id] == (L | R)) ? 0.70710678f : 1.0f;
+        // Doubler's per-line output gain (the identity 1.0f outside the mode
+        // -- the bit-identical hoisted-constant multiply the trim applier uses).
+        routing_gain *= lineGain_[d];
         if (line_routing[id] & L) {
             float* channel_inout = inout[0];
             for (unsigned i = 0; i < nframes; ++i)
@@ -286,6 +323,54 @@ void Chorus::noise(float n) {
         delay_line_[i].noise(n);
 }
 
+void Chorus::static_clock_frac(unsigned line, float frac) {
+    if (line < 6)
+        staticClockFrac_[line] = frac;
+}
+
+void Chorus::line_gain(unsigned line, float g) {
+    if (line < 6)
+        lineGain_[line] = g;
+}
+
+void Chorus::line_read_offset(unsigned line, unsigned m) {
+    if (line < 6)
+        delay_line_[line].read_offset(m);
+}
+
+void Chorus::warped_walk(bool on, double rateHz, float ampHz, double tauSec) {
+    warped_ = on;
+    warpAmp_ = ampHz;
+    warpCoef_ =
+        on ? (float)(1.0 - std::exp(-1.0 / (tauSec * (double)samplerate_))) : 0.0f;
+    const float step = (float)(4.0 * rateHz * kWarpedBeatRatio / (double)samplerate_);
+    const float step2 = (float)(4.0 * rateHz / (double)samplerate_);
+    for (unsigned i = 0; i < 6; ++i) {
+        warpStep_[i] = step;
+        warpStep2_[i] = step2;
+    }
+}
+
+void Chorus::reset_warped_walk() {
+    for (unsigned i = 0; i < 6; ++i) {
+        warpPhase_[i] = 0.0f;
+        warpSign_[i] = 1.0f;
+        warpPhase2_[i] = 0.0f;
+        warpSign2_[i] = 1.0f;
+        warpSmooth_[i] = 0.0f;
+    }
+}
+
+void Chorus::warm_write(float drive, float warmCoef) {
+    for (unsigned i = 0; i < 6; ++i)
+        delay_line_[i].warm_write(drive, warmCoef);
+}
+
+void Chorus::damp_write(float dampCoef) {
+    for (unsigned i = 0; i < 6; ++i)
+        delay_line_[i].damp_write(dampCoef);
+}
+
 void Chorus::reset() {
     for (unsigned i = 0; i < 6; ++i) {
         clock_[i].reset();
@@ -293,6 +378,7 @@ void Chorus::reset() {
     }
     lfos_slow_.reset();
     lfos_fast_.reset();
+    reset_warped_walk();
     for (juce::dsp::IIR::Filter<float>& lpf : lpf_)
         lpf.reset();
 }

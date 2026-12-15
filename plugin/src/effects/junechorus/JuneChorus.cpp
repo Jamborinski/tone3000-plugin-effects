@@ -80,28 +80,23 @@ float JuneChorus::processVoice(Voice& v, float in) {
   v.lpOut = (1.0f - p) * out + p * v.lpOut;
   out = v.lpOut;
 
-  // LoFi (hard-skip whole-term swap; M0 never runs this): a zero-order hold
-  // every kLoFiZohDiv samples (24 kHz at 48 kHz -- the deliberate re-aliasing
-  // IS the mode character) + the coarse quantiser on the held read. The read
-  // path IS the output path in this engine (read -> LP -> output AND the
-  // feedback write), so the hold/quant hits the FIRST signal, not just the
-  // recirculation (Law 4).
-  if (mode_ == kLoFi) {
-    if (++v.zohCnt >= kLoFiZohDiv) {
-      v.zohCnt = 0;
-      v.zohHold = out;
-    }
-    out = lofiQuant(v.zohHold);
-  }
-
   // Write the input + the feedback loop into the delay line and advance the
   // write pointer. smoothFb_ 0 (the default) is a no-op: lineInput == in.
-  // Grit (hard-skip whole-term swap): the write saturates in the UNIT-GAIN
+  // Dark (hard-skip whole-term swap; M0 never runs this): the feedback tap
+  // rides a gentle damping one-pole (the kDarkDampHz corner) -- every
+  // recirculation darkens a touch more, the aged vintage character; the
+  // one-pole |H| <= 1 keeps the loop bounded by fb_ <= 0.6 regardless.
+  // Warm (hard-skip whole-term swap): the write saturates in the UNIT-GAIN
   // form tanh(x*g)/g -- slope 1 at 0 so small passes never lose level (the
   // old-law trap), and the loop stays bounded by fb_ <= 0.6 regardless.
-  float lineInput = in + smoothFb_ * v.lastOut;
-  if (mode_ == kGrit)
-    lineInput = softClipUnit(lineInput, kGritWriteDrive);
+  float fbTap = v.lastOut;
+  if (mode_ == kDark) {
+    v.darkFb += darkCoef_ * (v.lastOut - v.darkFb);
+    fbTap = v.darkFb;
+  }
+  float lineInput = in + smoothFb_ * fbTap;
+  if (mode_ == kWarm)
+    lineInput = softClipUnit(lineInput, kWarmWriteDrive);
   v.line[static_cast<size_t>(v.writePos)] = lineInput;
   v.writePos = (v.writePos + 1 >= v.length) ? 0 : v.writePos + 1;
   v.lastOut = raw;  // the feedback tap: the line read this sample
@@ -141,6 +136,15 @@ void JuneChorus::prepare(double sampleRate) {
   // must pass its beat energy through -- a 90 ms pole muted a 7 ms-delay
   // chorus's wander into inaudibility, measured).
   warpCoef_ = 1.0f - std::exp(-1.0f / (kWarpedTauSec * static_cast<float>(sampleRate_)));
+  // Warm warmth one-pole (the gentle kWarmLpfHz corner, the BbdDelay
+  // warm-stage anchor) + Dark feedback-damper one-pole (the kDarkDampHz
+  // corner): both |H| <= 1, so neither stage can destabilise its path.
+  warmCoef_ = 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) *
+                               static_cast<float>(kWarmLpfHz) /
+                               static_cast<float>(sampleRate_));
+  darkCoef_ = 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) *
+                              static_cast<float>(kDarkDampHz) /
+                              static_cast<float>(sampleRate_));
 
   setParams(params_);
   reset();
@@ -161,7 +165,7 @@ void JuneChorus::reset() {
   resetModeDynamics();
   // Cold start: the transition ramps snap to their hard-skip endpoints.
   forceV2Gain_ = 0.0f;
-  gritWetMix_ = 0.0f;
+  warmMix_ = 0.0f;
   throbMix_ = 1.0f;
   wideAdd_ = 0.0f;
 
@@ -175,6 +179,7 @@ void JuneChorus::reset() {
       v.z1 = 0.0f;
       v.lpOut = 0.0f;
       v.lastOut = 0.0f;  // the feedback loop state
+      v.darkFb = 0.0f;   // the Dark feedback-damper state
       v.delaySamples = v.delayTarget;  // seed to the per-voice target
       v.smoothCutoff = v.cutoffTarget;  // seed to the per-voice target
       DCBlock& b = dcBlocks_[static_cast<size_t>(side)][static_cast<size_t>(k)];
@@ -254,12 +259,15 @@ void JuneChorus::setParams(const Params& in) {
       // character rides the forced voice 2 + the static spread + the gain
       // imbalance (below, in the delay/phase/gain stages).
       break;
-    case kGrit:
-      fbEff = std::max(fbEff, static_cast<double>(kGritFbFloor));
+    case kWarm:
+      fbEff = std::max(fbEff, static_cast<double>(kWarmFbFloor));
       break;
-    case kLoFi:
-      tone1Eff = std::min(tone1Eff, static_cast<double>(kLoFiToneCeil));
-      tone2Eff = std::min(tone2Eff, static_cast<double>(kLoFiToneCeil));
+    case kDark:
+      // The engine's tone law is pole-side (HIGHER tone = DARKER voice LP),
+      // so the darkening overlay FORCES the tone up to the dark floor --
+      // a min() ceiling would BRIGHTEN (measured 1.64x HF vs Standard).
+      tone1Eff = std::max(tone1Eff, static_cast<double>(kDarkToneFloor));
+      tone2Eff = std::max(tone2Eff, static_cast<double>(kDarkToneFloor));
       break;
     case kSub:
       depthEff = std::max(depthEff, static_cast<double>(kSubDepthFloor));
@@ -311,7 +319,7 @@ void JuneChorus::setParams(const Params& in) {
   const float cut1 = 0.682f + 0.308f * static_cast<float>(tone1Eff);
   const float cut2 = 0.682f + 0.308f * static_cast<float>(tone2Eff);
 
-  // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off). Grit rides
+  // Feedback: 0..1 -> loop gain 0..0.6 (0 at the default = off). Warm rides
   // the mode floor BEFORE the *0.6 cap, so the loop stays <= 0.6 (Law 5).
   fb_ = static_cast<float>(fbEff * 0.6);
 
@@ -393,8 +401,8 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
   // One voice pair per sample side: the side sum is voice 1 + voice 2
   // (each gated + DC-blocked on the running sum) at the 1.4 wet gain. The DRY is NOT added — the block's
   // surrounding Mix blends this wet against the dry copy (the house law).
-  // Throb/Grit ride mode-gated branches on the voice gains / the wet stage
-  // (hard-skip whole-term swaps; M0 never runs them).
+  // Throb/Warm/Dark ride mode-gated branches on the wet stage / the voice
+  // write (hard-skip whole-term swaps; M0 never runs them).
   auto sideProc = [this](int side, float in, float& wet) {
     // The Throb pump NO LONGER rides here (the 2026-12-14 tuning round moved
     // it to the wet-bus OUTPUT stage, post-M/S -- there it was too shallow /
@@ -417,16 +425,17 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
       dcTick(dcBlocks_[static_cast<size_t>(side)][1], &result);
     }
     wet = result * kWetGain;
-    // Grit coarse OUTPUT stage (Law 4: the FIRST signal is audibly coarse --
-    // the read path IS the output path here). Output-side only: the feedback
-    // loop stability law stands on the write path alone. gritWetMix_ ramps
-    // the stage in/out across the Grit edges (fold/quant are level-discontinuous
-    // when hard-gated); at the endpoints it hard-skips, so M0 is untouched.
-    if (gritWetMix_ > 0.0f) {
-      const float staged = gritWetStage(wet);
-      wet = (gritWetMix_ >= 1.0f)
-                ? staged
-                : wet + gritWetMix_ * (staged - wet);
+    // Warm creamy WARMTH wet stage (the 2026-12-14 Grit->Warm replacement:
+    // the coarse fold/quant stage was the rejected character). A gentle
+    // one-pole warmth filter (the kWarmLpfHz corner, warmPrev_ per side)
+    // blended onto the wet read by the warmMix_ ramp -- warmMix_ ramps the
+    // stage in/out across the Warm edges; at the endpoints it hard-skips, so
+    // M0 is untouched.
+    if (warmMix_ > 0.0f) {
+      warmPrev_[static_cast<size_t>(side)] +=
+          warmCoef_ * (wet - warmPrev_[static_cast<size_t>(side)]);
+      const float warm = warmPrev_[static_cast<size_t>(side)];
+      wet = (warmMix_ >= 1.0f) ? warm : wet + warmMix_ * (warm - wet);
     }
   };
 
@@ -457,7 +466,7 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
       if (std::fabs(1.0f - throbMix_) < 1e-6f)
         throbMix_ = 1.0f;
     }
-    // Forced-voice-2 ramp (Ensemble/Doubler/Sub) + Grit wet-stage ramp
+    // Forced-voice-2 ramp (Ensemble/Doubler/Sub) + Warm wet-stage ramp
     // (5 ms one-poles that snap to their hard-skip endpoints; see the member
     // comments).
     const bool forceV2 = (mode_ == JuneChorus::kEnsemble ||
@@ -469,12 +478,12 @@ void JuneChorus::process(juce::AudioBuffer<float>& buffer) {
       forceV2Gain_ = 0.0f;
     else if (forceV2Gain_ > 1.0f - 1e-6f)
       forceV2Gain_ = 1.0f;
-    const float gritT = (mode_ == kGrit) ? 1.0f : 0.0f;
-    gritWetMix_ += (gritT - gritWetMix_) * smoothRate_;
-    if (gritWetMix_ < 1e-6f)
-      gritWetMix_ = 0.0f;
-    else if (gritWetMix_ > 1.0f - 1e-6f)
-      gritWetMix_ = 1.0f;
+    const float warmT = (mode_ == kWarm) ? 1.0f : 0.0f;
+    warmMix_ += (warmT - warmMix_) * smoothRate_;
+    if (warmMix_ < 1e-6f)
+      warmMix_ = 0.0f;
+    else if (warmMix_ > 1.0f - 1e-6f)
+      warmMix_ = 1.0f;
     const float wideT = (mode_ == kWide) ? 1.0f : 0.0f;
     wideAdd_ += (wideT - wideAdd_) * smoothRate_;
     if (wideAdd_ < 1e-6f)

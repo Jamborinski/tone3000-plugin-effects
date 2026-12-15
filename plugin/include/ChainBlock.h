@@ -1245,9 +1245,14 @@ struct ChainBlock {
       0.0f,   // kThrob -- the bus pump's mean is normalized to 1.0 in the
               //         engine (kThrobMakeup), measured in-band at factory
               //         dials after the 2026-12-14 retune: no trim needed
-      0.0f,   // kGrit -- measured -1.98 dB: inside the band, no trim
-      -5.25f, // kLoFi -- measured +5.22 dB (the quantiser grid lifts the mean
-              //          level at factory dials)
+      0.0f,   // kWarm -- the 2026-12-14 Grit->Warm replacement: measured
+              //        -2.10 dB at factory dials (the warmth wet blend + the
+              //        unit-gain write saturation shave a little level):
+              //        inside the +-3 dB band, so NO trim (surgical law)
+      0.0f,   // kDark -- the 2026-12-14 LoFi->Dark replacement: measured
+              //        -1.95 dB at factory dials (the tone floors + fb damper;
+              //        the old +5.22 dB quantiser-grid lift DIED with the
+              //        mode): inside the +-3 dB band, so NO trim (surgical law)
       -3.0f,  // kSub -- measured +3.02 dB at factory dials after the
               //        2026-12-14 static-spread retune (the forced second
               //        voice adds body): surgical trim to the band edge
@@ -1309,32 +1314,107 @@ struct ChainBlock {
   // 8192: 372->200 (inverted — both quirks are inherited upstream behavior,
   // documented not "fixed" per the item-4 evidence).
   double bbdChorusDelay = 0.12;    // 0..1 -> design delay (actual line delay ≈ 2×, see above)
-  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5 (line feedback)
+  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.2 engine cap (line feedback; the stabilization deviation documented in BbdChorus.cpp applyParams)
   double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192 capacitor stages
   double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle LFO wave
   double bbdChorusSlowRate = 0.35; // 0..1 -> 0.01..2 Hz "chorus" clock LFO rate
   double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" clock LFO rate
   double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
   double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO ensemble detune ±2%·r (redrawn 50-200 ms, slewed)
-  // AA + output LPF defaults lowered (0.55/0.4 -> 0.40/0.30): the BBD's S&H
-  // grain is high-frequency, so a lower AA cutoff (11.8k vs 14.3k) and a lower
-  // output LPF (6.4k vs 8.3k) cut the "staticy" hiss on real music at the cost
-  // of a slightly darker top end. The AA/LPF knobs on the face row 2 let the
-  // user open them back up if they want more air.
+  // AA + output LPF defaults: AA was lowered (0.55 -> 0.40) to cut the BBD's
+  // "staticy" S&H grain hiss; the output LPF was lowered with it (0.4 -> 0.3)
+  // but 2026-12-14 RAISED it back to 0.40 per the user ruling -- at 0.3 the
+  // 6.35 kHz LPF masked the AA knob almost entirely (measured AA-high/AA-low
+  // HF ratio 1.10x), at 0.40 (8.3 kHz) the AA knob is clearly audible (4.29x)
+  // while the top stays vintage-dark. The AA/LPF knobs on the face row 2 let
+  // the user open them further if they want more air.
   double bbdChorusAA = 0.4;        // 0..1 -> AA cutoff 5k..22 kHz
-  double bbdChorusLpfFreq = 0.3;   // 0..1 -> output LPF 500..20000 Hz
+  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
   double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 24k..6 kHz exponential (0=full grain, 1=clean); always live, Clean does not override it
-  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + shaper 0 + noise 0 + lower AA/LPF (cleaner); Clarity stays independently live
+  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON) -> gain-stage down into the grain stage + make up after + shaper 0 + noise 0 (cleaner); Clarity stays independently live
+  int bbdChorusMode = 0;           // 0..BbdChorus::kNumModes-1 (the mode axis; appended LAST -- matches BbdChorus::Params order)
   BbdChorus::Params bbdChorusParams() const {
     // ORDER MUST MATCH BbdChorus::Params exactly (positional):
     // {mix, delay, regen, stages, wave, slowRate, fastRate, depth, detune,
-    //  aa, lpfFreq, lpfQ, width, clarity, clean}.
+    //  aa, lpfFreq, lpfQ, width, clarity, clean, mode}.
     return {bbdChorusMix, bbdChorusDelay, bbdChorusRegen, bbdChorusStages,
             bbdChorusWave, bbdChorusSlowRate, bbdChorusFastRate, bbdChorusDepth,
             bbdChorusDetune, bbdChorusAA, bbdChorusLpfFreq, bbdChorusLpfQ,
-            bbdChorusWidth, bbdChorusClarity, bbdChorusClean};
+            bbdChorusWidth, bbdChorusClarity, bbdChorusClean, bbdChorusMode};
+  }
+  // BbdChorus mode wave (2026-12): the per-mode output trim table -- the
+  // JuneChorus/BbdDelay parity band for the wave. LAW: every entry is
+  // EXACTLY 0.0f or a real trim <= -3.0 dB (no cosmetic/positive trims -- a
+  // quiet mode is fixed by retuning the engine law); 0 dB entries are
+  // load-bearing -- x * 1.0f is bit-identical, so in-band modes pass through
+  // untouched (pinned by BbdChorusModeTest.ModeTrimTableIsSurgical).
+  // MEASURED at the factory dials vs Standard (ModeLevelParityAtFactoryDials
+  // printfs; mean-rectified/crest-corrected loudness for Grit/Throb);
+  // entries are set from data, not taste.
+  static constexpr float kBbdChorusModeTrimDb[BbdChorus::kNumModes] = {
+      0.0f,   // kStandard -- the reference level (0 dB by definition)
+      0.0f,   // kEnsemble -- measured -1.64 dB sine / +0.92 dB pluck at factory
+              //             dials AFTER the +4.0 dB engine makeup
+              //             (kEnsembleMakeup): inside the +-3 dB band, so NO
+              //             trim (surgical law -- a quiet mode is fixed
+              //             engine-side, never by a positive trim)
+      0.0f,   // kWide -- measured +0.96 dB sine / +1.53 dB pluck: inside the
+              //         +-3 dB band, so NO trim (the M/S side-gain add lifts
+              //         the wet level only slightly at the wet-unity default)
+      0.0f,   // kWarped -- measured -1.05 dB sine / -1.17 dB pluck: inside the
+              //           +-3 dB band, so NO trim
+      0.0f,   // kDoubler -- measured +2.22 dB sine / +2.08 dB pluck at factory
+              //            dials AFTER the +3.5 dB engine makeup
+              //            (kDoublerMakeup) + the {0,5,10}-stage static
+              //            read-offset spacing (constructive -> adds body):
+              //            inside the +-3 dB band, so NO trim (surgical law)
+      0.0f,   // kThrob -- the bus pump's mean is normalized to unity in the
+              //         engine (kThrobMakeup = 1/(1-depth/2)); measured
+              //         -0.09 dB sine / +0.20 dB pluck: in-band, no trim
+      0.0f,   // kGrit -- measured -1.91 dB sine / -2.18 dB pluck: inside the
+              //         +-3 dB band, so NO trim (the write-path saturation +
+              //         coarse wet stage colour without lifting the mean)
+      0.0f,   // kLoFi -- measured -0.003 dB sine / -0.11 dB pluck: essentially
+              //         unity, no trim
+      0.0f,   // kChip -- measured +0.004 dB sine / +0.007 dB pluck: essentially
+              //         unity, no trim
+  };
+  static constexpr double kBBdChorusTrimTauSec = 0.05;
+
+  // Live trim gain: the juneChorusModeTrimGain idiom (a 50 ms ramp,
+  // snap-on-prepare in prepareChainBlock, per-block retarget from the
+  // persisted mode). Snapped so a created/restored block starts at its own
+  // mode's level; mode changes glide click-free through the ramp.
+  juce::LinearSmoothedValue<float> bbdChorusModeTrimGain{1.0f};
+
+  // Apply the per-mode output trim right after bbdChorus.process (Processor.cpp;
+  // the processJuneChorusModeTrim pattern): at rest the gain is a hoisted
+  // constant multiply; while the 50 ms ramp moves it, per-sample steps are
+  // click-free (the TapeEcho ModeTrimGlideIsClickFree law).
+  void processBbdChorusModeTrim(juce::AudioBuffer<float>& buffer, int numChannels,
+                                int numSamples) {
+    const int mode = juce::jlimit(0, BbdChorus::kNumModes - 1, bbdChorusMode);
+    bbdChorusModeTrimGain.setTargetValue(
+        juce::Decibels::decibelsToGain(kBbdChorusModeTrimDb[mode]));
+    float* const pL = buffer.getWritePointer(0);
+    float* const pR = numChannels > 1 ? buffer.getWritePointer(1) : nullptr;
+    if (!bbdChorusModeTrimGain.isSmoothing()) {
+      const float g = bbdChorusModeTrimGain.getNextValue();
+      for (int i = 0; i < numSamples; ++i) {
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    } else {
+      for (int i = 0; i < numSamples; ++i) {
+        const float g = bbdChorusModeTrimGain.getNextValue();
+        pL[i] *= g;
+        if (pR != nullptr)
+          pR[i] *= g;
+      }
+    }
   }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark

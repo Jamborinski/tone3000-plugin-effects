@@ -335,19 +335,20 @@ struct ChainItem {
   // real units (mirrors ChainBlock.h defaults).
   double bbdChorusMix = 0.5;       // 0..1 -> wet gain sqrt(mix) (0.5 = 0.707)
   double bbdChorusDelay = 0.12;    // 0..1 -> design delay (actual line delay ≈ 2×; ChainBlock fresh law)
-  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.5
+  double bbdChorusRegen = 0.08;    // 0..1 -> BBD line regen 0..0.2 engine cap (line feedback; the stabilization deviation documented in BbdChorus.cpp applyParams)
   double bbdChorusStages = 0.25;   // 0..1 -> 5 detents 512/1024/2048/4096/8192
   double bbdChorusWave = 0.0;      // 0..1 -> 5 detents Sine/Square/Saw/Ramp/Triangle
   double bbdChorusSlowRate = 0.35; // 0..1 -> 0.01..2 Hz "chorus" LFO rate
   double bbdChorusFastRate = 0.3;  // 0..1 -> 2..10 Hz "vibrato" LFO rate
   double bbdChorusDepth = 0.5;     // 0..1 -> clock-mod depth range scale
-  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO random detune up to 100x rate
+  double bbdChorusDetune = 0.0;    // 0..1 -> per-LFO ensemble detune ±2%·r (redrawn 50-200 ms, slewed)
   double bbdChorusAA = 0.4;        // 0..1 -> AA cutoff 5k..22 kHz
-  double bbdChorusLpfFreq = 0.3;   // 0..1 -> output LPF 500..20000 Hz
+  double bbdChorusLpfFreq = 0.4;   // 0..1 -> output LPF 500..20000 Hz
   double bbdChorusLpfQ = 0.65;     // 0..1 -> output LPF Q 0.05..1.0
   double bbdChorusWidth = 0.5;     // 0..1 -> M/S side gain on the WET (0=mono, 0.5=stock/unity, 1=extended)
-  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 20k..2 kHz (0=full grain, 1=clean)
-  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON, ChainBlock fresh law) -> gain-stage down into the grain stage + make up after
+  double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 24k..6 kHz exponential (0=full grain, 1=clean); always live, Clean does not override it
+  double bbdChorusClean = 1.0;     // 0/1 toggle (default ON, ChainBlock fresh law) -> gain-stage down into the grain stage + make up after + shaper 0 + noise 0 (cleaner); Clarity stays independently live
+  int bbdChorusMode = 0;           // 0..BbdChorus::kNumModes-1 (the mode wave; appended LAST -- matches BbdChorus::Params order)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high

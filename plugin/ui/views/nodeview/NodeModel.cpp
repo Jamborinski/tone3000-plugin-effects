@@ -28,9 +28,12 @@ const Kind kKindJuneChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("juneCho
 // Uni-Mod: a sibling blue of the modulation family (between the Chorus and
 // Tremolo blues) with the console/pedal-face opto modulator glyph.
 const Kind kKindUniMod = {juce::Colour(102, 152, 240), nodeKindGlyph("uniMod"), "Uni-Mod"};
-// BBD Chorus: a distinct teal/cyan of its own (not the June Chorus blue, not
-// the delay-family teal) with its own glyph -- the bucket-brigade chorus.
-const Kind kKindBbdChorus = {juce::Colour(46, 196, 182), nodeKindGlyph("bbdChorus"), "BBD Chorus"};
+// BBD Chorus: the modulation family blue -- the SAME border colour as June
+// Chorus (kKindJuneChorus.colour, referenced so the two can never drift),
+// with its own glyph. The user's 2026-12 call overrode the former distinct
+// teal/cyan (46,196,182): the BBD node must read as June's sibling, not a
+// separate colour family.
+const Kind kKindBbdChorus = {kKindJuneChorus.colour, nodeKindGlyph("bbdChorus"), "BBD Chorus"};
 // Rack Delay: the 80s studio rack delay. The delay family's teal (same as
 // delay/bbdDelay/tapeEcho); the dedicated kRackDelay rack-slab art tells it
 // apart.

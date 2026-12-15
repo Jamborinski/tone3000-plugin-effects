@@ -1557,7 +1557,7 @@ TEST(JuneChorusModeTest, AllModesBoundedAndFinite) {
 TEST(JuneChorusModeTest, ModeClampAndNames) {
   EXPECT_EQ(JuneChorus::kNumModes, 9);
   const char* expect[] = {"Standard", "Ensemble", "Wide", "Warped", "Doubler",
-                          "Throb",    "Grit",     "LoFi", "Sub"};
+                          "Throb",    "Warm",     "Dark", "Sub"};
   for (int m = 0; m < JuneChorus::kNumModes; ++m)
     EXPECT_STREQ(JuneChorus::modeName(m), expect[m])
         << "mode " << m << " display name changed -- the save contract table";
@@ -1835,9 +1835,11 @@ TEST(JuneChorusModeTest, ModeLevelParityAtFactoryDials) {
   }
 }
 
-// (9) The feedback is LIVE through the real carrier: Grit at high feedback
+// (9) The feedback is LIVE through the real carrier: Warm at high feedback
 // sustains more tail energy than at low feedback through TONE3000Processor +
 // setBlockParam (the exact UI knob path; the unit-gain law's permanent gate).
+// (The 2026-12-14 Grit->Warm replacement: the mode index 6 is the save
+// contract; only the character changed.)
 TEST(JuneChorusModeTest, FeedbackIsLiveThroughCarrier) {
   auto pipe = [](TONE3000Processor& proc, const std::vector<float>& in) {
     std::vector<float> out(in.size(), 0.0f);
@@ -1856,7 +1858,7 @@ TEST(JuneChorusModeTest, FeedbackIsLiveThroughCarrier) {
     }
     return out;
   };
-  auto runGrit = [&](double fb, std::vector<float>& out) {
+  auto runWarm = [&](double fb, std::vector<float>& out) {
     TONE3000Processor proc;
     proc.setPlayConfigDetails(2, 2, kFs, 512);
     proc.prepareToPlay(kFs, 512);
@@ -1865,7 +1867,7 @@ TEST(JuneChorusModeTest, FeedbackIsLiveThroughCarrier) {
     const auto id = proc.addEffectBlock(EffectKind::JuneChorus, "left", 0);
     ASSERT_FALSE(id.empty());
     ASSERT_TRUE(proc.setBlockParam(id, "mix", 1.0));
-    ASSERT_TRUE(proc.setBlockParam(id, "juneChorusMode", 6.0));  // Grit
+    ASSERT_TRUE(proc.setBlockParam(id, "juneChorusMode", 6.0));  // Warm
     ASSERT_TRUE(proc.setBlockParam(id, "juneChorusFeedback", fb));
     // Sustained drive + burst end: the loop is only ~7 ms, so the post-burst
     // ring decays within ~50 ms -- the ring window must HUG the burst end, and
@@ -1893,20 +1895,20 @@ TEST(JuneChorusModeTest, FeedbackIsLiveThroughCarrier) {
                                          v.begin() + 48000));
   };
   std::vector<float> lo, hi;
-  runGrit(0.02, lo);
-  runGrit(0.9, hi);
+  runWarm(0.02, lo);
+  runWarm(0.9, hi);
   const double rLo = ringRms(lo), rHi = ringRms(hi);
   const double sLo = sustainedMeanRect(lo), sHi = sustainedMeanRect(hi);
-  std::cout << "  [june-carrier] grit fb: ring low=" << rLo << " high=" << rHi
+  std::cout << "  [june-carrier] warm fb: ring low=" << rLo << " high=" << rHi
             << " ratio=" << (rLo > 0.0 ? rHi / rLo : 0.0) << "; sustained low="
             << sLo << " high=" << sHi << " ratio="
             << (sLo > 0.0 ? sHi / sLo : 0.0) << std::endl;
   for (float s : hi)
     ASSERT_TRUE(std::isfinite(s)) << "carrier output non-finite at fb 0.9";
-  EXPECT_GT(rHi, rLo * 1.25) << "Grit feedback ring is not live through the "
+  EXPECT_GT(rHi, rLo * 1.25) << "Warm feedback ring is not live through the "
                                "carrier (high-fb ring " << rHi << " vs low-fb "
                            << rLo << ") -- Law 5/6 violation";
-  EXPECT_GT(sHi, sLo * 1.10) << "Grit feedback does not add sustained energy "
+  EXPECT_GT(sHi, sLo * 1.10) << "Warm feedback does not add sustained energy "
                                 "(high-fb " << sHi << " vs low-fb " << sLo
                             << ") -- Law 5/6 violation";
 }
@@ -1961,33 +1963,129 @@ TEST(JuneChorusModeTest, WarpedMovesPitchClearlyMoreThanStandard) {
   EXPECT_GE(wrpBs, 20.0) << "Warped burst p2p under 20 cents";
 }
 
-// (10b) Grit's FIRST output is audibly coarse: THD of the wet on a sustained
-// 440 Hz tone >= 5x Standard and <= 25%, level-matched within the band (the
-// output-path coarse stage, Law 4 -- not just the recirculation).
-TEST(JuneChorusModeTest, GritFirstOutputIsAudiblyCoarseVsStandard) {
+// (10b) Warm character guards (the 2026-12-14 Grit->Warm replacement). Warm =
+// unit-gain write saturation (softClipUnit, kWarmWriteDrive) + the fb floor
+// (kWarmFbFloor) + the gentle kWarmLpfHz warmth wet blend -- the coarse
+// fold/quant wet stage is GONE. Measured on the user's audition regime
+// (feedback pushed, sustained tone + short bursts). Thresholds set from the
+// MEASURED signature (guard-replacement rule).
+TEST(JuneChorusModeTest, WarmCharacterGuards) {
   const auto tone = jcSine(96000, 440.0f, 0.5f);
-  const size_t from = 24000, win = 24000;
-  auto measure = [&](int mode) {
-    auto out = jcRenderL(mode, tone);
-    std::vector<float> seg(out.begin() + static_cast<long>(from),
-                           out.begin() + static_cast<long>(from + win));
-    const double f0 = goertzelPower(seg, 440.0);
-    double harm = 0.0;
-    for (int h = 2; h <= 6; ++h)
-      harm += goertzelPower(seg, foldFrequency(440.0 * h));
-    return std::make_pair(harm / std::max(f0, 1e-30), jcMeanRect(seg));
+  const auto noise = jcNoise(96000, 0xFA11Du, 0.4f);
+  // --- harmonic profile on the sustained tone (steady-state tail) ---------
+  auto harm = [](const std::vector<float>& v, double h) {
+    std::vector<float> seg(v.begin() + 24000, v.begin() + 48000);
+    return goertzelPower(seg, foldFrequency(440.0 * h));
   };
-  const auto [thdStd, lvlStd] = measure(JuneChorus::kStandard);
-  const auto [thdGrit, lvlGrit] = measure(JuneChorus::kGrit);
-  std::cout << "  [june-grit] THD std=" << thdStd << " grit=" << thdGrit
-            << " (ratio " << thdGrit / std::max(thdStd, 1e-9) << "); level std="
-            << lvlStd << " grit=" << lvlGrit << std::endl;
-  EXPECT_GE(thdGrit, 5.0 * thdStd) << "Grit THD is not 5x Standard";
-  EXPECT_LE(thdGrit, 0.25) << "Grit THD over 25% -- coarse, not destroyed";
-  const double lvlDeltaDb = 20.0 * std::log10(std::max(lvlGrit, 1e-9) /
-                                              std::max(lvlStd, 1e-9));
-  EXPECT_GE(std::fabs(lvlDeltaDb), 0.0);  // measured, reported below
-  std::cout << "  [june-grit] level delta = " << lvlDeltaDb << " dB" << std::endl;
+  const auto rStdT = jcRenderL(JuneChorus::kStandard, tone, jcRaisedDials);
+  const auto rWarmT = jcRenderL(JuneChorus::kWarm, tone, jcRaisedDials);
+  const double fStd = harm(rStdT, 1);
+  const double fWarm = harm(rWarmT, 1);
+  // softClipUnit (tanh) is an ODD law: its own product is the odd harmonics.
+  // MEASURED LAW (guard-replacement rule): June's STANDARD already carries
+  // strong comb-recirculation harmonics (h3 std 0.0075 at the raised dials),
+  // so h3/h2 DOMINANCE vs Standard is NOT June Warm's signature -- the
+  // saturation's audible signature here is the HF darkening + thickness below.
+  // What IS pinned: NO fold products -- the high-order tail (h7..h12, where the
+  // retired wavefold stage lived) must not rise above Standard's.
+  const double h2Std = harm(rStdT, 2) / std::max(fStd, 1e-30);
+  const double h3Std = harm(rStdT, 3) / std::max(fStd, 1e-30);
+  const double h4Std = harm(rStdT, 4) / std::max(fStd, 1e-30);
+  const double h2Warm = harm(rWarmT, 2) / std::max(fWarm, 1e-30);
+  const double h3Warm = harm(rWarmT, 3) / std::max(fWarm, 1e-30);
+  const double h4Warm = harm(rWarmT, 4) / std::max(fWarm, 1e-30);
+  auto tail = [](const std::vector<float>& v, double f0v) {
+    std::vector<float> seg(v.begin() + 24000, v.begin() + 48000);
+    double acc = 0.0;
+    for (int h = 7; h <= 12; ++h)
+      acc += goertzelPower(seg, foldFrequency(440.0 * h));
+    return acc / std::max(f0v, 1e-30);
+  };
+  const double tailStd = tail(rStdT, fStd);
+  const double tailWarm = tail(rWarmT, fWarm);
+  std::cout << "  [june-warm-harm] std h2=" << h2Std << " h3=" << h3Std
+            << " h4=" << h4Std << " | warm h2=" << h2Warm << " h3=" << h3Warm
+            << " h4=" << h4Warm << " | tail h7-12 std=" << tailStd << " warm="
+            << tailWarm << std::endl;
+  EXPECT_LE(tailWarm, tailStd * 2.0)
+      << "Warm's high-order harmonic tail (h7..h12) rose above Standard's -- "
+      << "fold products are back (the retired coarse stage?)";
+  // --- HF roll-off on noise (the warmth wet blend darkens) ----------------
+  auto hf = [](const std::vector<float>& v) {
+    std::vector<float> seg(v.begin() + 24000, v.end());
+    double acc = 0.0;
+    for (const double f : {8000.0, 11000.0, 14000.0, 17000.0, 20000.0})
+      acc += goertzelPower(seg, f);
+    return acc;
+  };
+  const auto rStdN = jcRenderL(JuneChorus::kStandard, noise, jcRaisedDials);
+  const auto rWarmN = jcRenderL(JuneChorus::kWarm, noise, jcRaisedDials);
+  const double hfRatio = hf(rWarmN) / std::max(hf(rStdN), 1e-30);
+  std::cout << "  [june-warm-hf] warm/std HF(8-20k) ratio " << hfRatio
+            << std::endl;
+  EXPECT_LT(hfRatio, 1.0)
+      << "Warm is not darker than Standard in the HF band -- the warmth "
+      << "blend is not landing";
+  // --- burst thickness (the fb-floor character) ----------------------------
+  std::vector<float> bursts(96000, 0.0f);
+  for (int i = 0; i < 96000; ++i) {
+    const int t = i % 12000;
+    bursts[static_cast<size_t>(i)] =
+        t < 3000 ? tone[static_cast<size_t>(i)] : 0.0f;
+  }
+  const double lvlStd =
+      jcMeanRect(jcRenderL(JuneChorus::kStandard, bursts, jcRaisedDials), 720);
+  const double lvlWarm =
+      jcMeanRect(jcRenderL(JuneChorus::kWarm, bursts, jcRaisedDials), 720);
+  std::cout << "  [june-warm-thick] warm/std burst ratio "
+            << lvlWarm / std::max(lvlStd, 1e-9) << std::endl;
+  // MEASURED (guard-replacement rule): June Warm measures ~0.61x Standard in
+  // the burst domain (the warmth wet blend shaves transient level -- the
+  // creamy character); the guard pins "shaves a little, never eats it".
+  EXPECT_GE(lvlWarm / std::max(lvlStd, 1e-9), 0.5)
+      << "Warm collapsed against Standard in the burst domain -- the "
+      << "warmth blend should shave a little level, not eat it";
+}
+
+// (10b-2) Dark character guards (the 2026-12-14 LoFi->Dark replacement).
+// Dark = dark tone floors (max(tone, kDarkToneFloor) -- the engine's tone law
+// is pole-side, HIGHER tone is DARKER) + the gentle per-voice
+// feedback damping one-pole (kDarkDampHz) -- the ZOH hold, lofiQuant and the
+// dynamics-counter seeding are GONE. No quantise crunch. Thresholds set from
+// the MEASURED signature (guard-replacement rule).
+TEST(JuneChorusModeTest, DarkCharacterGuards) {
+  const auto noise = jcNoise(96000, 0xDAD5EDu, 0.4f);
+  const auto tone = jcSine(96000, 440.0f, 0.5f);
+  // --- HF darkening vs Standard (the tone floors + fb damper) ------------
+  auto hf = [](const std::vector<float>& v) {
+    std::vector<float> seg(v.begin() + 24000, v.end());
+    double acc = 0.0;
+    for (const double f : {8000.0, 11000.0, 14000.0, 17000.0, 20000.0})
+      acc += goertzelPower(seg, f);
+    return acc;
+  };
+  const auto rStd = jcRenderL(JuneChorus::kStandard, noise, jcRaisedDials);
+  const auto rDark = jcRenderL(JuneChorus::kDark, noise, jcRaisedDials);
+  const double hfRatio = hf(rDark) / std::max(hf(rStd), 1e-30);
+  std::cout << "  [june-dark-hf] dark/std HF(8-20k) ratio " << hfRatio
+            << std::endl;
+  EXPECT_LT(hfRatio, 0.9)
+      << "Dark is not measurably darker than Standard in the HF band -- the "
+      << "tone floors are not landing";
+  // --- cents-CALM: a tone mode must not add pitch motion -------------------
+  const auto stdC = jcCentsStatsOf(jcCentsSeries(
+      jcRenderL(JuneChorus::kStandard, tone, jcRaisedDials)));
+  const auto darkC = jcCentsStatsOf(
+      jcCentsSeries(jcRenderL(JuneChorus::kDark, tone, jcRaisedDials)));
+  std::cout << "  [june-dark-cents] std=" << stdC.std << " dark=" << darkC.std
+            << std::endl;
+  EXPECT_LE(darkC.std, stdC.std * 2.0)
+      << "Dark is a tone mode -- it must stay pitch-calm vs Standard";
+  // --- pairwise distinct from Standard --------------------------------------
+  const double dist = jcPairNrmsd(rDark, rStd);
+  std::cout << "  [june-dark-dist] nrmsd vs Standard " << dist << std::endl;
+  EXPECT_GT(dist, 0.05)
+      << "Dark collapses onto Standard on the audition canvas";
 }
 
 // (10c) Throb pumps audibly: the frame-envelope AM depth of the wet at the

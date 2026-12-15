@@ -278,7 +278,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "grit -- extra drive + a wavefold on the feedback write, always-on at Dirt 0 via a mode-internal drive floor that Dirt deepens; gritty and saturated, bounded by the fold (entering re-seeds Fb)"};
   // JuneChorus's mode wave (2026-12; DISPLAY-ONLY grouping: Standard =
   // Standard, Ensemble = Ensemble/Wide, Motion = Warped/Doubler/Sub,
-  // Character = Throb/Grit/LoFi -- the family menu in openModeMenu lists
+  // Character = Throb/Warm/Dark -- the family menu in openModeMenu lists
   // them in columns, the blurbs below in enum order). Zero entry seeds:
   // no mode ever moves a knob -- the character is engine-internal floors
   // the dials overlay.
@@ -290,12 +290,28 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "wide -- the stereo side-gain law is boosted (2*width + 1) and voice 2's base delay is offset a few samples for an inter-voice time spread; the Width knob still overlays",
       // Motion:
       "warped -- a deterministic two-rhythm pitch wander: an irrational-ratio triangle beat that never repeats in an audible window, decorrelated left/right; the depth rides a floor",
-      "doubler -- the LFO rates are floored at 4 Hz so the sweep stays in the thickening band, and voice 2 runs slightly quieter for the doubling imbalance",
+      "doubler -- a static double-track: voice 2 is forced on with a small static spread against voice 1 and runs slightly quieter for the doubling imbalance; the rate knobs stay exactly where they are (no floor)",
       "sub -- the LFO rates run at half speed under an always-on depth floor: a slow cinematic swell instead of a wobble",
       // Character:
-      "throb -- an always-on amplitude pump (~1.2 Hz) breathes the wet level downward, compandor-style; the engine never stops pumping in-mode",
-      "grit -- the feedback write saturates at unit small-signal gain (no level collapse), the feedback rides an always-on floor, and a coarse fold-and-quant stage on the output keeps the first signal audibly gritty -- the Fb knob overlays",
-      "lofi -- a 24 kHz zero-order hold plus coarse quantisation on the read path, with the Tone knob capped dark so the mode never brightens out of character"};
+      "throb -- an always-on amplitude pump (2.75 Hz) breathes the wet level downward, compandor-style; the engine never stops pumping in-mode",
+      "warm -- creamy warm character: the feedback write saturates at unit small-signal gain (no level collapse), the feedback rides an always-on floor, and a gentle ~6 kHz warmth filter blends onto the wet -- the Fb knob overlays",
+      "dark -- vintage aged/dark character: both tone knobs ride an always-on dark floor (the voices stay dark whatever you put Tone at), and the feedback recirculation rides a gentle damping one-pole so every repeat darkens a touch more -- the Tone knob overlays"};
+  // BbdChorus's mode wave (2026-12; DISPLAY-ONLY grouping: Standard =
+  // Standard; Ensemble = Ensemble/Wide/Doubler; Motion = Warped/Throb;
+  // Character = Warm/Damped/Chip -- the family menu in openModeMenu lists them
+  // in columns, the blurbs below in ENUM ORDER). Zero entry seeds: no mode
+  // ever moves a knob -- the character is engine-internal floors the dials
+  // overlay.
+  static const char* bc[BbdChorus::kNumModes] = {
+      "standard -- the original three-line BBD chorus law, bit-identical: slow + fast LFOs clock the bucket-brigade line, nothing added",
+      "ensemble -- the three lines carry fixed per-line clock offsets so they beat from the very first sample; an always-on depth floor makes the thickening instant (Depth overlays)",
+      "wide -- the stereo side-gain law is boosted on the wet (2*width + 1, ramped in); the Width knob still overlays",
+      "warped -- a deterministic golden-ratio two-triangle beat walk wanders the clock modulation, decorrelated left/right; the depth rides an always-on floor (no randomness)",
+      "doubler -- a static double-track: a wider fixed inter-line spread + per-line gain imbalance give two 'performances'; the rate knobs stay exactly where they are (no floor)",
+      "throb -- an always-on amplitude pump (~2.75 Hz) breathes the wet level downward, compandor-style; engine-side makeup holds the average level up",
+      "warm -- creamy warm character: unit-gain saturation on the write path (no level collapse) under a gentle ~6 kHz warmth filter, and the regen rides an always-on floor -- the Regen knob overlays",
+      "damped -- vintage aged/damped character: a per-generation write damper darkens each pass a touch more (LpfFreq maps its brightness, 400 Hz..12 kHz), plus forced BBD grain and an aged synth-noise bed -- Clean and Clarity stay as overlays",
+      "chip -- max stair-step: a forced full hold (no interpolation) restores clock feed-through and the synth-noise / charge-transfer floor is raised in-mode; Clarity and Clean stay as overlays"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -308,6 +324,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
+  if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1947,7 +1964,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // Preset bar (the 2026-12 mode wave): juneChorus carries its OWN branch
     // (the shared reveal branch never sees it), so reveal the four preset
     // buttons here -- the same wiring the bbdDelay branch uses (the Factory/
-    // Ensemble/Grit factory presets live in presetFactoryTable; user presets
+    // Ensemble/Warm factory presets live in presetFactoryTable; user presets
     // persist via t3k::presets::Store).
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -1961,8 +1978,14 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     updatePresetButtons();
   } else if (k == "bbdChorus") {
     // BBD Chorus: same 14-knob bbdChorusFull face as June Chorus + the Clean
-    // gain-stage toggle (tapA slot) -> attenuate into the grain stage + make up after.
-    modeLine = "BBD Chorus";
+    // gain-stage toggle (tapA slot) -> attenuate into the grain stage + make up
+    // after. The mode line carries the ACTIVE mode name (the mode button's
+    // family menu picks it); the Clean toggle keeps riding the tapA header slot.
+    {
+      const int mode = juce::jlimit(
+          0, BbdChorus::kNumModes - 1, (int)std::lround(b.bbdChorusMode));
+      modeLine = juce::String(BbdChorus::modeName(mode));
+    }
     auto* cb = &st.tapA();
     cb->setClickingTogglesState(true);
     cb->setButtonText("Clean");
@@ -1980,6 +2003,21 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
     st.tapeSync().setVisible(false);
+    // Preset bar (the 2026-12 mode wave): bbdChorus carries its OWN branch (the
+    // shared reveal branch never sees it), so reveal the four preset buttons
+    // here -- the same wiring the juneChorus branch uses (the Factory/Ensemble/
+    // Warm factory presets live in presetFactoryTable; user presets persist via
+    // t3k::presets::Store).
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
+    st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
     // The GR bar joins the mode line (the gallery tile's GrMeter widget):
@@ -4086,6 +4124,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "juneChorus")
     return ModeTableEntry{JuneChorus::kNumModes, "juneChorusMode",
                           [](int m) { return juce::String(JuneChorus::modeName(m)); }};
+  if (kind == "bbdChorus")
+    return ModeTableEntry{BbdChorus::kNumModes, "bbdChorusMode",
+                          [](int m) { return juce::String(BbdChorus::modeName(m)); }};
   return std::nullopt;
 }
 }  // namespace
@@ -4327,8 +4368,8 @@ void NodeView::openModeMenu() {
   if (k == "juneChorus") {
     // The 9 June modes as a 4-column family menu (the bbdDelay family layout):
     // Standard (Standard alone -- the bit-identical reference law), Ensemble
-    // (Ensemble/Wide), Motion (Warped/Doubler/Sub), Character (Throb/Grit/
-    // LoFi). The category grouping is DISPLAY-ONLY: makeItem carries the true
+    // (Ensemble/Wide), Motion (Warped/Doubler/Sub), Character (Throb/Warm/
+    // Dark). The category grouping is DISPLAY-ONLY: makeItem carries the true
     // mode int, so the enum order and the save contract never move. The zero-
     // seed wave means the plain setBlockParam is the whole action -- no knob
     // is mirrored on a live mode switch.
@@ -4338,6 +4379,32 @@ void NodeView::openModeMenu() {
         {"Ensemble",  {1, 2},    2},
         {"Motion",    {3, 4, 8}, 3},
         {"Character", {5, 6, 7}, 3},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "bbdChorus") {
+    // The 9 BbdChorus modes as a 4-column family menu (the juneChorus/bbdDelay
+    // family layout): Standard (Standard alone -- the bit-identical reference
+    // law), Ensemble (Ensemble/Wide/Doubler), Motion (Warped/Throb), Character
+    // (Warm/Damped/Chip). The category grouping is DISPLAY-ONLY: makeItem carries
+    // the true mode int, so the enum order and the save contract never move. The
+    // zero-seed wave means the plain setBlockParam is the whole action -- no knob
+    // is mirrored on a live mode switch.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[4] = {
+        {"Standard",  {0},       1},
+        {"Ensemble",  {1, 2, 4}, 3},
+        {"Motion",    {3, 5},    2},
+        {"Character", {6, 7, 8}, 3},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -4519,6 +4586,30 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"juneChorusWidth", b.juneChorusWidth},
         {"juneChorusC1Level", b.juneChorusC1Level},
         {"juneChorusC2Level", b.juneChorusC2Level},
+    };
+  if (b.effectKind.toStdString() == "bbdChorus")
+    return {
+        // Mode wave (2026-12): bbdChorusMode FIRST (the juneChorus/bbdDelay
+        // rule) -- the zero-seed law means no mode transition re-seeds any
+        // field, but the mode key still leads and every field is captured
+        // explicitly AFTER it. Key order mirrors ChainBlock.h's bbdChorusParams()
+        // packer (the 15 params; mode appended LAST there, leads the capture).
+        {"bbdChorusMode", (double)b.bbdChorusMode},
+        {"bbdChorusMix", b.bbdChorusMix},
+        {"bbdChorusDelay", b.bbdChorusDelay},
+        {"bbdChorusRegen", b.bbdChorusRegen},
+        {"bbdChorusStages", b.bbdChorusStages},
+        {"bbdChorusWave", b.bbdChorusWave},
+        {"bbdChorusSlowRate", b.bbdChorusSlowRate},
+        {"bbdChorusFastRate", b.bbdChorusFastRate},
+        {"bbdChorusDepth", b.bbdChorusDepth},
+        {"bbdChorusDetune", b.bbdChorusDetune},
+        {"bbdChorusAA", b.bbdChorusAA},
+        {"bbdChorusLpfFreq", b.bbdChorusLpfFreq},
+        {"bbdChorusLpfQ", b.bbdChorusLpfQ},
+        {"bbdChorusWidth", b.bbdChorusWidth},
+        {"bbdChorusClarity", b.bbdChorusClarity},
+        {"bbdChorusClean", b.bbdChorusClean},
     };
   if (b.effectKind.toStdString() == "bbdDelay")
     return {
@@ -4879,9 +4970,10 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     // The 3 factory juneChorus presets (the 2026-12 mode wave): Factory =
     // the engine defaults (mode 0, the bit-identical reference law),
     // Ensemble = mode 1 + its character dials (depth up so the forced second
-    // voice swells, Fb a touch for body), Grit = mode 6 + character dials
-    // (feedback up -- the mode's floor is 0.3 and Fb overlays it --, tone
-    // darker). The zero-seed law means every preset carries ALL 14 june
+    // voice swells, Fb a touch for body), Warm = mode 6 + character dials
+    // (feedback up -- the mode's floor is 0.3 and Fb overlays it --; the warm
+    // saturation + warmth filter are engine-internal, so the tone stays at the
+    // factory 0.87). The zero-seed law means every preset carries ALL 14 june
     // params with juneChorusMode FIRST (the bbdDelay rule); no mode ever
     // moves a knob, so the captured dials ARE what runs.
     struct JunePreset {
@@ -4891,7 +4983,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     static const JunePreset kJunePresets[] = {
         {"Factory",  0.0, 0.50, 0.00, 0.87, 0.5},
         {"Ensemble", 1.0, 0.70, 0.15, 0.87, 0.6},
-        {"Grit",     6.0, 0.55, 0.35, 0.60, 0.5},
+        {"Warm",     6.0, 0.55, 0.35, 0.87, 0.5},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kJunePresets) {
@@ -4912,6 +5004,52 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"juneChorusWidth", p.width},
           {"juneChorusC1Level", 0.5},
           {"juneChorusC2Level", 0.5},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "bbdChorus") {
+    // The 3 factory bbdChorus presets (the 2026-12 mode wave): Factory = the
+    // engine defaults (mode 0, the bit-identical reference law), Ensemble =
+    // mode 1 + character dials (depth up so the static spread swells, regen a
+    // touch for body), Warm = mode 6 + character dials (regen up -- the mode's
+    // floor is 0.3 and Regen overlays it --; the warm saturation + warmth
+    // filter are engine-internal, so the LPF stays at the factory 0.40 -- the
+    // 2026-12-14 AA-audibility default raise). The zero-seed law means every
+    // preset carries ALL 16 bbdChorus params with bbdChorusMode FIRST (the
+    // juneChorus rule); no mode ever moves a knob, so the captured
+    // dials ARE what runs. Key order mirrors presetCapture's bbdChorus branch.
+    struct BbdChorusPreset {
+      const char* name;
+      double mode, depth, regen, lpfFreq;
+    };
+    static const BbdChorusPreset kBbdChorusPresets[] = {
+        {"Factory",  0.0, 0.50, 0.08, 0.40},
+        {"Ensemble", 1.0, 0.70, 0.12, 0.40},
+        {"Warm",     6.0, 0.50, 0.35, 0.40},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kBbdChorusPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"bbdChorusMode", p.mode},
+          {"bbdChorusMix", 0.5},
+          {"bbdChorusDelay", 0.12},
+          {"bbdChorusRegen", p.regen},
+          {"bbdChorusStages", 0.25},
+          {"bbdChorusWave", 0.0},
+          {"bbdChorusSlowRate", 0.35},
+          {"bbdChorusFastRate", 0.3},
+          {"bbdChorusDepth", p.depth},
+          {"bbdChorusDetune", 0.0},
+          {"bbdChorusAA", 0.4},
+          {"bbdChorusLpfFreq", p.lpfFreq},
+          {"bbdChorusLpfQ", 0.65},
+          {"bbdChorusWidth", 0.5},
+          {"bbdChorusClarity", 0.0},
+          {"bbdChorusClean", 1.0},
       };
       out.push_back(std::move(pr));
     }

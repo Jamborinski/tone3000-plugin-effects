@@ -347,6 +347,39 @@ const std::map<juce::String, Drive>& drives() {
          wait(400);
          jassert(std::abs(nodeLaneParam(be, 0, "bbdDelayFeedback") - 0.2) < 1e-3);
        }},
+      // The AA knob's COMMIT is the user-reported regression ("AA doesnt seem
+      // to apply on anything via the AA knob unless you are actively moving
+      // it" -- the value-vs-committed divergence class): commit AA through the
+      // strip's real knob path; the commit must land in the chain and the knob
+      // must hold it through the post-release resync. The RELEASE-effective
+      // guard (expect-based) lives in SelfTests.cpp -- jassert is a no-op in
+      // the Release testbed build.
+      {"node-bbdchorus-aa-knob",
+       [](PluginRoot& root, MockBackend& be) {
+         auto* node = byHelpPrefix(root, "BBD Chorus");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         auto* nv = dynamic_cast<nodeview::NodeView*>(
+             find(root, [](juce::Component& c) {
+               return dynamic_cast<nodeview::NodeView*>(&c) != nullptr;
+             }));
+         jassert(nv != nullptr);
+         if (nv == nullptr) return;
+         Knob* aa = nullptr;
+         for (auto* k : nv->knobsForE2E())
+           if (k != nullptr && k->knobLabel() == "AA") aa = k;
+         jassert(aa != nullptr);
+         if (aa == nullptr) return;
+         const int laneIdx = nodeLaneFindKind(be, "bbdChorus");
+         jassert(laneIdx == 0);
+         jassert(std::abs(nodeLaneParam(be, laneIdx, "bbdChorusAA") - 0.4) < 1e-6);
+         aa->driveEmit(0.9f);
+         wait(600);
+         jassert(std::abs(nodeLaneParam(be, laneIdx, "bbdChorusAA") - 0.9) < 1e-3);
+         jassert(std::abs(aa->value() - 0.9f) < 0.01f);
+       }},
       {"node-studio-comp",
        [](PluginRoot& root, MockBackend& be) {
          // [studioCompressor, insert] -> select the Studio Comp node: the

@@ -364,11 +364,14 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdChorusDepth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDepth", 0.5));
     item.bbdChorusDetune = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDetune", 0.0));
     item.bbdChorusAA = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusAA", 0.4));
-    item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.3));
+    item.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfFreq", 0.4));
     item.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusLpfQ", 0.65));
     item.bbdChorusWidth = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusWidth", 0.5));
     item.bbdChorusClarity = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusClarity", 0.0));
     item.bbdChorusClean = (num(v["params"], "bbdChorusClean", 1.0) > 0.5) ? 1.0 : 0.0;
+    item.bbdChorusMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(BbdChorus::kNumModes) - 1.0,
+        num(v["params"], "bbdChorusMode", 0)));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.

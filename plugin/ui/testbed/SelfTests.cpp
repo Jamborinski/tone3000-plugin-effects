@@ -5619,6 +5619,64 @@ struct GalleryViewTests : juce::UnitTest {
              "the NAM Amp strip lost its voicing toggle after switching away and back");
     }
     {
+      beginTest("the bbdChorus strip's AA knob commit is live (AAKnobCommitIsLiveThroughStrip)");
+      // User report: "AA doesnt seem to apply on anything via the AA knob
+      // unless you are actively moving it" -- the value-vs-committed
+      // divergence class. Commit AA through the strip's REAL knob path and
+      // pin the UI-side half of the contract: (1) the commit reaches the
+      // BACKEND's chain under the AA param name, (2) the knob HOLDS the
+      // committed value through the post-release resync (no snap-back to a
+      // stale model value), (3) the UI model converged on it. The engine-side
+      // half lives in DspTests
+      // (BbdChorusModeTest.AAKnobCommitIsLiveThroughCarrierPath).
+      LiveScenario live(*this, "node-bbdchorus-aa-knob");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      auto* node = findNode(live.root());
+      expect(node != nullptr, "no NodeView in the bbdChorus scenario");
+      if (node == nullptr) return;
+      juce::Component* bcCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("BBD Chorus")) bcCell = ch;
+      expect(bcCell != nullptr, "no BBD Chorus cell in the node grid");
+      if (bcCell == nullptr) return;
+      drive::click(live.root(), *bcCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      Knob* aa = nullptr;
+      for (auto* k : node->knobsForE2E())
+        if (k != nullptr && k->knobLabel() == "AA") aa = k;
+      expect(aa != nullptr, "the bbdChorus strip has no AA knob");
+      if (aa == nullptr) return;
+      const auto* blk0 = svc.chain.state().findBlock("fx-bbdchorus");
+      expect(blk0 != nullptr && std::abs(blk0->bbdChorusAA - 0.4) < 1e-6,
+             "the scenario's AA dial did not land at the factory 0.4");
+      // Commit through the knob's real emit path (the drag/wheel/key routes
+      // all funnel through emit -> onChange -> ChainStore::setBlockParam).
+      aa->driveEmit(0.9f);
+      LiveScenario::pump(600);  // the mock revision + the store's resync settle
+      // (1) The COMMIT lives in the BACKEND's chain -- the knob's value
+      // reached MockBackend::setBlockParam under the AA param name.
+      double committed = -1.0;
+      if (auto* st = live.backend->getChainState(0).getDynamicObject())
+        if (const auto* lane = st->getProperty("chain").getArray())
+          for (const auto& b : *lane)
+            if (b["blockId"].toString() == "fx-bbdchorus")
+              if (const auto* p = b["params"].getDynamicObject())
+                committed = static_cast<double>(p->getProperty("bbdChorusAA"));
+      expect(std::abs(committed - 0.9) < 1e-3,
+             "the AA knob's commit never reached the backend (bbdChorusAA=" +
+                 juce::String(committed) + ")");
+      // (2) The knob HOLDS the committed value through the resync -- no
+      // snap-back (the documented face-order divergence class).
+      expect(std::abs(aa->value() - 0.9f) < 0.01f,
+             "the AA knob snapped back after release (value=" +
+                 juce::String(aa->value()) + ")");
+      // (3) The UI model (the resync's source) converged on the commit.
+      const auto* blk1 = svc.chain.state().findBlock("fx-bbdchorus");
+      expect(blk1 != nullptr && std::abs(blk1->bbdChorusAA - 0.9) < 1e-3,
+             "the UI model did not converge on the committed AA");
+    }
+    {
       beginTest("the oceanReverb strip shows the Hall mode line (mode menu) and the preset bar");
       // The M0 mode axis: a fresh block sits at mode 0 (kHall), so the mode
       // line reads the MODE NAME ("Hall"), its tooltip truthfully promises the

@@ -454,6 +454,7 @@ blockState.setProperty("bbdChorusLpfQ", block.bbdChorusLpfQ, nullptr);
 blockState.setProperty("bbdChorusWidth", block.bbdChorusWidth, nullptr);
 blockState.setProperty("bbdChorusClarity", block.bbdChorusClarity, nullptr);
 blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
+blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       blockState.setProperty("bbdChorusClarityLiveV1", 1, nullptr);  // Clarity-live marker; makes restore's clean->clarity remap a no-op for this save
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
@@ -1016,11 +1017,15 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.bbdChorusDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDepth", 0.5)));
       block.bbdChorusDetune = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDetune", 0.0)));
       block.bbdChorusAA = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusAA", 0.4)));
-      block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.3)));
+      block.bbdChorusLpfFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfFreq", 0.4)));
       block.bbdChorusLpfQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusLpfQ", 0.65)));
       block.bbdChorusWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusWidth", 0.5)));
       block.bbdChorusClarity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusClarity", 0.0)));
       block.bbdChorusClean = (static_cast<double>(blockState.getProperty("bbdChorusClean", 1.0)) > 0.5) ? 1.0 : 0.0;
+      // The mode axis (the save contract): clamp to the enum range with a
+      // factory-0 fallback (the juneChorusMode load pattern).
+      block.bbdChorusMode = juce::jlimit(0, BbdChorus::kNumModes - 1,
+                                         static_cast<int>(blockState.getProperty("bbdChorusMode", 0)));
       {
         // Clarity-live migration (2026-12-04): the Clean toggle used to force
         // Clarity to 100% (a 6 kHz wet LPF) regardless of the knob. BbdChorus
@@ -1332,11 +1337,16 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.uniMod.setParams(block.uniModParams());
       // JuneChorus: NON-LATCHING restore of the mode wave (the bbdDelay
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
-      // a restored Ensemble/Grit/... state does NOT fire the live mode edge
+      // a restored Ensemble/Warm/... state does NOT fire the live mode edge
       // dynamics over the saved values (the zero-seed wave has no seeds to
       // re-fire, but the latch must still be clean before audio resumes).
       block.juneChorus.setParamsFromState(block.juneChorusParams());
-      block.bbdChorus.setParams(block.bbdChorusParams());
+      // BbdChorus: NON-LATCHING restore of the mode wave (the JuneChorus
+      // precedent above): setParamsFromState pre-syncs the mode latch edge so
+      // a restored Ensemble/Warm/... state does NOT fire the live mode edge
+      // dynamics over the saved values (the zero-seed wave has no seeds to
+      // re-fire, but the latch must still be clean before audio resumes).
+      block.bbdChorus.setParamsFromState(block.bbdChorusParams());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // the Smooth entry preset does NOT re-fire over a saved state (loading

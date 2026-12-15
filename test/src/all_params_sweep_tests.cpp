@@ -174,6 +174,17 @@ const std::vector<KindSpec>& kindTable() {
       // off by default, so the companions stay load-bearing.
       {EffectKind::JuneChorus, "juneChorus", "JuneChorus", true, "juneChorusMode", 9, 1,
        kRenderLen, 0.5, false, false, false, false, nullptr, true},
+      // BbdChorus: mode wave (2026-12): bbdChorusMode (0..8) is the kind's
+      // mode axis -- a menu param outside paramsFor, so it rides the
+      // synthesized intModeAxis (all 9 modes pairwise-audible per
+      // bbd_chorus_tests.cpp's AllModesPairwiseDistinct). The zero-seed law
+      // means no mode transition re-seeds any swept knob. The 11 face knobs
+      // (Delay..Wave; Width/LpfQ/mix are NOT face knobs) are all live at the
+      // Clean=1 default -- Clarity's grain lever is masked by Clean but its
+      // wet LPF (24k->6k) is ALWAYS live (the applyParams Clarity-always-live
+      // law), so no companion row is needed.
+      {EffectKind::BbdChorus, "bbdChorus", "BbdChorus", true, "bbdChorusMode", 9, 1,
+       kRenderLen, 0.5, false, false, false, false, nullptr, true},
       // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
       // heads default to 270/513/743 ms, so a 0.25 s probe would render pure
       // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
@@ -207,6 +218,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "rackreverb") b.rackReverbMode = mode;
   else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
   else if (std::string(kindString) == "juneChorus") b.juneChorusMode = mode;
+  else if (std::string(kindString) == "bbdChorus") b.bbdChorusMode = mode;
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
@@ -805,6 +817,7 @@ T3K_SWEEP_KIND_TEST(SpringReverb)
 T3K_SWEEP_KIND_TEST(OceanReverb)
 T3K_SWEEP_KIND_TEST(BbdDelay)
 T3K_SWEEP_KIND_TEST(JuneChorus)
+T3K_SWEEP_KIND_TEST(BbdChorus)
 T3K_SWEEP_KIND_TEST(StudioReverb)
 T3K_SWEEP_KIND_TEST(StudioCompressor)
 T3K_SWEEP_KIND_TEST(UniMod)

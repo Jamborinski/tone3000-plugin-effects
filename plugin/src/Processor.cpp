@@ -822,6 +822,14 @@ void TONE3000Processor::prepareChainBlock(ChainBlock& block) {
       juce::Decibels::decibelsToGain(
           ChainBlock::kJuneChorusModeTrimDb[juce::jlimit(
               0, JuneChorus::kNumModes - 1, block.juneChorusMode)]));
+  // BbdChorus mode-wave trim: the same snap-on-prepare pattern -- a
+  // created/restored block starts at its own mode's level; later mode
+  // changes glide through processBbdChorusModeTrim's per-block retarget.
+  block.bbdChorusModeTrimGain.reset(chainRate, ChainBlock::kBBdChorusTrimTauSec);
+  block.bbdChorusModeTrimGain.setCurrentAndTargetValue(
+      juce::Decibels::decibelsToGain(
+          ChainBlock::kBbdChorusModeTrimDb[juce::jlimit(
+              0, BbdChorus::kNumModes - 1, block.bbdChorusMode)]));
 
   // Q-F1: keep an armed dry delay line's capacity in step with the
   // chain-domain block size (the ring must span the glide delay plus one
@@ -1932,8 +1940,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         // processJuneChorusModeTrim.
         block->processJuneChorusModeTrim(buffer, numChannels, numSamples);
       }
-      else if (block->effectKind == EffectKind::BbdChorus)
+      else if (block->effectKind == EffectKind::BbdChorus) {
         block->bbdChorus.process(buffer);
+        // Mode-wave level parity (the JuneChorus precedent): wrapper-side,
+        // post-engine / pre-mix -- the engine's renders stay bit-identical
+        // (the pinned digests never see the trim); smoothed on mode change.
+        // Table + application live in ChainBlock.h's kBbdChorusModeTrimDb /
+        // processBbdChorusModeTrim.
+        block->processBbdChorusModeTrim(buffer, numChannels, numSamples);
+      }
       else if (block->effectKind == EffectKind::RackDelay) {
         block->rackDelay.process(buffer);
         // Mode-wave level parity (the OceanReverb M6a house rule): wrapper-

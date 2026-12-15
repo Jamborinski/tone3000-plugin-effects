@@ -28,6 +28,29 @@ public:
     void grain(float g);
     void shaper(float s);
     void noise(float n);
+    // Warm mode-wave hook (2026-12-14 Grit->Warm replacement): a gentle
+    // warmth one-pole (the BbdDelay warm-stage law, coefficient warmCoef)
+    // THEN the unit small-signal-gain saturation tanh(x*g)/g on the
+    // compressor sum -- the value written into the line (the input + the
+    // regen feedback enter here together, the JuneChorus lineInput law).
+    // drive = 0 AND warmCoef = 0 hard-skip the whole stage (the M0
+    // bit-identity law); the slope-1-at-0 shape never kills the loop like a
+    // raw gain clip (the unit-gain loop-clip law).
+    void warm_write(float drive, float warmCoef);
+    // Damped mode-wave hook (2026-12-14 LoFi->Damped replacement): a
+    // per-generation damper one-pole on the write (coefficient dampCoef --
+    // the BbdDelay damper-bank cubic ease-out tone law lands here as a
+    // per-pass darkening; every recirculation darkens a touch more, the
+    // aged-vintage character). dampCoef = 0 hard-skips the stage (the M0
+    // bit-identity law); the one-pole |H| <= 1 keeps the loop bounded.
+    void damp_write(float dampCoef);
+    // Doubler mode-wave hook (2026-12): a STATIC read-position offset. Reading
+    // the S&H at (istage + m) % nstages instead of istage yields a fixed
+    // (nstages - m)-tick delay -- a static sub-lap inter-line spacing that
+    // never touches the clock rate (so the per-line LFO modulation scale is
+    // untouched and the spacing does not drift: a STATIC double-track, not a
+    // rate-spread beat). m = 0 is the identity (the M0 bit-identical law).
+    void read_offset(unsigned m);
     void aa_reset();
     void reset();
 
@@ -65,6 +88,18 @@ private:
     // Noise amount 0..1 (1 = the full -54 dB BBD white noise, 0 = no noise).
     // Driven by the Clean toggle: scaling it to 0 removes the faint hiss.
     float noise_ = 1.0f;
+    // Warm write stage: unit-gain saturation drive + the warmth one-pole
+    // coefficient (both 0 = hard skip; see warm_write()).
+    float warmWrite_ = 0.0f;
+    float warmA_ = 0.0f;
+    float warmPrev_ = 0.0f;
+    // Damped write damper: the per-generation one-pole coefficient
+    // (0 = hard skip; see damp_write()).
+    float dampA_ = 0.0f;
+    float dampPrev_ = 0.0f;
+    // Doubler static read-position offset in stages (0 = identity read at
+    // istage; see read_offset()).
+    unsigned readOff_ = 0;
     float prevcompout_ = 1;
     float bbdout_ = 0;
     float prevbbdout_ = 0;

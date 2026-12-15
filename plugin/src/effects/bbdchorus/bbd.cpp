@@ -177,8 +177,42 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
         float bbdin = (0.495f * inout[i] + 0.9f * prevbbdout) /
                       std::max(compAvg, kCompressorDividerFloor);
         bbdin = std::clamp(bbdin, -4.0f, 4.0f);
-        // Remember compressor output
+        // Remember the COMPRESSOR output (pre-hook). The mode hooks below ride
+        // DOWNSTREAM of the compander and must NOT re-enter its normalization:
+        // sampling prevcompout post-hook made compAvg track the damped/saturated
+        // level, so the compressor boosted the pre-hook signal to compensate --
+        // a runaway for the damper (measured 7x level / 125x HF at regen max)
+        // and hard clipping for the saturation (measured 17x HF). With the
+        // pre-hook reference the write path only ever ATTENUATES the feedback
+        // energy vs Standard, so the regen-max boundedness law carries over.
+        // (Modes without a hook hard-skip below: bbdin is unchanged and this is
+        // bit-identical to the pre-hook law.)
         prevcompout = bbdin;
+        // Warm / Damped (mode-gated; 0 = hard skip -- the M0 bit-identity
+        // law), on the compressor sum -- the value written into the line
+        // (the input + the regen feedback enter here together).
+        // Warm: the BbdDelay warm-stage law -- a gentle warmth one-pole
+        // (kWarmLpfHz corner, set in warm_write) THEN the unit
+        // small-signal-gain saturation tanh(x*g)/g: slope 1 at 0, so small
+        // passes never lose level (the unit-gain loop-clip law); the rail
+        // clip + the 0.2 regen cap + the compressor divider floor keep the
+        // argument bounded at regen max (verified by
+        // BbdChorusModeTest.AllModesBoundedAndFinite).
+        // Damped: the per-generation damper one-pole (the BbdDelay damper
+        // bank's cubic ease-out tone law adapted to the write path -- every
+        // pass/lap darkens a touch more, the aged vintage character); the
+        // one-pole |H| <= 1 keeps the loop bounded.
+        if (warmWrite_ > 0.0f) {
+            if (warmA_ > 0.0f) {
+                warmPrev_ += warmA_ * (bbdin - warmPrev_);
+                bbdin = warmPrev_;
+            }
+            bbdin = std::tanh(bbdin * warmWrite_) / warmWrite_;
+        }
+        if (dampA_ > 0.0f) {
+            dampPrev_ += dampA_ * (bbdin - dampPrev_);
+            bbdin = dampPrev_;
+        }
         // Anti-aliasing filter (cascade of three biquads)
         bbdin = (float)aaflt_[2].tick((float)aaflt_[1].tick((float)aaflt_[0].tick(bbdin)));
         // Sampled input/output. The READ is the main BBD grain: the original
@@ -187,10 +221,16 @@ void BBD_Line::process(unsigned n, float* inout, const float* clock) {
         // linearly-interpolated fractional read (clean): grain_ 1 = the original
         // held read (bit-identical), 0 = fully interpolated (grain-free). The
         // write is grain_-blended toward the clean input the same way.
+        // readOff_ (Doubler) offsets the S&H read index by a STATIC sub-lap
+        // number of stages -- the value read is (nstages - readOff_) ticks old,
+        // a fixed inter-line delay spacing that never touches clock_f (so the
+        // spacing does not drift). readOff_ == 0 gives rstage == istage: the
+        // bit-identical pre-wave read.
         {
-            const float held = stages[istage];
-            const float interp = (1.f - clkin) * stages[istage] +
-                                 clkin * stages[(istage + 1) % nstages];
+            const unsigned rstage = (istage + readOff_) % nstages;
+            const float held = stages[rstage];
+            const float interp = (1.f - clkin) * stages[rstage] +
+                                 clkin * stages[(rstage + 1) % nstages];
             bbdout = grain_ * held + (1.f - grain_) * interp;
         }
         if (clkin > 0) {
@@ -321,6 +361,21 @@ void BBD_Line::noise(float n) {
     noise_ = std::max(0.0f, std::min(1.0f, n));
 }
 
+void BBD_Line::warm_write(float drive, float warmCoef) {
+    warmWrite_ = std::max(0.0f, drive);
+    warmA_ = std::max(0.0f, warmCoef);
+}
+
+void BBD_Line::damp_write(float dampCoef) {
+    dampA_ = std::max(0.0f, dampCoef);
+}
+
+void BBD_Line::read_offset(unsigned m) {
+    // Clamp below one full lap so the read stays a positive sub-lap delay; the
+    // process() modulo keeps it valid even if nstages_ later shrinks.
+    readOff_ = std::min(m, nstages_max - 1);
+}
+
 void BBD_Line::aa_reset() {
     for (auto& f : aaflt_) f.reset();
 }
@@ -336,6 +391,16 @@ void BBD_Line::reset() {
     bbdout_ = 0;
     prevbbdout_ = 0;
     previnval_ = 0;
+    // The Warm/Damped write-stage memories are part of the render memory:
+    // a reset must leave the line bit-identical to a freshly constructed one
+    // (the churn-digest law).
+    warmPrev_ = 0;
+    dampPrev_ = 0;
+    // Re-seed the noise PRNG so a reset engine is bit-identical to a freshly
+    // constructed one (the churn-digest law; inert at noise_ == 0 because the
+    // draw is multiplied out, but the reset contract must hold for every
+    // lever position).
+    rndseed_ = 0;
     memset(stages_, 0, nstages_max * sizeof(float));
 }
 

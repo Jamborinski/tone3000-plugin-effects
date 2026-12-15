@@ -448,7 +448,7 @@ const DefaultPin kDefaultPins[] = {
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusDelay; }},
     {EffectKind::BbdChorus, "bbdChorus", "bbdChorusAA", 0.4,
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusAA; }},
-    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusLpfFreq", 0.3,
+    {EffectKind::BbdChorus, "bbdChorus", "bbdChorusLpfFreq", 0.4,
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusLpfFreq; }},
     {EffectKind::BbdChorus, "bbdChorus", "bbdChorusClean", 1.0,
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusClean; }},

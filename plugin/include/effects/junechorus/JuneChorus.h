@@ -68,8 +68,8 @@ class JuneChorus {
     kWarped = 3,    // deterministic two-LFO pitch wander (no PRNG), L/R decorrelated
     kDoubler = 4,   // static double-tracked pair: voice 2 forced on + static spread + gain imbalance
     kThrob = 5,     // amplitude pump: downward-only envelope on the whole wet-bus output
-    kGrit = 6,      // unit-gain saturation on the feedback write + fb floor + coarse wet stage
-    kLoFi = 7,      // ZOH sample-hold + quantisation on the read path + dark tone floor
+    kWarm = 6,      // creamy warm saturation on the feedback write (unit-gain) + fb floor + warmth wet stage
+    kDark = 7,      // dark tone floor + gentle per-voice feedback damping (vintage aged/dark)
     kSub = 8,       // forced voice 2 + static spread (instant thickness) + half-speed swell overlay
   };
   static constexpr int kNumModes = 9;
@@ -79,7 +79,7 @@ class JuneChorus {
     // pins all read this table).
     static const char* names[kNumModes] = {"Standard", "Ensemble", "Wide",
                                            "Warped",   "Doubler",  "Throb",
-                                           "Grit",     "LoFi",     "Sub"};
+                                           "Warm",     "Dark",     "Sub"};
     return names[juce::jlimit(0, kNumModes - 1, index)];
   }
 
@@ -113,7 +113,7 @@ class JuneChorus {
   void reset();
   void setParams(const Params& params);
   /** Non-latching restore (the BbdDelay/TapeEcho precedent): pre-sync the mode
-      latch edge so a restored Ensemble/Grit/... state does NOT fire the mode
+      latch edge so a restored Ensemble/Warm/... state does NOT fire the mode
       edge dynamics (resetModeDynamics) on restore -- the saved numbers win and
       the mode-gated state stays clean from the first sample. */
   void setParamsFromState(const Params& params);
@@ -153,9 +153,9 @@ class JuneChorus {
     float warpStep2 = 0.0f;    // walker-2 step = 4 * rate / sr
     float warpSignBase = 1.0f; // the side sign: +1 for side 0, -1 for side 1 (the L/R decorrelation law)
     float warpSmooth = 0.0f;   // the one-pole-smoothed walk excursion (samples)
-    // LoFi read-path ZOH state (mode-gated; M0 never touches it).
-    int zohCnt = 0;
-    float zohHold = 0.0f;
+    // Dark feedback-damper state (mode-gated; M0 never touches it): the
+    // one-pole-smoothed copy of lastOut the feedback tap rides in Dark.
+    float darkFb = 0.0f;
     float z1 = 0.0f;          // the interpolation DC-block memory
     float lpOut = 0.0f;       // the 1-pole LP memory
     float smoothCutoff = 0.95f;  // smoothed LP cutoff (per-voice first-order lag)
@@ -226,29 +226,33 @@ class JuneChorus {
   // of 0.25 .. 1.0 under it. The AM depth and the downward-only character are
   // unchanged; only the mean is compensated.
   static constexpr float kThrobMakeup = 1.0f / (1.0f - 0.5f * kThrobDepth);
-  // Grit: (a) the feedback write saturates in the UNIT-GAIN form
+  // Warm: (a) the feedback write saturates in the UNIT-GAIN form
   // tanh(x*g)/g (slope 1 at 0 -- the old-law trap of a gain-killing clip is
   // avoided; the loop bound is then fb_*tanh' <= 0.6 < 1, Law 5). There is no
   // dirt knob on this block, so the drive is a fixed named tunable (the BBD
   // drive-floor pattern has no knob to floor against here -- deviation
   // recorded). (b) The feedback rides a floor BEFORE the *0.6 cap (loop stays
-  // <= 0.6). (c) The coarse OUTPUT-path stage on the wet read (the
-  // BbdDelay gritWetStage analogue) so the FIRST signal is audibly coarse
-  // (Law 4): memoryless wavefold + coarse quant grid + makeup.
-  static constexpr float kGritWriteDrive = 2.0f;     // unit-gain write saturation g
-  static constexpr float kGritFbFloor = 0.3f;        // mode-internal feedback floor (pre-0.6)
-  static constexpr float kGritWetDrive = 0.8f;       // wet-stage drive (fold knee |x| > t/drive)
-  static constexpr float kGritWetFoldT = 0.35f;      // wet-stage fold cap (pre-makeup; folds at |x| > 0.44 so the FACTORY-level wet is audibly folded)
-  static constexpr float kGritWetMakeup = 1.1f;      // level restored after the fold/quant (linear-region gain fac*makeup)
-  static constexpr float kGritWetQuantScale = 32.0f;  // 32-step coarse grid across the folded +-t range (audibly coarse; the 64/(2t) grid was near-invisible)
-  // LoFi: a kLoFiZohDiv sample-and-hold (24 kHz at 48 kHz) on the read path +
-  // a coarse quantiser on the wet read (the BBD LoFi lineage), and the tone
-  // knob rides a dark ceiling (min(userTone, kLoFiToneCeil)) so the mode stays
-  // dark even with Tone pushed up -- raising Tone deepens nothing but never
-  // brightens out of character.
-  static constexpr int kLoFiZohDiv = 2;
-  static constexpr float kLoFiQuantScale = 128.0f;  // ~8-bit read quantiser
-  static constexpr float kLoFiToneCeil = 0.4f;      // tone ceiling (0.87 default clamps to 0.4 = dark)
+  // <= 0.6). (c) The creamy WARMTH wet stage (the 2026-12-14 Grit->Warm
+  // replacement: the coarse fold/quant stage was the rejected character): a
+  // gentle one-pole warmth filter (the BbdDelay kWarmLpfHz warm-stage anchor)
+  // blended onto the wet read by the warmMix_ ramp. (d) Unit-gain law: kept
+  // absolutely -- slope 1 at 0, small passes never lose level.
+  static constexpr float kWarmWriteDrive = 2.0f;     // unit-gain write saturation g
+  // (drive 4.0 MEASURED: it crushed the factory level parity and the feedback
+  // ring -- tanh(x*4)/4 caps the write at +-0.25; 2.0 is the musical drive
+  // that keeps the unit-gain law audible without eating level or the ring)
+  static constexpr float kWarmFbFloor = 0.3f;        // mode-internal feedback floor (pre-0.6)
+  static constexpr double kWarmLpfHz = 6000.0;       // the warmth one-pole corner (BbdDelay anchor)
+  // Dark: the vintage aged/dark character -- both tone knobs ride a dark
+  // FLOOR (max(userTone, kDarkToneFloor)): the engine's tone law is pole-side
+  // (cutoff = 0.682 + 0.308*tone, pole = (0.98*cutoff)^4 -- HIGHER tone is
+  // DARKER, measured), so the darkening overlay must FORCE the tone UP, not
+  // clamp it down (a ceiling would BRIGHTEN -- measured 1.64x HF vs Standard).
+  // The feedback tap also rides a gentle damping one-pole (kDarkDampHz) per
+  // voice: every recirculation darkens a touch more (the aged character).
+  // No ZOH hold, no quantisation.
+  static constexpr float kDarkToneFloor = 0.95f;     // tone floor (fc ~1.4 kHz per voice, darker than the 0.87 default's ~2.2 kHz)
+  static constexpr double kDarkDampHz = 4000.0;      // the feedback damping one-pole corner
   // Sub: instant STATIC character first (the 2026-12-14 tuning round: the
   // half-rate LFO alone was invisible inside a short burst and "sounded the
   // same as Standard"), then the slow swell overlay. Voice 2 is forced on
@@ -275,7 +279,7 @@ class JuneChorus {
   int mode_ = kStandard;
   int lastMode_ = kStandard;
   // Mode-edge transition ramps (click-free law): the Ensemble forced voice and
-  // the Grit coarse stage step in/out discontinuously if hard-gated, so each
+  // the Warm warmth stage step in/out discontinuously if hard-gated, so each
   // rides a 5 ms one-pole that SNAPS to its endpoint (exactly 0.0f / 1.0f) --
   // at the endpoints the gated blocks hard-skip, so M0 is bit-identical and a
   // settled non-Standard mode is bit-clean too. These are transition smoothers
@@ -285,9 +289,12 @@ class JuneChorus {
   // on in-mode with the Ensemble precedent; the M2 toggle returns when the
   // mode changes). 0 = hard skip.
   float forceV2Gain_ = 0.0f;
-  float gritWetMix_ = 0.0f;   // Grit coarse wet-stage ramp (0 = hard skip)
-  float throbMix_ = 1.0f;     // Throb pump envelope carrier (1 = hard skip)
-  float wideAdd_ = 0.0f;      // Wide side-gain-boost ramp (0 = hard skip)
+  float warmMix_ = 0.0f;       // Warm warmth wet-stage blend ramp (0 = hard skip)
+  float throbMix_ = 1.0f;      // Throb pump envelope carrier (1 = hard skip)
+  float wideAdd_ = 0.0f;       // Wide side-gain-boost ramp (0 = hard skip)
+  float warmCoef_ = 0.0f;      // Warm warmth one-pole coefficient (prepare)
+  float darkCoef_ = 0.0f;      // Dark feedback-damper one-pole coefficient (prepare)
+  float warmPrev_[2] = {0.0f, 0.0f};  // Warm warmth one-pole state per side
   float warpCoef_ = 0.0f;   // Warped one-pole (~90 ms), set in prepare()
   float warpAmp_ = 0.0f;    // Warped walk amplitude (samples) = max(depth, floor)*kWarpMaxSamples
   float throbPhase_ = 0.0f; // Throb envelope phase (cycles, wraps at 1)
@@ -317,40 +324,18 @@ class JuneChorus {
   // so the main LFO path stays untouched).
   static float nextTri(float& phase, float& sign, float step);
   // Unit small-signal-gain saturation (Law 5): tanh(x*g)/g has slope 1 at 0,
-  // so the Grit feedback write never kills the loop like a raw gain clip.
+  // so the Warm feedback write never kills the loop like a raw gain clip.
   static float softClipUnit(float x, float g) {
     return std::tanh(x * g) / g;
   }
-  // Triangle wavefold (the BbdDelay law): folds |x| back into +-t with the
-  // triangle's slope, so the folded signal stays continuous.
-  static float waveFold(float x, float t) {
-    const float a = std::fabs(x);
-    if (a <= t)
-      return x;
-    const float m = std::fmod(a, 2.0f * t);
-    const float r = t - std::fabs(t - m);
-    return (x < 0.0f) ? -r : r;
-  }
-  // Coarse quantiser (the BbdDelay LoFi law): ~kLoFiQuantScale-step grid,
-  // mean-neutral (symmetric, nearbyint) and a contraction (|q(x)| <= |x| +
-  // step/2), so it cannot destabilise the loop; it aliases by design.
-  static float lofiQuant(float x) {
-    return std::nearbyint(x * kLoFiQuantScale) / kLoFiQuantScale;
-  }
-  // Grit coarse OUTPUT-path stage (Law 4: the FIRST signal must be audibly
-  // coarse, not just the recirculation): memoryless wavefold + coarse quant
-  // grid + makeup on the wet read. Output-side only -- it never touches the
-  // feedback loop (the stability law stands on the write path alone).
-  static float gritWetStage(float x) {
-    const float folded = waveFold(x * kGritWetDrive, kGritWetFoldT);
-    return std::nearbyint(folded * kGritWetQuantScale) / kGritWetQuantScale *
-           kGritWetMakeup;
-  }
-  // The mode-gated dynamics state (warp walk, throb phase, LoFi holds):
-  // reset on the live mode edge (setParams) and on reset(); a mode change
-  // must never inherit another mode's walk/pump phase.
+  // The mode-gated dynamics state (warp walk, throb phase, the Warm warmth
+  // memories, the Dark damper state): reset on the live mode edge (setParams)
+  // and on reset(); a mode change must never inherit another mode's
+  // walk/pump phase.
   void resetModeDynamics() {
     throbPhase_ = 0.0f;
+    for (int side = 0; side < 2; ++side)
+      warmPrev_[static_cast<size_t>(side)] = 0.0f;
     for (auto& side : voices_)
       for (auto& v : side) {
         v.warpPhase = 0.0f;
@@ -358,11 +343,7 @@ class JuneChorus {
         v.warpPhase2 = 0.0f;
         v.warpSign2 = 1.0f;
         v.warpSmooth = 0.0f;
-        // Seed the ZOH counter so the FIRST LoFi sample holds immediately
-        // (zohHold starts at 0; a delayed first hold would step the output
-        // from a held 0 to the live signal -- the click-free law).
-        v.zohCnt = kLoFiZohDiv - 1;
-        v.zohHold = 0.0f;
+        v.darkFb = 0.0f;
       }
   }
   // Voice read: interp + DC + LP, then write. Non-static: it uses the
