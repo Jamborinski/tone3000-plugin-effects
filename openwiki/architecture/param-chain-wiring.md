@@ -1,14 +1,18 @@
 ---
 type: "Reference"
 title: "Param & chain wiring"
+description: "How a knob's value travels from the UI into an effect engine — positional funnels, mode-int save contracts, face units (normalized vs real), prepare/restore ordering, fully-wet defaults, and single-source clamp windows."
+tags: [parameters, chain-wiring, persistence, knobs, effects, restore]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-15T15:22:43.102Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-6f913a0b436598a64ba8b5e5
+    resource: repo://plugin/include/effects/amptremolo/AmpTremolo.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-1525051f7e2a0d83c4f05eaa
@@ -23,6 +27,8 @@ sources:
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
+  - id: openwiki-source-2cc0983ddb88288e69accf75
+    resource: repo://plugin/ui/core/KnobScale.h
   - id: openwiki-source-d806f0d9a2546c7efd4d27ac
     resource: repo://plugin/ui/views/gallery/EffectParams.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
@@ -31,6 +37,10 @@ sources:
     resource: repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h
   - id: openwiki-source-fd75a3058aa51eb11f055ab2
     resource: repo://plugin/ui/views/nodeview/StudioDelayKnobSpecs.h
+  - id: openwiki-source-34942db957942a87aa1908e9
+    resource: repo://test/src/chain_load_param_restore_tests.cpp
+  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
+    resource: repo://test/src/effect_ui_scale_tests.cpp
   - id: openwiki-source-a9b10161f0531edad6c09d8e
     resource: repo://test/src/strip_knob_tests.cpp
   - id: openwiki-source-8989d36d5c041a51b5fe50d9
@@ -58,6 +68,13 @@ omits `tapeClamps` and the tank-window sample counts, letting the
 aggregate's NSDMI defaults (false / 0/0) apply, so `springReverbMode`
 stays the single user-facing mode axis.
 
+The newest worked example is Amp Tremolo: `ChainBlock::ampTremoloParams()`
+(`plugin/include/ChainBlock.h:1674-1678`) carries the explicit ordering
+comment `{style, rateHz, depth, outputGainDb}` and matches
+`AmpTremolo::Params` (`plugin/include/effects/amptremolo/AmpTremolo.h:159-164`)
+field-for-field — note its fields store REAL units (Hz, dB), not normalized
+fractions; see "Faces & units" below.
+
 ## The dual-key fallback for renames
 
 Persisted state (presets, projects, session restore) stores parameters by
@@ -80,6 +97,13 @@ loads into the same audio path. Spring Reverb's `springReverbMode`
 ints are its stable save contract, and load clamps to `0..kNumModes-1` with
 default 0 (`plugin/src/ProcessorState.cpp`), so presets saved before
 Classic and Lush existed can never fall off the enum.
+
+Amp Tremolo's `ampTremoloStyle` (0/1/2) joins the contract on day one: the
+stored ints keep the historical order, and the 2026-12-15 display rename
+Blackface/Tweed/Brownface → Optical/Bias/Harmonic was display-only through
+`KnobScale::ampTremoloStyle()` — the single names source feeding both the
+node-strip mode line and the mode menu. Restore clamps to `0..kNumStyles-1`
+with default 0 (`plugin/src/ProcessorState.cpp:731-732`).
 
 ## Single-source-of-truth strip specs
 
@@ -116,10 +140,90 @@ discrete param with a stable 0/1 legacy contract — through slot + funnel in
 `plugin/src/ProcessorState.cpp`, the UI strip binding, and the engine-side
 mode semantics.
 
-## Normalized faces
+## Faces & units: normalized fractions vs real units
 
-Knob values in the aggregate are normalized 0..1, not physical units. Faces
-convert: e.g. Studio Delay's `modRate` knob is 0..1 normalized and the UI
+Legacy knob values in the aggregate are normalized 0..1 and the face
+converts: e.g. Studio Delay's `modRate` knob is 0..1 normalized and the UI
 maps it through a log law (`modRateHz()`, 0.05..20 Hz); the depth knobs are
-plain fractions. Any new knob follows the same split — physical units live
-in the engine's conversion helpers, never in the aggregate.
+plain fractions. Studio Compressor centralizes the per-mode face-to-unit
+conversion in `ScModeRanges.h` (`kScModeRanges[8]`: Percent/Linear/Log/
+Detent rows per mode), consumed by BOTH the wrapper `setParams` and the UI
+readouts, with an anti-drift test
+(`PresetForModeRangesTableMatchesLegacyMappings`) pinning table == legacy
+mappings float-exact.
+
+Newer effects deliberately deviate in the sanctioned direction: the
+ChainBlock scalars and the funnel store REAL units — `AmpTremolo::Params`
+carries `rateHz` (real Hz, 0.5..12) and `outputGainDb` (real dB, ±24) — and
+the UI `KnobScale` owns the face↔unit mapping (a log-skewed rate scale; a
+signed ±24 dB gain face built on the `chorusTone()` `(n−0.5)·span` pattern,
+because every Knob face in this repo is normalized 0..1). The invariant
+that survives either choice: the stored aggregate field defines the
+persistence unit, and physical-unit conversion lives in exactly ONE layer
+(engine helpers or KnobScale) — never duplicated in the face.
+
+A corollary from the 2026-12-15 gain-knob bug: the liveness sweep
+(`test/src/all_params_sweep_tests.cpp`) proves a knob MOVES the audio, not
+that its RANGE is correct — a squashed-range scale (face math assuming a
+bipolar knob that does not exist) passed the sweep because three distinct
+wrong gains still render differently. Range-endpoint pins
+(`TEST(AmpTremoloGainScale, FullRangeAcrossTheKnobFace)` in
+`test/src/effect_ui_scale_tests.cpp`) are the complementary law: every
+signed or skewed knob scale gets a pin asserting face 0/0.5/1 → range
+min/center/max and `knobToStored` at the face extremes.
+
+## Prepare vs restore: parameter identity survives prepare()
+
+`prepare()` runs around a restore TWICE: the `ProcessorState` restore funnel
+pushes engine params (`setParams`) BEFORE `prepareBlockForChainRate`, and
+`prepareToPlay` prepares again. So `prepare()` must reset DSP state (LFO
+phases, filters, smoothers, crossfade mixers) but must NOT wipe
+parameter-identity fields — wiping them boots a restored non-default mode
+as the default. `AmpTremolo::prepare` preserves style identity
+(`prevStyle_ = style_; styleMix_ = 1.0f`,
+`plugin/include/effects/amptremolo/AmpTremolo.h:125-135`) while a fresh
+engine still starts at the default via the NSDMI.
+
+The law is enforced empirically: when `prepare()` zeroed `style_`, a saved
+Tweed chain booted as Blackface, and
+`ChainLoadParamRestoreTest.AmpTremoloStyleRestoresOnBoot`
+(`test/src/chain_load_param_restore_tests.cpp:297`) reproduced the bug
+(−135.7 dB rendered-vs-expected against a −60 dB threshold) before the fix
+and passes after it. The sibling
+`AmpTremoloLoadedParamsRestoreOnBoot` (`:196`) pins the full param restore,
+including a `gainDb = 12.0` round-trip through
+`ChainState::parse(proc.getChainState(-1))` (`:207-232`).
+
+## Fully-wet default mix list
+
+A freshly added EFFECT block's default `mixNormalized` comes from the
+fully-wet kind ternary in `addEffectBlock`
+(`plugin/src/ProcessorChain.cpp:444-449`): the listed kinds (Compressor,
+FetCompressor, Wave, Volume, Cabinet, Overdrive, Imperator, Timotheos,
+EchoBoost, RetroReverb, StudioReverb, StudioCompressor, RackReverb,
+**AmpTremolo**) get 1.0; everything else gets 0.5. BBD Delay is deliberately
+NOT in the list — its user-specified factory Mix is 50% (dry + echo blend).
+
+Because the default is mirrored in the ChainBlock NSDMI, BlockRow defaults,
+the ChainState UI mirror, and the ProcessorState fallbacks, an anti-drift
+pin — `AuditedDefaultsAgreeAcrossEveryMirror`
+(`test/src/chain_load_param_restore_tests.cpp:645`, table `kDefaultPins` at
+`:587`, AmpTremolo `mix = 1.0` row at `:627`) — asserts every mirror agrees
+for each pinned kind (fresh-insert row, stripped-state reload, params-less
+parse fallback). A new fully-wet kind must join BOTH the ternary and the
+pin table.
+
+## Single-source clamp windows
+
+Clamp windows exist exactly once, in the engine constants:
+`AmpTremolo::kMinGainDb/kMaxGainDb = ∓24.0`
+(`plugin/include/effects/amptremolo/AmpTremolo.h:72`) feeds the engine
+`setParams` clamp (`:171`), the `setBlockParam` handler
+(`plugin/src/ProcessorChain.cpp:4872`), and the `ProcessorState` restore
+read (`plugin/src/ProcessorState.cpp:737-738`) — grep-proven: no hardcoded
+window literals remain anywhere. Widening the window (±12 → ±24 dB on
+2026-12-15, to match the block In/Out knob law `(norm−0.5)·48`) was a
+one-constant change; the UI scale's 48.0 span was chosen separately to
+match. The same pattern applies to every engine range constant
+(`kMinRateHz/kMaxRateHz`, `kNumStyles`, mode counts): handler, restore, and
+engine clamps all derive from them.

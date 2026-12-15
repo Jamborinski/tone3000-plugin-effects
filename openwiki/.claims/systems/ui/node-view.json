@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:6446402e9dacf8e75a1ee70b75e7b9253740d24ba66c5f21bb6b8237c93dc370",
+  "pageVersion": "sha256:f84ae8abcb47771f21cb36bc74dc82d481942671ebe5cf3d37c9f8898d9df344",
   "claims": [
     {
       "id": "claim_56aef98fbc984e76933e30a94ee2149c",
@@ -8,7 +8,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
+          "version": "repo-file-v1:sha256:fed59a513cbbafcd54680839450e9a6016100a577e16a6a809e558dc5c6622e9"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h#L40-L63",
@@ -26,15 +26,23 @@
     },
     {
       "id": "claim_5b502e662f0f4f51b5d63b5055a9f4e1",
-      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 — the srStrip band condition must include the effect kind (family: springReverb/oceanReverb/fetCompressor/studioCompressor/tapeEcho/rackDelay/rackreverb, NodeView.cpp:1586-1593); Studio Chorus 2×7 (12 knobs in 2 rows of 7, scStrip :1610-1615); June Chorus 7×2 (14 knobs in 2 rows of 7, juneChorusStrip :1596-1602, M1/M2 tap toggles); BbdChorus 14 knobs in 2 rows of 7 (bbdChorusStrip :1604-1609); FET Compressor 14 knobs (3 trio + 11 effect) via the n≥12/perRow=8 branch (:2506); Studio Compressor 18-knob 2×9 via StudioCompKnobSpecs with the header mode line carrying the None/Stan/HQ CycleToggle and, when visible, the right-aligned GR meter bar (GR bar starts right of the cycle control; no overlap at 920 px); BbdDelay/TapeEcho 6-col — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip), its node strip rides the srStrip family (:1591); compact variants 4-col; all via resized() variants; snapshot harness TileShot --dump --size (plus --strip/--gr).",
+      "statement": "Strip layouts: Studio Delay 21 slots perRow 11; RackReverb/RackDelay 18-knob 2×9 — the srStrip band condition must include the effect kind (family: springReverb/oceanReverb/fetCompressor/studioCompressor/tapeEcho/rackDelay/rackreverb, NodeView.cpp:1693-1702); Studio Chorus 2×7 (12 knobs in 2 rows of 7, scStrip band :1720-1723); June Chorus 7×2 (14 knobs in 2 rows of 7, juneChorusStrip band :1705-1711, layout branch :3756, M1/M2 tap toggles); BbdChorus 14 knobs in 2 rows of 7 (bbdChorusStrip band :1713-1722, layout branch :3777); FET Compressor 14 knobs (3 trio + 11 effect) via the n≥12 branch (:3858; FET comment :2855); Studio Compressor 18-knob 2×9 via StudioCompKnobSpecs with the header mode line carrying the None/Stan/HQ CycleToggle and, when visible, the right-aligned GR meter bar (GR bar starts right of the cycle control; no overlap at 920 px); BbdDelay/TapeEcho 6-col — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip), its node strip rides the srStrip family (:1687-1689); compact variants 4-col; all via resized() variants; snapshot harness TileShot --dump --size (plus --strip/--gr).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1586-L1615",
-          "version": "repo-lines-v1:sha256:960fcad11c27598e21030f3e935436ef6829d423984d81275359f5762c118602:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNWFiNmE3Mjk2ZWM0ZTIyZGUwOGYyMGMwNzc1MmI0NzUyMDg4N2E2MzA0NTgyMTk2ZGFlMWVlMWM0MTk0ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViZDM5NjY1YTJkNmRhYmIzZDdlZjJjZWY1YTU3YWJhODk1NzBiMTJmYjczOTdjZGQ3NGFhOWZlN2NlZjU4OWEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwNTg5NGY3NjA3Yzk4MDI2MGNjY2ZjMTEyMTk0YmU2NzkxN2I2Zjc0NTliODE0MzRhNGE0M2U1ODQwNDZkOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYxY2E3YTBmMWFmYTUzMDEwMmIxNGFjMGZiMTE5YmVjMTk0Zjk0MGE2NzNjYzczNjA2YjAwYzAwYjFlNjA2YWYifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1687-L1689",
+          "version": "repo-lines-v1:sha256:aace9a2a3700f9d253b4613e8a28b1d7366f8eaec5eef4c7ea4bd7ccd32795e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjE3MmYwYWVkNGIxMDdhYzFjYzIwNzQ0M2RmNDI2Njg3MDViMzkyYzVhYmUyNjVkNzU4YTgyMWQ0NjIwNmNmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTc2OGNmYWQ0MDRhZjY3YmEwMDQ2OTJlODE0NDI0ZjliYjhiN2UwMzhhMzI2NDMwYjk0NzExYTFkYmNlYWZmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTkyNDk0MDJjMzYzZWE0YWQwZmI2NGUyY2JmZmIzY2JlNDQ0MTkwOWM2MjhlMzY4Y2U0NmUyMGNmYzJiMWVlMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDA1ODk0Zjc2MDdjOTgwMjYwY2NjZmMxMTIxOTRiZTY3OTE3YjZmNzQ1OWI4MTQzNGE0YTQzZTU4NDA0NmQ5YyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2478-L2506",
-          "version": "repo-lines-v1:sha256:e3bb89b0f46405f67998d4fedb6c7c5334367c83e556c11cfc053a9477c6bb36:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZlMWE2ZjQxY2Y1YjkxZDQzYzBjZDhmNWUwODkyYWI4NTU0MDJhYmRlMDhhZThlMDViZTQ4ZGRhZDk1ZDRlOGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxYWFkMDU0ZDc4YzEwZGZhYjc0M2JjM2QyODgzZDIwMWMwODAxZDVjZDUxYTcwN2M1NGEwYzUyNzlmMzRkNjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYTllMGU0NTFmODdkYjEwZDA4N2VhNjU3ZTJhM2Y3YzU5MjdmODNhZDhhZDc5ZDAzYmQ3MDYxN2ZlMWRjNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM0N2M1OTU4NDhjNDBlMjFiZTMwZDRkZjI4Yzg3YjAyOGNiMmRhZTY2MWRkN2JiMmFmYjEwYmFlMjEwMjEzMjgifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L1693-L1723",
+          "version": "repo-lines-v1:sha256:45ba8bb43bc055a0d709461c8d790accd4a1380d1144082aadde140d3abc1c79:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNWFiNmE3Mjk2ZWM0ZTIyZGUwOGYyMGMwNzc1MmI0NzUyMDg4N2E2MzA0NTgyMTk2ZGFlMWVlMWM0MTk0ZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3NDJkNzQwYmI3MmU4NThhYzRmM2EwYzhiYzNlZjRhZDc2YzE0NjEyNzc0Y2M4MTFlYWI0ODk0MWVhZWEyN2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAwNTg5NGY3NjA3Yzk4MDI2MGNjY2ZjMTEyMTk0YmU2NzkxN2I2Zjc0NTliODE0MzRhNGE0M2U1ODQwNDZkOWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZkOTdkZDRhOGJkZWFlOTRkYzZkN2E4MjNiYmNhZjk0ODkyMmFmZjA5MjFjYTc1ZjFhMGZkYzQyNTI3YjhhYTMifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3756-L3777",
+          "version": "repo-lines-v1:sha256:de2900fbd6f25bcaa67c346582460b8756a5feefd6bc87c08ea7d81db59fa011:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlYmFlMjViYWVhZmFjOThmMTM3N2E2M2Y1MjY1MzA3MDgzZGE3NDU5YWMxYzA0MGMxYWVlNzViODEzMzUyYWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxMWUxYjFhZjY5YmM5ZDFkMDA3MjliNDNkNDA4MjUzNjAzYTQ3Yzg2ODMyOTg3YWUyNjJmM2Y4NmQ4MTNjNmYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlMjYzMjJiZmE1ZDY5ODE4YTUzZjVhMjRjNjFhZmJhYjBlNThmMjc2NTZlMGJkMTBkN2VkNDNhZWVhNWExY2IiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyZDU3MzE2OGMzOGQxY2RmNDlmMjNiYmYyN2JlMzVmZWFlMDM0Y2FlNDBjZjEzZmVkNTBjM2FkNTFlMmEwYzIifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3858-L3858",
+          "version": "repo-lines-v1:sha256:cdcc817822a54a484e10f190bf98092b8c194238fef48f0af1bf01588ce5c0d1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RjYzgxNzgyMmE1NGE0ODRlMTBmMTkwYmY5ODA5MmI4YzE5NDIzOGZlZjQ4ZjBhZjFiZjAxNTg4Y2U1YzBkMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RjYzgxNzgyMmE1NGE0ODRlMTBmMTkwYmY5ODA5MmI4YzE5NDIzOGZlZjQ4ZjBhZjFiZjAxNTg4Y2U1YzBkMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDliZTdhYTVkMjM0YWQ0MDFiOGUwYmJiODRjNzZmOGUzZDFiNzc1OWIxNGQxZWE4NDhmNTc4MDhhZDhhZWM0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTM2MGQ3YjU5N2Y3YjZkZGQ5MmQ3ZjVmMGMxMDVkNzkwNjgyZTcyMzlmNGQ4YmQxMWYwNGYwM2E3ZDNjNTk2MCJ9"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h#L40-L40",
@@ -48,7 +56,7 @@
     },
     {
       "id": "claim_1e8315f684f548b288407c1488ac6eb5",
-      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture; 4-column family menus also for the 20-mode and retro-reverb 28-character menus, NodeView.cpp:3862/:3907) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson). The 2026-12-09 Studio Compressor mode selection pushes the mode's preset voicing (EffectTile's pushPreset → StudioCompressor::presetForMode :186 after defaultsForMode :150 re-seeds) following the RackReverb/StudioChorus sibling pattern.",
+      "statement": "Mode menus are family-column (RackReverb 8 families/21 modes, Studio Chorus 3 columns, Studio Delay 4 family headings Digital/Motion/Analog/Texture — menu construction ~NodeView.cpp:4309-4335 with the span table at :4320; other per-kind 4-column family menus: 20-mode :4335, RackDelay/TapeEcho 9-mode :4415, June :4442, BbdChorus :4468) and display-only — mode ints never move (save-compat contract); header latches (Vint/24k) use the writeInv complement pattern with param-contract pins locking write-vs-lit coherence (DspTests excludes GUI sources); tap-button rows are highlight-only house style and layoutStripKnobs must position EVERY tap button (UniMod 4-button overflow-wrap lesson). The 2026-12-09 Studio Compressor mode selection pushes the mode's preset voicing (EffectTile's pushPreset → StudioCompressor::presetForMode :186 after defaultsForMode :150 re-seeds) following the RackReverb/StudioChorus sibling pattern.",
       "evidence": [
         {
           "resource": "repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp#L150-L150",
@@ -60,21 +68,33 @@
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L1036-L1046",
-          "version": "repo-lines-v1:sha256:3b3c99f186990881acd187f5e1374c8ae82db4715da86aec1cb49dcf4b927520:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5ZDlkNjE5MzY2NzFkMzVkOTZiY2IyMDQ5MzUyYmIwOTcyMDYyZTYzYzZhMGRjMTM1NzliN2Q2YmYzOGQzMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0YWVkODBmYjQ2OWZhMjZiZjRiNDIwODA2NWM5N2RiZTEyZWViNDZiZGI3MzIxOWFmNDEzYjM2ODZkYTE4MTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ3YmMxMzE2M2QwMDBlMjkzYjg0Y2JkZGFhNzVmZDE2YzBmYzRkZWU4M2EyYTViODk2ZDg2MWQ4ZDFhZDE4NzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ2ZWU0MDljZDhmYmYwNGI3ZTViYTgzY2ViYjdlMzU2OWM5MzJhNmUxZTE4MGMyNTY2NGU4ZjI4OTA4ZDNiZmMifQ"
+          "version": "repo-lines-v1:sha256:8e7dd6d40a836321297cb61dacc60e7ebb80c7874eb6fb2270f81a4f79ac4207:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyZjlmZDJlNDJiYzNkZThjNjM1YmE5YjUzMjFiZTdkNzcxNTVhNzkwOTY5NzNiNDA4NTliNThjYTdiY2Y0YTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhkZTk1MDM2NjE3MmFlMmNjZGJiM2ZhMzczZjc2OTkxY2FiY2QwMzMyODk1YjAyMDgzMGNiMTk3MjZiZjZiNDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRkNmY2MGVmZjZiNjNkMDU3NTZlODYwOGU1NjE2OTI0ZjJkZDY1NDFkYzU2NzNmYjAxOTI0YWU5ZjRmY2FkZDAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVhNWMxMTI3MWQxNGVhMGM0ODk0MzU5NzNlYzAyMmNjNjBjYzQ1MGJlNjZkZDRjMzQ2NmEyYjE1ZTdhZWQwNGQifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3862-L3907",
-          "version": "repo-lines-v1:sha256:41edc058d03434546465dc67f6f41e1748f82a2d62b0740f3170819afb34f77d:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZTZlNWNhOWVhNzQyOWRlMjc1ZTEwZjRlMmFiODExMzAzYWVkZTMxYTk1MmM3ZTQ1ODUyZTM0YWUzNWU1YzYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNiMDQyNmFkNDFmMjBkMThhOWFjM2VlZTUxMWQ3NjY2NTI0ZDFhNzBmY2MxMzJjYTA1NWE5Nzk1ZmJlODMxMWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjliMWU0NjIzNzIzMjFkYTIxMjAxYjdhYzE4YmNiOGJlMzNiY2IyNDlmZDcwN2U2NzA2YjcwYTVjYjNhYjcxNDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQyM2E1NGE1MzliYzg4ZjEyOGZmYTdlMjZlNDkxMWMxMzJkNjdkNWU4ZjQ5YmJiMDdhZWU4N2VlMjU3ZTc3ODAifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4309-L4335",
+          "version": "repo-lines-v1:sha256:a00c2fd202272833e6ac73397d451ac3f7035f6778231ba0850dfc848a397fa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU2NjliN2VmYWMzMDExMjA3NjFjYzk3ZDMwOTU1MjczZTE2N2RkYzM5OTJjN2Y2Y2RkZGJmMGFhZjQ2Y2QwYjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxZTZlNWNhOWVhNzQyOWRlMjc1ZTEwZjRlMmFiODExMzAzYWVkZTMxYTk1MmM3ZTQ1ODUyZTM0YWUzNWU1YzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYxNjRkYjE2OTBmZmJhZGRkZjAyNjc3NTZhYTI4YjE2Y2I1Y2NkNDdiZjAxNjE2ODExMzhkOWRiZDkzNTVkOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlOWJiMTFjZmIwZjIwMTBiOTkzOTBjM2EyY2MzZjNhYWNmOGU4YWNlM2IzOTA0YTVjNDRiNTE5ZTA4NmIzYmYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4415-L4468",
+          "version": "repo-lines-v1:sha256:808654b30484156cffaa7064b5ab1ec274dd63e016f1589b32824e84c5d524f1:eyJzZWxlY3RlZExpbmVDb3VudCI6NTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEyNjkwYjY4YWY5MTVkNjgwY2FjMDllZDdiY2JkODNlZTY4MjBiYmJiZWRlZWQxNWRiODQwNmM5Y2E5MTZjYmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhhZDYyOGNmMzM2MDUzODMxNzk4Mzc4NjkwMmJkZmJmN2I3YTRlOTc4YWY5MGQzYzAxMGExMGZiYTcwOTU5MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxNDE5Njk2MDFlM2I4MzliZDBkZjdjZTkzOGI3NmU2NjY4YTI2YTZkNGRhN2ZiNjkzY2RkNjIzYWM4NzRlZmEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg5MmU4MDExZDZiMTQ0YjYwZTFjMTRjZmI5MTE2YzE1M2JhOGY1ZjJhZjk5MGRkYTc1NmY2M2Y5YjQ2MWY1MTMifQ"
         }
       ]
     },
     {
       "id": "claim_d30a6b6977cb4a2186265395e0a6247c",
-      "statement": "Parked known UI issues (deliberate, unchanged as of 2026-12-12): modeCombo_/modeCycle_ bounds missing; phantom-column quirk in the shared row-1 chain (fixing it invalidates approved goldens); gallery tile faces lack resized().",
+      "statement": "Parked known UI issues — re-derived 2026-12-15: the modeCombo_/modeCycle_ bounds item is RESOLVED (neither member exists in NodeView.cpp/NodeView.h anymore, 0 grep hits) and the gallery-tile-resized item is RESOLVED (EffectTile::resized() exists at EffectTile.cpp:2614); the phantom-column quirk in the shared row-1 chain has UNKNOWN status (no code marker found — do not fix against approved goldens without re-derivation).",
       "evidence": [
         {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L2614-L2614",
+          "version": "repo-lines-v1:sha256:c96c38ff63e7e399f53d519bd70a3ef57c63fcdfdb255594d05984c909e345ea:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzk2YzM4ZmY2M2U3ZTM5OWY1M2Q1MTliZDcwYTNlZjU3YzYzZmNkZmRiMjU1NTk0ZDA1OTg0YzkwOWUzNDVlYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzk2YzM4ZmY2M2U3ZTM5OWY1M2Q1MTliZDcwYTNlZjU3YzYzZmNkZmRiMjU1NTk0ZDA1OTg0YzkwOWUzNDVlYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODAxMDQ2ZDE1ZmFlYzAxMDQ2MDQxMzEzYjg1ZjgyMmMxMjI2MDlmMGQ2ZWNjYjY2NGIxMDQxMzZmMDZmZWE4MiJ9"
+        },
+        {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:4898746e48c5ec7261fbdf96f33e4f08fd466976656bfd698d21f05c91fc1233"
+          "version": "repo-file-v1:sha256:fed59a513cbbafcd54680839450e9a6016100a577e16a6a809e558dc5c6622e9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.h",
+          "version": "repo-file-v1:sha256:a670edfb36607768fdcf69ceb1fffbf44c3f30ff6ece257ae4e23bf0081991d9"
         }
       ]
     },
@@ -83,7 +103,7 @@
       "statement": "CycleToggle strips ride the node header as hidden children (header row right of the mode bar, y=23 h=22, supply wraps to y=45 h=18 on narrow widths) with hidden-by-default lifecycle per the EchoBoost no-leak precedent (refreshModeLine's echoBoost branch owns the members, NodeView.cpp:696-704); the node mode line reads 'Clip · Supply' routed through the same mirrored swap tables as the gallery tile, and selftest child walks filter by isVisible(). The 2026-12-09 Studio Compressor None/Stan/HQ cycle occupies the same header band via its refreshModeLine branch (uniform cells, Stan default, identity writes to studioCompressorLatencyMode), with the GR meter bar (GrMeter.h) right-aligned in the same band and tapA bounds kept inside the header band so the two never overlap.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L696-L704",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L803-L811",
           "version": "repo-lines-v1:sha256:1a3827456b47f37e9620a1bfd1ebe5df43ccb64a90b19491617cfa69ed01b253:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhmNWM3YTc2MTE1N2YzZGEzYjRjYTllMGQ4ZGY3MDRjZjY0MDE3Nzc1Yzg5YTdhZjk4MWM3OWNjNGNjYTc3MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmU3M2RmZGM1ZjQ1NTdhOWNlOGM5MzBlYzExOWQ1NjliMTVmNWUxZjc5YjFiOTYxNGEwOGNmNmNhYzc1NmI2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTVjNjM4NDYyNzAwMTQ0ZWQ1MzlkODU0MzIzMmE2NTYzZDE4ZTliMDcwODlhZmYzODQ1Yzg2MTNjYWJiODE2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODliZTNlNmM0NWM3M2M3NDZiMGUxZDJhOGVlNjVkMTk0YmIzYTY3YzdiNzUxN2YxZjVkNzQzMmU0NDk2NzNmZiJ9"
         },
         {
@@ -99,10 +119,62 @@
           "version": "repo-file-v1:sha256:ca97aa933b37a9a31690ac9e1352a6623e3af0f717ad41ccb1e5ad036d7eaa68"
         }
       ]
+    },
+    {
+      "id": "claim_afd8c1c1d8e44641b8134c65c4287f1a",
+      "statement": "Preset-bar architecture (2026-12-15): every preset-capable kind shows four header buttons (presetB/presetNameB/savePresetB/deletePresetB) hidden by default (no-leak rule). The reveal law: refreshModeLine (NodeView.cpp:1804) runs TWO if-chains; the second chain's list (:2586-2588 — retroreverb, studioreverb, rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo) reveals the bar; kinds with their own reveal branch (tapeEcho :2192-2201, updatePresetButtons :2201) reveal it there. The historical squash (first-chain reveal re-hidden by the final else) is fixed — the else no longer hides the bar. layoutStripKnobs bar shifts: rackreverb +2×44+6; juneChorus +2×44+6, bbdChorus +44+6, bbdDelay +3×44+6 (:3384-3389). tapeEcho keeps its PP toggle REMOVED (e88b6ab0) with the five routing toggles wrapped to header row 2 (y=45, 44×18 cells, :3411-3416 + :3560-3566) per user product decision. Verification standard: real-app UiTestbed --capture under xvfb — TileShot strip PNGs never paint preset buttons for any kind; the five pins (SelfTests.cpp:5823/:5884/:5930/:5973/:6026) were each proven to FAIL pre-fix.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L5823-L6026",
+          "version": "repo-lines-v1:sha256:e8785c8a0f21bdf6db3b32b824fb743553f842f4f2c5675640bea2d1a73e884a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjA0LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJjNjRhNWVhMzQ3YTc3NjgzNGViMDExN2MzZTRmMDgwMThlMGVjZGRhNjkyYWVhODIyMDNkZjdhYTFmZTQzM2NmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyMGI0NzdkZTk0MzE5ODNjNjFiYzA0MmUyMmMxOWJhODg0NWIyY2FiN2YzMDUyZGMyZGRjMzU1N2NiYjcwMmE0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1ZTM0OTQxOTg2YzllMzJjZDU0ODM4Y2RkMDRmMGMxMTg3MWQ1MDA0Nzk4MDg3YTM2OGUzMDRlOTY2YmU3MTMwIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NzQ3MjBhZjYzNjg3ZjYwYWJkNTA1ZTk5OGMxZTY3N2E1MjgzZWJkMjc2MWYwOWQ2ZTQwZWEyNmQwOGYxNmE0In0"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2192-L2201",
+          "version": "repo-lines-v1:sha256:b84107c6eded1ed6c893739ec8aa0c79ac24a4c605a821ae1458ea322bfbf70c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI5YWMyZWYyZGY1NDNlODRjNDk0N2FmNWVmMzUwOTFiOWY0NDlhNmUxYjQ4MWYxZjg5NjViZDM3YjkxZTkzMzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUwZWJkY2U0ZTJhYzc3ZDYxOWQ2YTU0ZDk4NWQ2NzAzNWJlOGMzNjVmOTVjMmJlZWJkODBmNWIwMzhjNzc3NzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQyYWZhMjM2YzM2MzdjYzRmMTRhYTJjYzYxNzRjOGQzMWRlZDZkNTI1NmI3ODMwYmE4YTM2NjMyNWNjYmRmMzgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNkNTg0NDZmY2Q0YzUzNzIwMmEzY2IwNmVmZDVlYjU5NjlkYTk1YmY4NGJkMjBjOTQ1NjgzMzVmMjM1OTliNjgifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2586-L2606",
+          "version": "repo-lines-v1:sha256:b43cd3c138f6628718b0c1f792d42474b6eef4b90d1d0144b50aa7aea217d751:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNTg5OWI1MjViNGU3NWExYWZhZmRhNDg2NDQ5YTkwOWMzNzZhY2NmYjg0MmZlNzIwOWI0ZTYyMDIwYzg3NmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YmJkZTQ1OTMwMWMyMDRiMzRiNTQ1Mzg4MTI3ZjQzNTdlMmEyZDlmMDk2ODUyMjY4Yjg2Y2E2YThkNWIwZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MjA3NjE1Mzg0ZDJlOWE5NmM5NDJjMDZhYTRkZWZmYWQ4NTU1YmYyMjNkNmI1MmQ2NDQ4MGM4NTkzMjM2NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxMzY3NzQ4NTkzYzA3YzBiZjUwMDE3OTczNjlmZWFlN2QwN2Q4ODAwZDVhNGZmYTNkMTZmMWRiODhkZmZiOTMifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3384-L3389",
+          "version": "repo-lines-v1:sha256:209722af103bca073b12878a47c890acd50a9cdd1a8e6bfa002ca237173ddaad:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGM3M2YwYTY5NTU0YTA4MjRhMzYxMTJhZDI4NDdiYzg5NDdjMmQ3ZDYwZmFkNTA1NDM3MDRkOTQ4MGNkY2YyOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzAyNzY4ZDA0ZWVhNzc1MzI4ZjdhYmI5ZDAzYmNiNTA2N2FlMmY2MDRmZDY1MWMxYzM5YzRlYzE0MTFkMjA2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDYzNmQxMDkyZDIxMzZiMDhhMTMwNDRkNjA0MWFhODA3OWEyNjgyN2Q4YzYyOWYwNWEwMmUzODE5OWUzMWUwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWEyODg2YTA4MzZmZDY3ZTNhYTNiZTZiYzZmMmVmYmFjNTdjZDA4NWIzNjk3NmUzMTM1ZWE3NjQ2NTgxYjFiMiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3411-L3416",
+          "version": "repo-lines-v1:sha256:b62f9218edce11ab2bcd8d2a729d154e1173b5e1bc4683dcd7777b5c997912a4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTRjOTAxYjIwMzQ2ZWI2ODUxYmFhMGJlYWUxMzBlOTdlYTBiNDFmNzI3ZTRjNmEyY2Y3YTVhNGE3ZjBmYTNmYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRkZjQ4YWNhNGI5NGUwZDRiNjE3NWQyMWQ0MzY2ZWI5NWJiMTEyYWUyODcxNzBkMzExZmQ2ZTk4ZDI5YjhlOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTRjZjk2Yzg5YjEzMTMxNmFjNTI3MmVlYWRkMWFkNDBjMGRhMWMyNjI2MGUzNWVjZjFlYmE2N2MzY2FmYzhhYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDAxYzg1MDA1ZGU3NzYzODA1NDk2ZDVmY2JmZmMzYTliNjBmMmY4YzJjZTg2NTRhZDNlNDVlMjA0ZjI2NGZmZCJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3560-L3566",
+          "version": "repo-lines-v1:sha256:3dfa348842eee5177191d3425fba200d2bf063d1545e59bd6817e08a985fd926:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjVkNWIwMGEwZmQwYWEyMjc5ODEzNzc5MDQ0MmY0MmViZWI3MTEzZjAyNjhkNzQwZmMyYzQwZTJhYzJhNmU1NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzdjYjc0MGIxNDBjZWMxYWMzMjFlMDQ5YjI5OGI5OWRiZTcwZWE4Njc2MzI2N2U1ODAyNjQ5ZjE2YWM5YjAwOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTc1MzZmMzExMDUzMThlNjNhMmQ1YzY0NjMzZjFkZWVmYWFiYmI3OWQzYzMxYWY2MmZmNmNkMDVmYzM3MDE1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzhjNGUyY2JhZjA3YTZmZmFhMmI2YjNkYTkzZjMwZGZiM2RlMTE1OWMzNGI5MWJhMTAxZWVhYThhMTUxMDE1NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_b20be94cb8d14f62a16ca9a97f43515f",
+      "statement": "AmpTremolo strip integration (2026-12-15): Style rides the mode menu, not a knob — the modeTable entry (NodeView.cpp:4197-4203) names the three styles via scales::ampTremoloStyle().format(m/(kNumStyles-1)) and rides openModeMenu (:4207). No entry re-seed: the engine crossfades style switches (kStyleCrossfadeS = 0.070, AmpTremolo.h:112), so there is no latch and no ProcessorChain mode-setter re-seed interaction — the menu pick goes straight to the style param. The preset bar rides the second-chain reveal list (:2586-2588) with an unshifted knob bar (no header toggles on this strip).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/amptremolo/AmpTremolo.h#L112-L112",
+          "version": "repo-lines-v1:sha256:c029d4056aef8a5b5448fc8f9971a86f943636f28dfe5e06f4ab021dbff588d5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzAyOWQ0MDU2YWVmOGE1YjU0NDhmYzhmOTk3MWE4NmY5NDM2MzZmMjhkZmU1ZTA2ZjRhYjAyMWRiZmY1ODhkNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzAyOWQ0MDU2YWVmOGE1YjU0NDhmYzhmOTk3MWE4NmY5NDM2MzZmMjhkZmU1ZTA2ZjRhYjAyMWRiZmY1ODhkNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmY2OGU2MzU0Y2Y5ODVhYjU5YTNkMDhhZTExM2Y3OTEwMTA3YTcxYzUwOTcxMGU4NzgyYzc5YTY0Y2M5MDlhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWVmY2NhNzU2NzA1ZDNlODRlMDg4NDFjZTNmYWY1NDFjNjI1ZmU1OWY2NDk4ZWFiZDIwMTUwNTNmMWQ0NDhjMCJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2586-L2606",
+          "version": "repo-lines-v1:sha256:b43cd3c138f6628718b0c1f792d42474b6eef4b90d1d0144b50aa7aea217d751:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNTg5OWI1MjViNGU3NWExYWZhZmRhNDg2NDQ5YTkwOWMzNzZhY2NmYjg0MmZlNzIwOWI0ZTYyMDIwYzg3NmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA0YmJkZTQ1OTMwMWMyMDRiMzRiNTQ1Mzg4MTI3ZjQzNTdlMmEyZDlmMDk2ODUyMjY4Yjg2Y2E2YThkNWIwZDIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MjA3NjE1Mzg0ZDJlOWE5NmM5NDJjMDZhYTRkZWZmYWQ4NTU1YmYyMjNkNmI1MmQ2NDQ4MGM4NTkzMjM2NmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxMzY3NzQ4NTkzYzA3YzBiZjUwMDE3OTczNjlmZWFlN2QwN2Q4ODAwZDVhNGZmYTNkMTZmMWRiODhkZmZiOTMifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4197-L4203",
+          "version": "repo-lines-v1:sha256:27104fcab11913e589588db6572f5818b8535be7163630342c17fcad6831afce:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGRlZDRlMDgzMjEyNmFlMWQ3MDExNDgzYTAyY2IwZGI4OTQyZmMyMjdlODMxZTkyOTM1Y2MwNmYwN2JiNGRkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjYzNjIxYmY0MjA0Y2M1ZTI3ZDZmNWI4NDJjZTQ4OTMzNDZiNTg5ZGEyZThiYTA4ZDlkNTYzMDc5ZmQ1NjNkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDUzZGNjYWY2MGVmNmM3YjI2ZmVmYjRkZTA1ZmZhZjdkMDg1MjYxM2E2Nzc4N2UwZjlkZDgyMTA1MTZjNmNlMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlhYmEyOTJkYTkwZmU1ZTM2NjljOWExMDY4NTY4NzQ2ODZlMzE2OWNjMWI0ZDYzNzYyOWE2NDE1MGU3MWJkYSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4207-L4207",
+          "version": "repo-lines-v1:sha256:08100b7c7606ca3bbc77b1ecf9c17bc5fb4fbfb4c23b6d33e2005fc7518c6967:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDgxMDBiN2M3NjA2Y2EzYmJjNzdiMWVjZjljMTdiYzVmYjRmYmZiNGMyM2I2ZDMzZTIwMDVmYzc1MThjNjk2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDgxMDBiN2M3NjA2Y2EzYmJjNzdiMWVjZjljMTdiYzVmYjRmYmZiNGMyM2I2ZDMzZTIwMDVmYzc1MThjNjk2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDlhYmEyOTJkYTkwZmU1ZTM2NjljOWExMDY4NTY4NzQ2ODZlMzE2OWNjMWI0ZDYzNzYyOWE2NDE1MGU3MWJkYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjBiNjY1NjJhN2Q3ZGE2NDY3NDI1OThiMTIyZWM5ZWM2ZmM4OTVmZjVhNzBjZDE3ZmJlYzdiNDY5MTJhMDkyYSJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-15T15:22:43.102Z"
   }
 }

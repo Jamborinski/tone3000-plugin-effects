@@ -1,18 +1,18 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 28 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 29 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
+generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T18:43:16.058Z
+    at: 2026-12-15T15:22:43.102Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-390a91d8a8e804df9064d506
-    resource: repo://plugin/include/effects/bbdchorus/BbdChorus.h
+  - id: openwiki-source-6f913a0b436598a64ba8b5e5
+    resource: repo://plugin/include/effects/amptremolo/AmpTremolo.h
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-55cca1862380beb1c0358b46
@@ -37,6 +37,12 @@ sources:
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-0490e4977561f96691e5608f
+    resource: repo://plugin/ui/core/AddMenuCategories.h
+  - id: openwiki-source-91b4ff9757dfba3f149ba6d5
+    resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
@@ -45,26 +51,46 @@ sources:
 
 # Effects systems map
 
-The **28 EffectKinds**, their families, engine directories, and wiki
+The **29 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:53`:
+`plugin/include/ChainBlock.h:58`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
-  RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost };
+  RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
+  AmpTremolo };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. Every kind has an engine directory under
-`plugin/include/effects/` (e.g. `studio_delay/`, `bbdchorus/`,
-`rackdelay/`, `tremolo/`, `overdrive/`).
+never reorders. New kinds are APPENDED AT THE END: `AmpTremolo` (2026-12-15,
+kind string `"ampTremolo"` in both map directions) is the newest tail entry.
+Every kind has an engine directory under `plugin/include/effects/`
+(e.g. `studio_delay/`, `bbdchorus/`, `rackdelay/`, `tremolo/`,
+`overdrive/`, `amptremolo/` — header-only).
+
+**Dispatch law (the fallback trap):** the process dispatch in
+`plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
+engine (`block->tremolo.process(buffer)`). Every kind — new ones
+included — needs an explicit `else if (block->effectKind == …)` branch
+BEFORE that fallback; `AmpTremolo` rides at `Processor.cpp:1977-1978`
+(between Volume and the fallback), with its `prepare` at `:869`. A new kind
+without an explicit branch silently renders through Tremolo.
+
+**Add-menu law:** both add menus build from ONE shared table
+(`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
+Reverb, Modulation, Dynamics, Drive, Amp) holding 30 leaves: the 29
+EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
+`EffectKind`). A kind missing from every category is not addable; the
+UiTestbed inventory pins assert the counts per category
+(`{2, 5, 7, 7, 3, 4, 2}`, Modulation now 7 with Amp Tremolo reusing the
+Tremolo add-help key).
 
 ## Delay family
 
@@ -86,6 +112,7 @@ never reorders. Every kind has an engine directory under
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
 | Tremolo | `tremolo/` | documented via this map + source (`effects/tremolo/`) |
+| AmpTremolo | `amptremolo/` (header-only; vintage tube-amp tremolo — Optical/Bias/Harmonic styles) | [amp-tremolo](amp-tremolo.md) |
 
 ## Compression family
 

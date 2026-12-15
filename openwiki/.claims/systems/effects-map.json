@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:38e16f83b67acf65ef1e82045e7d6cee9a6ea1db7f3b1661fa2b355f29c90617",
+  "pageVersion": "sha256:0d4c310f91a7e6c550d2207e36728d27f199759951513a88e6307d02ecdc7eff",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
@@ -18,15 +18,15 @@
     },
     {
       "id": "claim_824a92b1485f496196a5e34d204553b9",
-      "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; Tremolo (effects/tremolo/) is documented via the map + source.",
+      "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; Tremolo (effects/tremolo/) is documented via the map + source; AmpTremolo (amptremolo/, header-only engine) is promoted to its own dedicated page (amp-tremolo.md — three vintage tube-amp tremolo styles Optical/Bias/Harmonic with the display-only rename law; added 2026-12-15).",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a22616461522150673e923e7bf40c524fd135f0d52ef75857961149c8313bb08"
+          "version": "repo-file-v1:sha256:89791f21679d30fef2e9dd9cc631c39bf143183cc6e9490425aa1bdb50e25f3b"
         },
         {
-          "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
-          "version": "repo-file-v1:sha256:f70c113ccdc8ed06b4a4c7517968edfe6ef1c44300818363cba40e10ec3252a5"
+          "resource": "repo://plugin/include/effects/amptremolo/AmpTremolo.h",
+          "version": "repo-file-v1:sha256:9fdf63ffeb273182ad1e30c34fd019cdcaf12b33ce8d04b014b25876a8dbfceb"
         }
       ]
     },
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a22616461522150673e923e7bf40c524fd135f0d52ef75857961149c8313bb08"
+          "version": "repo-file-v1:sha256:89791f21679d30fef2e9dd9cc631c39bf143183cc6e9490425aa1bdb50e25f3b"
         },
         {
           "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:12cf84106f42a14ec9237689ea5568e0b9a17ca557f6f0a7af49904fd60223c5"
+          "version": "repo-file-v1:sha256:fed59a513cbbafcd54680839450e9a6016100a577e16a6a809e558dc5c6622e9"
         }
       ]
     },
@@ -84,17 +84,17 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:12cf84106f42a14ec9237689ea5568e0b9a17ca557f6f0a7af49904fd60223c5"
+          "version": "repo-file-v1:sha256:fed59a513cbbafcd54680839450e9a6016100a577e16a6a809e558dc5c6622e9"
         }
       ]
     },
     {
       "id": "claim_e16512dba3584a7faefe5e5fb82c2407",
-      "statement": "The EffectKind enum is the persistence contract and never reorders; as of the drive wave it holds 28 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost appended at the tail (ChainBlock.h), each with an engine directory under plugin/include/effects/ and a gallery title entry via tileTitleForKind().",
+      "statement": "The EffectKind enum is the persistence contract and never reorders; as of 2026-12-15 it holds 29 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost, and AmpTremolo (kind string \"ampTremolo\", both map directions) appended at the tail (ChainBlock.h:58) — each with an engine directory under plugin/include/effects/ (AmpTremolo's engine is header-only: plugin/include/effects/amptremolo/AmpTremolo.h, member at ChainBlock.h:2088) and a gallery title entry via tileTitleForKind(). New kinds are APPENDED at the end, never inserted.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a22616461522150673e923e7bf40c524fd135f0d52ef75857961149c8313bb08"
+          "resource": "repo://plugin/include/ChainBlock.h#L58-L58",
+          "version": "repo-lines-v1:sha256:6b84f7d2a871ff59e3de43cf92f6e6d42732f4856227a91d875a3a95a5ef26f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI4NGY3ZDJhODcxZmY1OWUzZGU0M2NmOTJmNmU2ZDQyNzMyZjQ4NTYyMjdhOTFkODc1YTNhOTVhNWVmMjZmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI4NGY3ZDJhODcxZmY1OWUzZGU0M2NmOTJmNmU2ZDQyNzMyZjQ4NTYyMjdhOTFkODc1YTNhOTVhNWVmMjZmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
           "resource": "repo://plugin/include/effects/imperator/Imperator.h",
@@ -112,11 +112,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:c04eea55b7fc6699e4ebaa42b88d15aedbf8f69aef92fd4a4295534528ccc29a"
+          "version": "repo-file-v1:sha256:39bae8e3c8f2abd25074a56f86ed62f09772cfe4e4b7f214d0422463bd6ac4f1"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:12cf84106f42a14ec9237689ea5568e0b9a17ca557f6f0a7af49904fd60223c5"
+          "version": "repo-file-v1:sha256:fed59a513cbbafcd54680839450e9a6016100a577e16a6a809e558dc5c6622e9"
         }
       ]
     },
@@ -133,10 +133,46 @@
           "version": "repo-file-v1:sha256:9e7aa79215bcee63de44825d7c9c9b070db66430389830d2b970f37a6b5931e8"
         }
       ]
+    },
+    {
+      "id": "claim_6014bf25ba31444aa210ca05a57e2605",
+      "statement": "The process dispatch in Processor.cpp ends in a bare else that runs the Tremolo engine (block->tremolo.process(buffer)) — every kind, new ones included, needs an explicit else-if branch BEFORE that fallback. AmpTremolo rides at Processor.cpp:1977-1978 (between Volume and the fallback) with its prepare call at :869 in prepareChain; a new kind without an explicit branch silently renders through Tremolo.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L1977-L1981",
+          "version": "repo-lines-v1:sha256:3ebac45194b80030c79fd833fb80b7f6e22fb4a17e8d4271535483364f0b4f85:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRiYmJmODlhNmMxODU1YWY1YWVlM2M0MDI4OGU2MjY1M2RhYTlhZGQ1MGNiMDY1OGMyYmFmYjdiMjE5YTNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjIzOTI1MDM1NDAyMzk1MTVmYjdjZTdjMDRmZmE4NmE4YTMyNDg2ZDJkOTIwZmZkY2FiMTliZTUyNDIyMjhlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDhkNDU2ZWY3ZjUxZGRmYzYxZDIyYWE0Y2RjOWY5NTIyM2EzNTc2MmNmZDMyOGNhMGIyNDNkNmFmZTY4Y2YzMCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L868-L870",
+          "version": "repo-lines-v1:sha256:ab68c18d65cbd030c29b40e191f2fd3706d2b512d247d66c089581951c83da74:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTE4MmQxZGE4NDU1MzA1MDQwODU3MTUyYmMyMWE0MWQ3ZDlmODc4YTUxZThiOTJiNGM1YjkxZmM3Njk0ZjZlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRkZDk4YzJlODFjNmUzNDQ2ZTZkNDdlNDUwMzhiMjAzNzUwMjA4MWQyYjMwMDhkODk2YmI0ZGVlZjZmZDA1MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjljOWZjM2Y4NDFiN2EwZmI0NmU3ZjU0MTZiYWI0ZGRiMTg4NjRkYmQ2YTUxMjNiNmQ4YWE4ODEzYTAyM2RiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGNhNzdjMmQ5MzY1ZjYyYjA0MTU4N2ZjYzcxMTAxNWEyODliZDkwODM0Mjk0NTMyZTM3NGZiNDY2NmMyOTdiNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_03cee1adfcc343c88231512af6cbb1c3",
+      "statement": "Both add menus build from ONE shared table (AddMenuCategories.h effectMenuCategories() — seven categories: Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); a kind missing from every category is not addable. The menu carries 30 leaves: the 29 EffectKinds plus the NAM Amp tile (a ChainBlockType surface, not an EffectKind). Modulation holds 7 entries with AmpTremolo reusing the Tremolo add-help key (no dedicated copy yet); the UiTestbed inventory pins assert the per-category counts {2,5,7,7,3,4,2} for both the gallery and node-view menus (SelfTests.cpp:1293/:1340/:1374).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h#L31-L56",
+          "version": "repo-lines-v1:sha256:16f3bee265dd4a0b7d5f116480779d328c5fc44ec152fb7ef8605f0bef9af55c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwYzY2YzMzOTIyZDM3ZDk4NzMyYTU5ZGQzNTZmOWM4OWYwZTc5NzFlYWE0MTNkNmMwMWI3NmU5Y2FmYjM4OGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYzYjBkN2U0NWI1ZDNlZmQ5YjRlZDAwZjQ2YzRlNTJmZjFhNWY0ZDA4MmNjMDdmNTQ5NTg2ZTE1MWJkNGI1YzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyYjU2ZDRiZjdhMjZiOGU1ZGM5ZjBkM2RiNjY3NjU0NWIwMzI2ZjliOWY4ODYwYmM5MTgxNmI4ZTZiNDRkNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNiMTVjM2JhNzQ2YTdjMjZmNDkxYjUyZTJlZGRkYmQ0M2E1OWMwYjEwZjVjZDI1NjJiYTg3MjU0NTU0NzE2ZjIifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1293-L1294",
+          "version": "repo-lines-v1:sha256:ae03b65715947c667db19223185d84bba5659409ddc533375d1d11f6bf9ffc95:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWNiMzkxOWU5NjFmNzJiNTg0MDliNWYwZTZiYTEwYWU0ODYzM2E2YjQxMDE4ZTJkYWNjMWE3YzExOTI0ZGRlNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjljYTg5MWJmZjdhYzFmN2NlYWFlNDBlZjA1MTA2NmJlOWVmZTQ3YjRlNDI4MWU4NmMzMTliZTJjNTVlYmNlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDdjNjY2MDIyYzcyNDk4OTgzNWI4ZmM4Mjc5NDYyZTlhNWFlZmZiYzg2YWYzNTk0ZWNjMzk3OTZhMWE1ZmFhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTBhYWU0YjIwN2YwMjA5OGFlZTliMDlhMGY2MGM4YjVlNGY3Njc3Yjk0MzEyZWRiNDkyNmVkYzA4NGNmNTE0ZCJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1340-L1341",
+          "version": "repo-lines-v1:sha256:22d7640f89c291cf52fee74a686533b1d4b036d17963b5a2c57a1c53b3d65ac1:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTE3MDU3Mzk5NTVmYzMzZWI1MjZmODQ2MTlhYzdkMGU2MzE5ZjlkMjY4MDI4YzBiOGE5NTc5MzM4ZmNjYWJiNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDA1MjM2N2QyYTY0NTI2ZWMyOTQ5OWEyMjAxZjVkZWQxMjQ3Nzg4MzA5M2ExZjQzNTQ5NTI3YWRjMzViNWI0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTBlY2VlY2RkNzUzMGNlODU3MDg4NjU3YmE4NTg1MmZlNzliZjlhYTU5MGQ0ZjhmYzgyNjFlY2ZlMjE2NmM0NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2U3NjhhODBkMTdmNWNjNDY4YTU1MjU0M2E5OTEwNDI5OTY1MzI0YmE0YzEwMGIxNGM1YmEyMmU3OGJiMzhmMyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1374-L1375",
+          "version": "repo-lines-v1:sha256:b3870f945d37bde21bd71af422409be253d6d0ed2c65b8896e645a13ed656ab5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDU5OWZjMjQwMmI3OTE5Y2FmY2FmZmMwNjZmODBlMGRkNWNhMDBhODhjODI1MmJkNjEzZDA0MmRkMGM2NmIzZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjljYTg5MWJmZjdhYzFmN2NlYWFlNDBlZjA1MTA2NmJlOWVmZTQ3YjRlNDI4MWU4NmMzMTliZTJjNTVlYmNlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmRiOWY0ZmVjODAxNDQ2M2U3MTQ5ZTY2NDU5MDlmYWExOGI2MDYxYTQ5N2Q5N2E1YmVkMzlmNjg3MmYyYjc1NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2JjM2Q1ZDM1ODc0YWY4ZTk0MmMxMTQzMzVhZTllYzJhN2YzNjY4YjVjZjNlNjQyMjY5YWM1NzhjYzkzODYyOCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-13T18:43:16.058Z"
+    "at": "2026-12-15T15:22:43.102Z"
   }
 }

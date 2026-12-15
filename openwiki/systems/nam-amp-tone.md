@@ -1,11 +1,13 @@
 ---
 type: "Reference"
 title: "NAM engine & amp tone"
+description: "NAM integration and the amp/capture workflow: .nam/.wav/.IR local and catalog loading, baked-latency/polarity compensation, load robustness, the local-load routing guards (species guard, swapTone EFFECT reject, picker filter, species-aware gear gate), and the amphead power-tone law."
+tags: [nam, tone-loading, routing-guards, amphead, ir]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-15T15:22:43.102Z
 sources:
   - id: openwiki-source-467ec9851958d7f76fab3f7e
     resource: repo://plugin/CMakeLists.txt
@@ -25,6 +27,14 @@ sources:
     resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-8a517d0ba4e262c409b9866c
     resource: repo://plugin/src/ProcessorModelLoader.cpp
+  - id: openwiki-source-c96a47e9af78c77dd61f45e1
+    resource: repo://plugin/ui/services/LocalFiles.cpp
+  - id: openwiki-source-043c28895cdfdf2ef3d113e7
+    resource: repo://plugin/ui/services/LocalFiles.h
+  - id: openwiki-source-e2510e2713f2cff0caa61099
+    resource: repo://plugin/ui/services/ToneIdentity.cpp
+  - id: openwiki-source-89d86f0570b08befb438b56a
+    resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
   - id: openwiki-source-e66bd5793d4ef634d4a6836a
@@ -33,6 +43,8 @@ sources:
     resource: repo://test/files/testamp-c2.nam
   - id: openwiki-source-837634a5d74ac9caf5504416
     resource: repo://test/src/amphead_power_tone_tests.cpp
+  - id: openwiki-source-3d2ae1878982614a2c857f42
+    resource: repo://test/src/local_load_tests.cpp
   - id: openwiki-source-7a66794872a797721d38dd57
     resource: repo://test/src/nam_baked_latency_tests.cpp
   - id: openwiki-source-44ec5e6927af15bc1050df5d
@@ -43,10 +55,10 @@ sources:
 
 Neural Amp Modeler integration and the amp/capture workflow: how `.nam`
 captures load, where they sit in a chain, the baked-latency/polarity
-compensation applied at load, load-robustness machinery, the amphead
-power-tone law, and the in-tree dependency policy that keeps them working.
-Tonestack fidelity details live on the dedicated
-[amphead-tonestack](amphead-tonestack.md) page.
+compensation applied at load, load-robustness machinery, the local-load
+routing guards, the amphead power-tone law, and the in-tree dependency
+policy that keeps them working. Tonestack fidelity details live on the
+dedicated [amphead-tonestack](amphead-tonestack.md) page.
 
 ## What the product does (README)
 
@@ -80,6 +92,56 @@ repopulates them, so the build consumes exactly what's in-tree.
   (`nam::a2::is_a2_shape(modelJson["config"], &channels)`,
   :142) and `metadata.gear_type` for the UI glyph (:189-196) — never
   overriding what the audio file actually contains.
+
+## Local-load routing guards (2026-12-15)
+
+The bug class these guards close (user report): a `.wav` picked through a
+NAM block's own "Load NAM..." dialog silently retyped the block into a
+speaker/IR block. The **classification law**: NAM-vs-IR is decided
+ENTIRELY by file extension at stash time — the first stashed URL is tested
+with `model_url.endsWithIgnoreCase(".nam")`
+(`plugin/src/ProcessorModelLoader.cpp:581`) — which names the tone JSON's
+`format` field. There is no `EffectKind` "NAM": tone targets are
+`ChainBlockType::{NAM, NAM_AMP, IR, INSERT, EFFECT}`
+(`plugin/include/ChainBlock.h:54`).
+
+1. **Species guard** (`finishLocalToneLoad`,
+   `plugin/src/ProcessorModelLoader.cpp:582-596`): when the stash names a
+   non-`.nam` file and the target is `NAM_AMP`, the load is REFUSED with
+   the toast "NAM Amp block — choose a .nam model file" and the block is
+   left untouched. The folder route funnels through the same check, so a
+   wav-majority folder aimed at a NAM Amp block fails identically. Plain
+   tone tiles keep the documented swap-in-place contract in BOTH
+   directions (a NAM file into a NAM Amp block stays NAM Amp; an IR into a
+   plain NAM tile still swaps — `DropOnExistingToneBlockSwapsInPlace`,
+   `test/src/local_load_tests.cpp:82`).
+2. **`swapTone` never retypes EFFECT blocks**
+   (`plugin/src/ProcessorChain.cpp:1094-1108`): a swap into an
+   INSERT/EFFECT target returns false, and callers fall through to
+   `loadTone` — the tone still lands, as its own new block (the documented
+   behaviour for a stale/absent target too). An effect's identity IS its
+   kind.
+3. **Picker filter**: `LocalFiles::pick` takes an optional `fileFilter`
+   (`plugin/ui/services/LocalFiles.h:30-34`, default `"*.nam;*.wav"`;
+   plumbed at `plugin/ui/services/LocalFiles.cpp:20,35,42` — folder
+   selection keeps `"*"`, the species guard covers the folder route). The
+   strip's "Load NAM..." passes `"*.nam"` only (`NodeView::startNamLoader`,
+   `plugin/ui/views/nodeview/NodeView.cpp:5816-5823`; dispatch `:5861`).
+4. **Species-aware gear gate**: the ToneIdentity content-hash inference
+   never crosses a named species disagreement — a "nam" block never adopts
+   speaker-side gears (cab/space), an "ir" block never wears a capture-side
+   gear (`plugin/ui/services/ToneIdentity.cpp:15-45`; "outboard" and
+   "experimental" name no species and stay allowed on both sides).
+
+**Known residual:** `beginAudition` (`plugin/src/ProcessorChain.cpp:1148`+)
+still retone-guards nothing on the separate audition path — tracked in the
+backlog (EFFECT-target guard for audition).
+
+**Pins** (`test/src/local_load_tests.cpp`, each proven to FAIL against the
+pre-fix state before counting as evidence): T1
+`NamFileIntoNamAmpBlockStaysNam` (`:519`), T2
+`WaveFileIntoNamAmpBlockRefused` (`:540`), T3 `EffectBlockNeverRetoned`
+(`:568`), T4 `FolderMajorityMismatchRefused` (`:610`).
 
 ## Baked-latency & polarity compensation (Q-F1)
 

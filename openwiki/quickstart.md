@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
+generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T18:43:16.058Z
+    at: 2026-12-15T15:22:43.102Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -31,8 +31,9 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**28 EffectKinds**,
-`plugin/include/ChainBlock.h:57`) with a native JUCE UI. Attributions for
+alongside a built-in effects suite (**29 EffectKinds**,
+`plugin/include/ChainBlock.h:58` — AmpTremolo appended 2026-12-15) with a
+native JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
 ## Navigate
@@ -49,7 +50,14 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   questions start at ocean-reverb** (the six-mode system — Hall/Tape/
   Gated/Shimmer/Surf/Swell (display names; enums kSpringBed/kTankBed and
   indices 4/5 unchanged) — on a 16-line Hadamard FDN wash;
-  one factory preset per mode). The NAM/amp
+  one factory preset per mode). **Amp Tremolo
+  questions start at amp-tremolo** (the three-style vintage tube-amp
+  tremolo system — Blackface optical / Tweed bias-vary / Brownface
+  harmonic; engine DSP, LFO laws, depth-0 pass-through, and style
+  crossfade); its kind-registry entry lives on effects-map, its preset
+  wiring and the preset-bar reveal law on presets-persistence +
+  ui/node-view, NAM/IR local-load routing guards on nam-amp-tone, and its
+  testbed pins / gate coverage on ui-testbed. The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
   and **amphead-tonestack** (closed-form circuit models, noon-relative

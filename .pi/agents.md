@@ -134,3 +134,10 @@
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
 See .pi/lessons.md for 168 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+
+## Session lessons (2026-12-15 amp-tremolo wave)
+- **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
+- **Preset-bar reveal law:** refreshModeLine's TWO if-chains — the second chain's list reveals the bar; the first-chain reveal was squashed by the final else (fixed). TileShot never paints preset buttons → real-app `UiTestbed --capture` is the standard (.pi/lessons.md 2026-12-15 07:39).
+- **New-kind preset wiring = 4 places:** presetCapture + presetFactoryTable (zero-seed, all params, real units) + reveal branch + verbatim-rows law test (.pi/lessons.md 2026-12-15 07:39).
+- **UiTestbed pins are outside test-dsp.sh/CI** — they drift silently; run them explicitly after UI waves (.pi/lessons.md 2026-12-15 07:39).
+- **prepare() resets DSP state, never param identity** (the restore funnel pushes before prepare) (.pi/lessons.md 2026-12-15 07:39).

@@ -1,18 +1,26 @@
 ---
 type: "Reference"
 title: "Node View"
+description: "Node-view strip layouts, mode menus, the preset-bar reveal law (two refreshModeLine chains), layoutStripKnobs bar shifts, tapeEcho's row-2 toggle wrap, and the AmpTremolo strip integration — with the real-app capture verification standard."
+tags: [node-view, strip-layout, mode-menu, preset-bar, nodeview]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-12T19:16:20.376Z" }
+generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-15T15:22:43.102Z
 sources:
+  - id: openwiki-source-6f913a0b436598a64ba8b5e5
+    resource: repo://plugin/include/effects/amptremolo/AmpTremolo.h
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
+  - id: openwiki-source-91b4ff9757dfba3f149ba6d5
+    resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-258d4da2ad020fdc40f98700
+    resource: repo://plugin/ui/views/nodeview/NodeView.h
   - id: openwiki-source-e98c442748e0eb2d6b06ec02
     resource: repo://plugin/ui/views/nodeview/StudioCompKnobSpecs.h
   - id: openwiki-source-fd75a3058aa51eb11f055ab2
@@ -56,12 +64,12 @@ the dead code — specs track live controls only.
 | Effect | Layout |
 |---|---|
 | Studio Delay | **21 slots, perRow 11** |
-| RackReverb / RackDelay | **18-knob 2×9** (`srStrip` band condition must include the effect kind — family: springReverb / oceanReverb / fetCompressor / studioCompressor / tapeEcho / rackDelay / rackreverb, NodeView.cpp:1586-1593) |
-| Studio Chorus | **2×7** (12 knobs in 2 rows of 7 — `scStrip` :1610-1615) |
-| June Chorus | **7×2** (14 knobs in 2 rows of 7 — `juneChorusStrip` :1596-1602; M1/M2 tap toggles) |
-| BbdChorus | **14 knobs in 2 rows of 7** (`bbdChorusStrip` :1604-1609; the 2nd row In/Regen/Width/AA/LPF/LPFQ/Out needs its height budgeted or the strip clips it) |
-| BbdDelay / TapeEcho | **6-col** — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip); its node strip rides the `srStrip` family (:1591) |
-| FET Compressor | **14 knobs** (3 trio + 11 effect), n≥12 / perRow=8 branch (:2506) |
+| RackReverb / RackDelay | **18-knob 2×9** (`srStrip` band condition must include the effect kind — family: springReverb / oceanReverb / fetCompressor / studioCompressor / tapeEcho / rackDelay / rackreverb, NodeView.cpp:1693-1702) |
+| Studio Chorus | **2×7** (12 knobs in 2 rows of 7 — `scStrip` :1720-1723) |
+| June Chorus | **7×2** (14 knobs in 2 rows of 7 — `juneChorusStrip` band :1705-1711, layout branch :3756; M1/M2 tap toggles) |
+| BbdChorus | **14 knobs in 2 rows of 7** (`bbdChorusStrip` band :1713-1722, layout branch :3777; the 2nd row In/Regen/Width/AA/LPF/LPFQ/Out needs its height budgeted or the strip clips it) |
+| BbdDelay / TapeEcho | **6-col** — for TapeEcho the 6-col is the GALLERY face (9 effect cells, Noise rides the strip); its node strip rides the `srStrip` family (:1687-1689) |
+| FET Compressor | **14 knobs** (3 trio + 11 effect), n≥12 branch (:3858; FET comment :2855) |
 | Studio Compressor | **18-knob 2×9** via StudioCompKnobSpecs (`kStudioCompStripKnobs = 18` :40); header mode line carries the None/Stan/HQ CycleToggle + right-aligned GR meter bar (no overlap at 920 px) |
 | compact variants | **4-col** |
 
@@ -94,7 +102,11 @@ two tests behind an early-return guard before the filter landed).
 
 Family-column menus: **RackReverb 8 families / 21 modes**, **Studio
 Chorus 3 columns**, **Studio Delay 4 family headings**
-(Digital/Motion/Analog/Texture). **Display-only — mode ints never move**
+(Digital/Motion/Analog/Texture — menu construction ~:4309-4335, the
+span table at :4320). Other per-kind 4-column family menus: the 20-mode
+menu (:4335), RackDelay/TapeEcho 9-mode (:4415), June (:4442), BbdChorus
+(:4468); AmpTremolo's 3-style single column rides the shared modeTable
+(:4197-4203). **Display-only — mode ints never move**
 (the save-compat contract).
 
 ## Header latches & tap rows
@@ -106,9 +118,59 @@ Chorus 3 columns**, **Studio Delay 4 family headings**
   lit/unlit); `layoutStripKnobs` must position **EVERY** tap button
   (the UniMod 4-button overflow-wrap lesson).
 
-## Parked (known, deliberate)
+## Preset bar architecture + the reveal law (2026-12-15)
 
-- `modeCombo_`/`modeCycle_` bounds missing.
-- Phantom-column quirk in the shared row-1 chain (fixing it invalidates
-  approved goldens).
-- Gallery tile faces lack `resized()`.
+Every preset-capable kind shows four header buttons — Presets (menu),
+preset name, Save, Delete (`presetB`/`presetNameB`/`savePresetB`/
+`deletePresetB`) — hidden by default (no-leak rule: a strip must never
+keep another kind's bar visible).
+
+**The reveal law:** `refreshModeLine` (NodeView.cpp:1804) runs TWO
+if-chains over the kind. The second chain's list (:2586-2588 —
+retroreverb, studioreverb, rackreverb, studioChorus, springReverb,
+oceanReverb, **ampTremolo**) reveals the preset bar; kinds with their own
+reveal branch (tapeEcho, :2192-2201, `updatePresetButtons()` at :2201)
+reveal it there. Historical squash law: a kind-branch reveal in the FIRST
+chain was re-hidden by the second chain's final `else`; the fix removed
+that hide — new kinds either join the second-chain list or get their own
+branch.
+
+**layoutStripKnobs bar shifts** (the bar eats header space, so knob rows
+move down): rackreverb +2×44+6; juneChorus +2×44+6, bbdChorus +44+6,
+bbdDelay +3×44+6 (:3384-3389).
+
+**tapeEcho row-2 toggle wrap:** the PP strip toggle stays REMOVED
+(commit `e88b6ab0`, product call), but the five routing toggles wrapped
+to header row 2 (y=45, 44×18 cells, :3411-3416 + :3560-3566) per the
+user's product decision.
+
+**Verification standard (law):** preset-bar visibility is verified via
+**real-app `UiTestbed --capture` under xvfb** — TileShot strip PNGs do
+NOT paint preset buttons for ANY kind (including shipped references), so
+they are not evidence. The five pins (SelfTests.cpp:5823, :5884, :5930,
+:5973, :6026 — ampTremolo + the four repaired siblings) were each proven
+to FAIL pre-fix.
+
+## AmpTremolo strip (2026-12-15)
+
+- **Style rides the mode menu, not a knob:** the modeTable entry
+  (NodeView.cpp:4197-4203) names the three styles via
+  `scales::ampTremoloStyle().format(m/(kNumStyles-1))` and rides
+  `openModeMenu` (:4207).
+- **No entry re-seed:** the engine crossfades style switches
+  (`kStyleCrossfadeS = 0.070`, AmpTremolo.h:112), so there is no latch and
+  no ProcessorChain mode-setter re-seed interaction — the menu pick goes
+  straight to the style param.
+- **Preset bar** rides the second-chain reveal list (:2586-2588) with an
+  UNSHIFTED knob bar (no header toggles on this strip).
+- **Regression net:** the five SelfTests visibility pins above.
+
+## Parked (known, deliberate) — re-derived 2026-12-15
+
+- ~~`modeCombo_`/`modeCycle_` bounds missing~~ — RESOLVED: neither member
+  exists in NodeView.cpp/NodeView.h anymore (0 grep hits).
+- ~~Gallery tile faces lack `resized()`~~ — RESOLVED:
+  `EffectTile::resized()` exists (EffectTile.cpp:2614).
+- Phantom-column quirk in the shared row-1 chain: status UNKNOWN — no
+  code marker found; do not "fix" against approved goldens without
+  re-derivation.
