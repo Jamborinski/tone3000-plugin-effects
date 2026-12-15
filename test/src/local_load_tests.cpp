@@ -478,3 +478,177 @@ TEST(LocalLoadTest, EnsureWritableDirCreatesHealsAndPreservesEvidence) {
 
   EXPECT_TRUE(tmp.deleteRecursively());
 }
+
+// ---- Species guards: a NAM Amp block stays an amp; an effect stays an effect --
+// The reported bug: a .wav picked through a NAM block's own "Load NAM..."
+// dialog (the shared picker offered both species) silently retyped the block
+// into a speaker. The engine now refuses an IR into a NAM Amp block (the
+// toast names the block and the fix), refuses to retype effect blocks at all
+// (the tone lands as its own new block instead), and the strip's NAM loader
+// offers .nam files only. Plain tone tiles keep the documented swap-in-place
+// contract in both directions -- DropOnExistingToneBlockSwapsInPlace above
+// pins it.
+
+namespace {
+
+// One block's row in the chain-state payload, by id (mirrors
+// amp_persist_tests.cpp::blockRow).
+juce::var blockRow(TONE3000Processor& proc, const juce::String& blockId) {
+  const juce::var state = proc.getChainState(-1);
+  for (const auto* laneKey : {"chain", "chainRight"})
+    if (const auto* lane = state[laneKey].getArray())
+      for (const auto& item : *lane)
+        if (item["blockId"].toString() == blockId)
+          return item;
+  return {};
+}
+
+int toneBlockCount(TONE3000Processor& proc) {
+  int tones = 0;
+  const juce::var state = proc.getChainState(-1);
+  for (const auto* laneKey : {"chain", "chainRight"})
+    if (const auto* lane = state[laneKey].getArray())
+      for (const auto& item : *lane)
+        if (item["kind"].toString() == "tone")
+          ++tones;
+  return tones;
+}
+
+}  // namespace
+
+TEST(LocalLoadTest, NamFileIntoNamAmpBlockStaysNam) {
+  TONE3000Processor proc;
+  const std::string ampId = proc.addNamAmpBlock("left", 0);
+  ASSERT_FALSE(ampId.empty());
+  const juce::String ampIdStr(ampId.c_str());
+
+  // A .nam into the NAM Amp block's own loader: allowed, and the block keeps
+  // its amp identity (params.namAmp, tone format "nam").
+  const juce::var res = proc.loadLocalTonePath(testFile("a2-amp-test.nam"), ampId);
+  EXPECT_TRUE(res["error"].isVoid()) << res["error"].toString().toStdString();
+  EXPECT_EQ(res["blockId"].toString(), ampIdStr);
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  const juce::var row = blockRow(proc, ampIdStr);
+  ASSERT_TRUE(row.isObject());
+  EXPECT_EQ(row["kind"].toString(), juce::String("tone"));
+  EXPECT_TRUE(static_cast<bool>(row["params"]["namAmp"]));
+  EXPECT_EQ(row["tone"]["format"].toString(), juce::String("nam"));
+  EXPECT_EQ(row["tone"]["title"].toString(), juce::String("a2-amp-test"));
+}
+
+TEST(LocalLoadTest, WaveFileIntoNamAmpBlockRefused) {
+  TONE3000Processor proc;
+  const std::string ampId = proc.addNamAmpBlock("left", 0);
+  ASSERT_FALSE(ampId.empty());
+  const juce::String ampIdStr(ampId.c_str());
+
+  // Give the amp a real NAM first, so "untouched" is meaningful.
+  const juce::var nam = proc.loadLocalTonePath(testFile("a2-amp-test.nam"), ampId);
+  ASSERT_TRUE(nam["error"].isVoid()) << nam["error"].toString().toStdString();
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  // The reported bug: a .wav picked through the NAM block's loader used to
+  // retype the block into a speaker. It is refused instead, with a toast that
+  // names the block and the fix.
+  const juce::var res = proc.loadLocalTonePath(testFile("cab-ir-test.wav"), ampId);
+  EXPECT_TRUE(res["blockId"].isVoid());
+  EXPECT_EQ(res["error"].toString(), juce::String("NAM Amp block — choose a .nam model file"));
+
+  // The block is untouched: still a NAM Amp, still the .nam tone, and the
+  // refusal added no block of its own.
+  const juce::var row = blockRow(proc, ampIdStr);
+  ASSERT_TRUE(row.isObject());
+  EXPECT_TRUE(static_cast<bool>(row["params"]["namAmp"]));
+  EXPECT_EQ(row["tone"]["format"].toString(), juce::String("nam"));
+  EXPECT_EQ(row["tone"]["title"].toString(), juce::String("a2-amp-test"));
+  EXPECT_EQ(toneBlockCount(proc), 1);
+}
+
+TEST(LocalLoadTest, EffectBlockNeverRetoned) {
+  TONE3000Processor proc;
+  const std::string cabId = proc.addEffectBlock(EffectKind::Cabinet, "left", 0);
+  ASSERT_FALSE(cabId.empty());
+  const juce::String cabIdStr(cabId.c_str());
+
+  // A tone picked onto an effect tile: swapTone refuses the effect (its
+  // identity IS its kind), and the load falls through to loadTone -- the
+  // tone lands as its own new block, the cabinet untouched.
+  const juce::var res = proc.loadLocalTonePath(testFile("a2-amp-test.nam"), cabId);
+  EXPECT_TRUE(res["error"].isVoid()) << res["error"].toString().toStdString();
+  EXPECT_FALSE(res["blockId"].toString().isEmpty());
+  EXPECT_NE(res["blockId"].toString(), cabIdStr);
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  const juce::var cabRow = blockRow(proc, cabIdStr);
+  ASSERT_TRUE(cabRow.isObject());
+  EXPECT_EQ(cabRow["kind"].toString(), juce::String("effect"));
+  EXPECT_EQ(cabRow["effectKind"].toString(), juce::String("cabinet"));
+
+  const juce::var toneRow = blockRow(proc, res["blockId"].toString());
+  ASSERT_TRUE(toneRow.isObject());
+  EXPECT_EQ(toneRow["kind"].toString(), juce::String("tone"));
+  EXPECT_EQ(toneRow["tone"]["format"].toString(), juce::String("nam"));
+
+  // The same for a .wav: still a new tone block, cabinet untouched.
+  const juce::var res2 = proc.loadLocalTonePath(testFile("cab-ir-test.wav"), cabId);
+  EXPECT_TRUE(res2["error"].isVoid()) << res2["error"].toString().toStdString();
+  EXPECT_NE(res2["blockId"].toString(), cabIdStr);
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  const juce::var cabRow2 = blockRow(proc, cabIdStr);
+  ASSERT_TRUE(cabRow2.isObject());
+  EXPECT_EQ(cabRow2["kind"].toString(), juce::String("effect"));
+  EXPECT_EQ(cabRow2["effectKind"].toString(), juce::String("cabinet"));
+
+  const juce::var toneRow2 = blockRow(proc, res2["blockId"].toString());
+  ASSERT_TRUE(toneRow2.isObject());
+  EXPECT_EQ(toneRow2["kind"].toString(), juce::String("tone"));
+  EXPECT_EQ(toneRow2["tone"]["format"].toString(), juce::String("ir"));
+}
+
+TEST(LocalLoadTest, FolderMajorityMismatchRefused) {
+  // Scratch folder: wav-majority (two .wav, one .nam) -- the folder route's
+  // species is its majority extension.
+  const juce::File dir = juce::File::getSpecialLocation(juce::File::tempDirectory)
+                             .getChildFile("t3k-folder-mismatch-test");
+  dir.deleteRecursively();
+  ASSERT_TRUE(dir.createDirectory().wasOk());
+  ASSERT_TRUE(testFile("cab-ir-test.wav").copyFileTo(dir.getChildFile("cab.wav")));
+  ASSERT_TRUE(testFile("reverb-ir-mono-test.wav").copyFileTo(dir.getChildFile("verb.wav")));
+  ASSERT_TRUE(testFile("a2-amp-test.nam").copyFileTo(dir.getChildFile("amp.nam")));
+
+  TONE3000Processor proc;
+  const std::string ampId = proc.addNamAmpBlock("left", 0);
+  ASSERT_FALSE(ampId.empty());
+  const juce::String ampIdStr(ampId.c_str());
+  const juce::var nam = proc.loadLocalTonePath(testFile("a2-amp-test.nam"), ampId);
+  ASSERT_TRUE(nam["error"].isVoid()) << nam["error"].toString().toStdString();
+  ASSERT_TRUE(waitForChainLoaded(proc));
+
+  // The wav-majority folder is refused for the NAM Amp block by the same
+  // species guard the file route uses; the block keeps its .nam.
+  const juce::var res = proc.loadLocalTonePath(dir, ampId);
+  EXPECT_TRUE(res["blockId"].isVoid());
+  EXPECT_EQ(res["error"].toString(), juce::String("NAM Amp block — choose a .nam model file"));
+  const juce::var row = blockRow(proc, ampIdStr);
+  ASSERT_TRUE(row.isObject());
+  EXPECT_TRUE(static_cast<bool>(row["params"]["namAmp"]));
+  EXPECT_EQ(row["tone"]["format"].toString(), juce::String("nam"));
+  EXPECT_EQ(row["tone"]["title"].toString(), juce::String("a2-amp-test"));
+  EXPECT_EQ(toneBlockCount(proc), 1);
+
+  // The no-target folder behavior is unchanged: it still loads as one IR
+  // tone with the majority files, in natural order.
+  const juce::var res2 = proc.loadLocalTonePath(dir);
+  EXPECT_TRUE(res2["error"].isVoid()) << res2["error"].toString().toStdString();
+  ASSERT_TRUE(waitForChainLoaded(proc));
+  const juce::var toneRow = blockRow(proc, res2["blockId"].toString());
+  ASSERT_TRUE(toneRow.isObject());
+  EXPECT_EQ(toneRow["tone"]["format"].toString(), juce::String("ir"));
+  ASSERT_EQ(toneRow["tone"]["models"].size(), 2);
+  EXPECT_EQ(toneRow["tone"]["models"][0]["name"].toString(), juce::String("cab"));
+  EXPECT_EQ(toneRow["tone"]["models"][1]["name"].toString(), juce::String("verb"));
+
+  dir.deleteRecursively();
+}

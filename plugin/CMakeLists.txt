@@ -623,6 +623,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/timotheos
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/echoboost
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tremolo
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/amptremolo
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/compressor
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/reverb
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/conv

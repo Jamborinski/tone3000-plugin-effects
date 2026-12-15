@@ -699,6 +699,18 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::tremoloSpread},  // stored 0..1: percent() (x100) wrote max and
                                      // snapped back on resync -- the reset glitch
     };
+  if (k == "ampTremolo")
+    // Style is NOT a face knob: it rides the node strip's mode line + menu
+    // (the bbdChorus pattern -- NodeView modeTable/modeBlurb), so the face
+    // carries Rate/Depth/Gain + the Mix/In/Out trio only.
+    return {
+        {&scales::ampTremoloRate(), "ampTremoloRateHz", "Rate", b.ampTremoloRateHz,
+         help::Key::tremoloRate},
+        {&scales::ampTremoloDepth(), "ampTremoloDepth", "Depth", b.ampTremoloDepth,
+         help::Key::tremoloDepth},
+        {&scales::ampTremoloGain(), "ampTremoloGainDb", "Gain", b.ampTremoloGainDb,
+         help::Key::effectOutput},
+    };
   if (k == "volume")
     return {
         {&scales::gainDb(), "volume", "Volume", b.volume, help::Key::volume},

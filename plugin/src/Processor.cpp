@@ -866,6 +866,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.delay.prepare(chainRate);
   block.chorus.prepare(chainRate);
   block.tremolo.prepare(chainRate);
+  block.ampTremolo.prepare(chainRate);
   block.compressor.prepare(chainRate);
   block.fetCompressor.prepare(chainRate);
   block.reverb.prepare(chainRate);
@@ -1973,6 +1974,8 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       }
       else if (block->effectKind == EffectKind::Volume)
         block->vol.process(buffer);
+      else if (block->effectKind == EffectKind::AmpTremolo)
+        block->ampTremolo.process(buffer);
       else
         block->tremolo.process(buffer);
     }

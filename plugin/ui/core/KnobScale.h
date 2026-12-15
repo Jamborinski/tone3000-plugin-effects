@@ -587,6 +587,76 @@ inline const KnobScale& tremoloLfo() {
   return s;
 }
 
+// Amp Tremolo (see effects/amptremolo/AmpTremolo.h). All faces store REAL
+// units (style int, Hz, 0..1, dB) -- the same real-unit-store class as
+// modRateHz()/chorusTone(), so no toStored/fromStored overrides are needed.
+// ampTremoloStyle no longer rides a knob face (Style left paramsFor for the
+// node strip's mode line + menu, the bbdChorus pattern); the scale survives
+// as the single source of the three style NAMES -- NodeView's modeTable entry
+// and modeLine format through it (the imperatorClipMode precedent: a detent
+// face consumed by the strip header, not a knob).
+inline const KnobScale& ampTremoloStyle() {
+  // Display names are the tremolo TYPE names (optical bulb/LDR, bias-vary,
+  // harmonic dual-band); the stored indices keep the historical amp-era order
+  // (0 = Blackface/optical, 1 = Tweed/bias, 2 = Brownface/harmonic).
+  static const char* const names[3] = {"Optical", "Bias", "Harmonic"};
+  static const KnobScale s = [] {
+    const int n = 2;  // 3 detents -> normalised 0, 1/2, 1
+    auto idx = [n](double v) { int i = (int)std::round(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [n](double v) { return std::round(v * n); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = [n, idx](double v) { return juce::String(names[idx(v)]); };
+    c.steps = n + 1;  // 3 detents -> the knob clicks between them
+    return c;
+  }();
+  return s;
+}
+// Rate: log map over 0.5..12 Hz (ratio 24) so the slow end keeps resolution;
+// stored real Hz, like modRateHz().
+inline const KnobScale& ampTremoloRate() {
+  static const KnobScale s = make(
+      [](double n) { return 0.5 * std::pow(24.0, juce::jlimit(0.0, 1.0, n)); },
+      [](double d) { return std::log(std::max(d, 0.5) / 0.5) / std::log(24.0); }, "Hz", 1);
+  return s;
+}
+inline const KnobScale& ampTremoloDepth() {
+  // Same percent face as tremoloDepth(): stored 0..1, shown as %.
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n; };
+    c.fromDisplay = [](double d) { return d; };
+    c.format = [](double d) { return juce::String(juce::roundToInt(d * 100.0)); };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
+    return c;
+  }();
+  return s;
+}
+// Makeup gain: the knob face is the NORMALISED 0..1 position (Knob.h law);
+// the stored unit is REAL dB -24..+24 -- the same window as In/Out
+// (AmpTremolo::kMinGainDb/kMaxGainDb), chorusTone() class: 0 dB at centre,
+// signed display. (The old -12/12 face mapping treated the 0..1 knob as a
+// bipolar -1..+1 face -- the readout was squashed to "+0/+1 dB" and could
+// never go negative.)
+inline const KnobScale& ampTremoloGain() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return (juce::jlimit(0.0, 1.0, n) - 0.5) * 48.0; };  // -24..+24 dB
+    c.fromDisplay = [](double d) { return 0.5 + juce::jlimit(-24.0, 24.0, d) / 48.0; };
+    c.format = [](double n) {
+      const int d = juce::roundToInt((juce::jlimit(0.0, 1.0, n) - 0.5) * 48.0);
+      return (d > 0 ? juce::String("+") : juce::String()) + juce::String(d) + " dB";
+    };
+    c.editText = [](double n) {
+      const int d = juce::roundToInt((juce::jlimit(0.0, 1.0, n) - 0.5) * 48.0);
+      return (d > 0 ? juce::String("+") : juce::String()) + juce::String(d);
+    };
+    return c;
+  }();
+  return s;
+}
+
 // Compressor (see Compressor.h). In/Out/Mix are the block-level gains (the
 // existing gainDb()/percent() scales); these are the compressor-specific knobs.
 

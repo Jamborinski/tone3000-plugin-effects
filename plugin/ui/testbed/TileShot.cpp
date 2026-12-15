@@ -158,6 +158,9 @@ std::vector<Shot> shots() {
        [] { return convItem(true, 1.5); }, [] { return fixtureKernel(1.5, false); }, false},
       {"delay", gallery::kTileSize, "delay defaults (Digital/Ping)",
        [] { return effectItem("delay"); }, noKernel, false},
+      {"ampTremolo", gallery::kTileSize,
+       "amp tremolo defaults (Style rides the node-strip mode menu, not the face)",
+       [] { return effectItem("ampTremolo"); }, noKernel, false},
       {"delay-shift", gallery::kTileSize, "delay shifted (Tape mode, 750 ms, Fb 65%)",
        [] {
          auto i = effectItem("delay");

@@ -66,6 +66,9 @@ const Kind kKindStudioCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("s
 const Kind kKindStudioReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("studioreverb"), "Studio Reverb"};
 const Kind kKindChorus = {juce::Colour(88, 144, 235), nodeKindGlyph("chorus"), "Chorus"};
 const Kind kKindTremolo = {juce::Colour(116, 160, 245), nodeKindGlyph("tremolo"), "Trem"};
+// Amp Tremolo: the modulation family colour with the tremolo node art -- it
+// is a tremolo, just an amp-style one with three circuit flavors.
+const Kind kKindAmpTremolo = {juce::Colour(116, 160, 245), nodeKindGlyph("ampTremolo"), "Amp Trem"};
 const Kind kKindCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("compressor"), "Comp"};
 // FET Compressor: the compressor family colour (cyan = dynamics) with the
 // dedicated FET-gate art -- like the spring/ocean reverbs sharing the reverb
@@ -102,6 +105,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "studioreverb") return kKindStudioReverb;
   if (effectKind == "chorus") return kKindChorus;
   if (effectKind == "tremolo") return kKindTremolo;
+  if (effectKind == "ampTremolo") return kKindAmpTremolo;
   if (effectKind == "compressor") return kKindCompressor;
   if (effectKind == "fetCompressor") return kKindFetCompressor;
   if (effectKind == "reverb") return kKindReverb;

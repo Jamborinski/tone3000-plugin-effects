@@ -79,6 +79,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   }
   if (kind == EffectKind::Chorus) return audio_icons::kChorus;
   if (kind == EffectKind::Tremolo) return audio_icons::kTremolo;
+  if (kind == EffectKind::AmpTremolo) return custom_icons::kFxAmpTremolo;  // dedicated amp-cab + pulse-bars art (same glyph on every surface, like springReverb/oceanReverb)
   if (kind == EffectKind::Convolution) return audio_icons::kConvolution;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinet;  // dedicated cabinet (speaker-cone) art
   if (kind == EffectKind::Volume) return audio_icons::kVolume;
@@ -148,6 +149,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == EffectKind::UniMod) return audio_icons::kUniModNode;  // the console/pedal-face opto modulator node art
   if (kind == EffectKind::Tremolo) return audio_icons::kTremoloNode;
+  if (kind == EffectKind::AmpTremolo) return custom_icons::kFxAmpTremolo;  // dedicated amp-tremolo art (same glyph as the tile/gallery, like the pedal faces)
   if (kind == EffectKind::Convolution) return audio_icons::kConvolutionNode;
   if (kind == EffectKind::Cabinet) return audio_icons::kCabinetNode;  // dedicated cabinet node art
   if (kind == EffectKind::Volume) return audio_icons::kVolumeNode;
@@ -198,6 +200,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "uniMod") return audio_icons::kUniModNode;  // the console/pedal-face opto modulator node art
   if (kind == "bbdChorus") return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
   if (kind == "tremolo") return custom_icons::kFXTremolo;
+  if (kind == "ampTremolo") return custom_icons::kFxAmpTremolo;  // dedicated amp-tremolo glyph (cab + pulse bars)
   if (kind == "compressor") return custom_icons::kFxCompressor;
   if (kind == "fetCompressor") return audio_icons::kFetCompressorNode;
   if (kind == "reverb") return custom_icons::kFxReverb;

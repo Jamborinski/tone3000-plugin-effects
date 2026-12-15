@@ -312,6 +312,12 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "warm -- creamy warm character: unit-gain saturation on the write path (no level collapse) under a gentle ~6 kHz warmth filter, and the regen rides an always-on floor -- the Regen knob overlays",
       "damped -- vintage aged/damped character: a per-generation write damper darkens each pass a touch more (LpfFreq maps its brightness, 400 Hz..12 kHz), plus forced BBD grain and an aged synth-noise bed -- Clean and Clarity stay as overlays",
       "chip -- max stair-step: a forced full hold (no interpolation) restores clock feed-through and the synth-noise / charge-transfer floor is raised in-mode; Clarity and Clean stay as overlays"};
+  // Amp Tremolo's three styles (the names come from KnobScale::ampTremoloStyle;
+  // these blurbs paraphrase the engine docs in effects/amptremolo/AmpTremolo.h).
+  static const char* at[AmpTremolo::kNumStyles] = {
+      "optical -- the bulb/LDR style: a bulb-driven LDR chops the level cut-only, smoothed by an asymmetric one-pole (fast ~12 ms attack, slow ~50 ms release, lamp thermal lag) and shaped by a pow curve -- the chop digs in fast and eases out slow",
+      "bias -- the bias-vary tube style: the LFO swings a tanh shaper's bias, scaled by depth; the wet is crossfaded by depth, so depth 0 is an exact unity pass-through",
+      "harmonic -- the dual-band harmonic style: an LR4 ~600 Hz crossover splits the signal; the low band is cut by the LFO while the high band carries its inverted copy, summed -- the chop reads as harmonic motion rather than a level pump"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -325,6 +331,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
+  if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -416,6 +423,7 @@ const char* kindSvg(const juce::String& k) {
   if (k == "studioDelay") return audio_icons::kDelayNode;  // the concentric-arc delay art (m02706: the -Node unit read as a face)
   if (k == "chorus") return custom_icons::kFxChorus;
   if (k == "tremolo") return custom_icons::kFXTremolo;
+  if (k == "ampTremolo") return custom_icons::kFxAmpTremolo;  // the cab + pulse-bars glyph
   if (k == "compressor") return custom_icons::kFxCompressor;
   if (k == "fetCompressor") return audio_icons::kFetCompressorNode;  // the FET-compressor node art (same as the COMP FET mode)
   if (k == "studioCompressor") return custom_icons::kFxCompressor;  // the generic compressor art (8-character studio comp)
@@ -2449,6 +2457,22 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     };
     st.supplyToggle().setVisible(true);
     st.addAndMakeVisible(st.supplyToggle());
+  } else if (k == "ampTremolo") {
+    // Style rides the mode line + menu (the bbdChorus pattern): the knob face
+    // dropped it, so the strip header is the only Style control now. The
+    // value formats through KnobScale::ampTremoloStyle -- the names source.
+    modeLine = scales::ampTremoloStyle().format(
+        juce::jlimit(0, AmpTremolo::kNumStyles - 1, b.ampTremoloStyle) /
+        (double)(AmpTremolo::kNumStyles - 1));
+    // The preset bar is revealed by the SECOND if-chain's shared branch below
+    // (the retroreverb/rackreverb pattern; ampTremolo joined that list during
+    // the no-preset-UI fix, when the final else's presetB hide still squashed
+    // first-chain reveals -- the pin is AmpTremoloStripShowsPresetBar).
+    // The strip carries no header toggles, so the bar takes the header row
+    // unshifted. The type button stays hidden -- ampTremolo is listed in the
+    // second chain's reverb-family branch, whose tb state this kind must
+    // assert itself (the final else's tb.setVisible(false) never runs for it).
+    st.typeB().setVisible(false);
   } else {
     modeLine = "Tone";
   }
@@ -2561,7 +2585,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setVisible(nt > 1);
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
-             || k == "oceanReverb") {
+             || k == "oceanReverb" || k == "ampTremolo") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
     // is empty -- no built-in presets are shipped with it); the rackreverb
@@ -2569,7 +2593,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 6
     // factory ocean presets (M6 re-cut: ONE per mode law --
-    // Hall/Tape/Gated/Shimmer/Surf/Swell).
+    // Hall/Tape/Gated/Shimmer/Surf/Swell); the ampTremolo one carries the 5
+    // factory ampTremolo presets (the 2026-12 wave -- ampTremolo rides this
+    // list from the original no-preset-UI fix; the final else no longer
+    // squashes first-chain reveals, so either chain would do).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -2593,7 +2620,16 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else {
     mb.setHelpText("Click to open the mode menu");
     tb.setVisible(false);
-    st.presetB().setVisible(false);
+    // NO presetB hide here: this used to run st.presetB().setVisible(false),
+    // which squashed the first chain's reveals for juneChorus / bbdChorus /
+    // tapeEcho / bbdDelay (their branches reveal the bar, then this final else
+    // hid it again -- the sibling preset-bar bug; the pins are
+    // JuneChorusStripShowsPresetBar & friends). The no-leak law does not need
+    // it: refreshModeLine's default hide at the top drops all four preset
+    // buttons for every kind before the branches run, so a kind that never
+    // reveals stays hidden. The rest of this else is preserved as-is: the
+    // type-line hide (these kinds carry no type menu) and the conv-state
+    // clears (redundant with the top default hides, kept harmless).
     // Clear the conv-only strip state (waveform preview, IR name line, Load
     // IR button) so switching from a convolution block to any other kind
     // doesn't leak the kernel's envelope onto the new effect (m06828 item 1).
@@ -3339,11 +3375,16 @@ void NodeView::layoutStripKnobs() {
     // their width (2 x 44-px buttons + 6-px gap).
     {
       const auto* blk0 = services_.chain.state().findBlock(model_.selectedId);
-      // BBD Delay keeps its preset bar visible too, so its T1/T2/T3 tap
-      // toggles (the rackReverb 24k/Vint pattern) shift the bar right the
-      // same way -- 3 buttons for bbdDelay, 2 for rackReverb.
+      // The sibling preset-wave kinds keep their bars visible too, so their
+      // header-slot toggles (the rackReverb 24k/Vint pattern) shift the bar
+      // right the same way: 2 buttons (M1/M2) for juneChorus, 1 (Clean) for
+      // bbdChorus, 3 (T1/T2/T3) for bbdDelay, 2 (24k/Vint) for rackReverb.
       if (blk0 && blk0->isEffect && blk0->effectKind == "rackreverb")
         px += 2 * 44 + 6;
+      if (blk0 && blk0->isEffect && blk0->effectKind == "juneChorus")
+        px += 2 * 44 + 6;  // M1/M2 hold the header slot (the june branch below lays them out)
+      if (blk0 && blk0->isEffect && blk0->effectKind == "bbdChorus")
+        px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
         px += 3 * 44 + 6;
     }
@@ -3356,19 +3397,23 @@ void NodeView::layoutStripKnobs() {
     st.savePresetB().setBounds(px + 70 + 6 + 100 + 6, 23, 50, 22);
     st.deletePresetB().setBounds(px + 70 + 6 + 100 + 6 + 50 + 6, 23, 58, 22);
   }
-  // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons sit in the header
-  // row, right of the mode button (the mode selector is gone -- the buttons
-  // ARE the routing controls). RackDelay: the six 24k/Vint/T1/T2/T3/2x
-  // toggles take the same spot beside the tap-summary mode bar. StudioDelay:
-  // the four T1-T4 tap toggles sit beside the mode bar (the Rack Delay
-  // pattern). 5 x 44-px buttons
+  // TapeEcho: the five H1/H2/H3/Rev/Sync toggle buttons ride the SECOND
+  // header row (the preset bar owns the first -- see the heads guard below;
+  // the mode selector is gone -- the buttons ARE the routing controls).
+  // RackDelay: the six 24k/Vint/T1/T2/T3/2x toggles take the header spot
+  // beside the tap-summary mode bar. StudioDelay: the four T1-T4 tap toggles
+  // sit beside the mode bar (the Rack Delay pattern). 5 x 44-px buttons
   // (5*44 + 4*6 = 248 px) may not always fit next to the (up-to-320-px) mode
   // button, so when the header row overflows the trailing one wraps to a
   // second row above the knob grid.
   {
     const auto* blk = services_.chain.state().findBlock(model_.selectedId);
-    const bool heads = blk && blk->isEffect && blk->effectKind == "tapeEcho"
-                       && !st.presetB().isVisible();
+    // tapeEcho keeps its preset bar visible (the sibling preset-wave fix), so
+    // its five H1/H2/H3/Rev/Sync toggles lay out WITHOUT the !presetB guard:
+    // they wrap to the second header row below (the user's row-2 call -- the
+    // stale 2026-11-30 guard used to SKIP laying them out entirely once the
+    // bar was visible, stranding them at stale bounds).
+    const bool heads = blk && blk->isEffect && blk->effectKind == "tapeEcho";
     const bool taps = blk && blk->isEffect && blk->effectKind == "rackDelay"
                       && !st.presetB().isVisible();
     const bool sdtaps =
@@ -3379,6 +3424,8 @@ void NodeView::layoutStripKnobs() {
     // right to make room; see above).
     const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
+    const bool bcChorus =
+        blk && blk->isEffect && blk->effectKind == "bbdChorus";
     const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
     const bool eb = blk && blk->isEffect && blk->effectKind == "echoBoost";
     const bool drive =
@@ -3399,6 +3446,13 @@ void NodeView::layoutStripKnobs() {
       const int tx = 14 + nameW + 8;
       for (int i = 0; i < 2; ++i)
         tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+    } else if (bcChorus) {
+      // BBD Chorus: the Clean gain-stage toggle (the june/rev header slot;
+      // refreshModeLine owns its label/state/onClick). It used to be revealed
+      // but never laid out -- no branch positioned it, so it rendered at stale
+      // bounds (overlapping the bar after a kind switch) -- the preset bar
+      // shifts right around it (the +44+6 slot shift above).
+      st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
     } else if (rev) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
       const int tx = 14 + nameW + 8;
@@ -3502,7 +3556,15 @@ void NodeView::layoutStripKnobs() {
       }
       const int tx = 14 + nameW + 8;
       const int rowW = nBtns * 44 + (nBtns - 1) * 6;
-      if (tx + rowW <= st.getWidth() - 44) {
+      if (heads) {
+        // TapeEcho: the preset bar owns the header row, so ALL five routing
+        // toggles move to the second header row (the uniMod overflow slot:
+        // y=45, 44x18 buttons, the row's left edge). The dense 32-px tape face
+        // puts the knob grid at knobTop = 64, so the 18-px row ends at y=63 --
+        // nothing clips and the strip height needs no extension.
+        for (int i = 0; i < nBtns; ++i)
+          tbs[i]->setBounds(14 + i * (44 + 6), 45, 44, 18);
+      } else if (tx + rowW <= st.getWidth() - 44) {
         for (int i = 0; i < nBtns; ++i) {
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
         }
@@ -4127,6 +4189,17 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "bbdChorus")
     return ModeTableEntry{BbdChorus::kNumModes, "bbdChorusMode",
                           [](int m) { return juce::String(BbdChorus::modeName(m)); }};
+  // Amp Tremolo: Style is a mode (the face knob is gone); the names come from
+  // KnobScale::ampTremoloStyle, and the selection rides the existing
+  // ampTremoloStyle param through setBlockParam -- no re-seed needed (the
+  // engine crossfades style switches), so it joins the generic single-column
+  // menu path in openModeMenu.
+  if (kind == "ampTremolo")
+    return ModeTableEntry{AmpTremolo::kNumStyles, "ampTremoloStyle",
+                          [](int m) {
+                            return scales::ampTremoloStyle().format(
+                                m / (double)(AmpTremolo::kNumStyles - 1));
+                          }};
   return std::nullopt;
 }
 }  // namespace
@@ -4565,6 +4638,18 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"springWidth", b.springWidth},
         {"springModDepth", b.springModDepth},
     };
+  if (b.effectKind.toStdString() == "ampTremolo")
+    return {
+        // Style key FIRST (the mode-key rule): ampTremoloStyle leads the
+        // capture even though ProcessorChain's ampTremoloStyle setter has no
+        // re-seed latch -- the house order law keeps the recall order safe.
+        // Only the effect's own params are captured (the block-level
+        // mix/inputGain/outputGain are NEVER captured).
+        {"ampTremoloStyle", (double)b.ampTremoloStyle},
+        {"ampTremoloRateHz", b.ampTremoloRateHz},
+        {"ampTremoloDepth", b.ampTremoloDepth},
+        {"ampTremoloGainDb", b.ampTremoloGainDb},
+    };
   if (b.effectKind.toStdString() == "juneChorus")
     return {
         // Mode wave (2026-12): juneChorusMode FIRST so the recall order is
@@ -4917,6 +5002,41 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"springModRate", p.modRate},
           {"springWidth", p.width},
           {"springModDepth", p.modDepth},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "ampTremolo") {
+    // The 5 factory ampTremolo presets: Factory = the engine defaults
+    // (style 0 Optical, 4.0 Hz, depth 0.5, 0 dB -- the ChainBlock.h
+    // bit-identity reference law), plus one character row per style and a
+    // gentler Optical seed. Every row carries ALL 4 params with
+    // ampTremoloStyle FIRST (the zero-seed law -- never rely on defaults);
+    // values sit inside the engine clamps (rate 0.5..12 Hz, depth 0..1,
+    // gain -24..+24 dB). Names are product language only (the ocean rule --
+    // SHORT, the 156px menu column ellipsizes). Key order mirrors
+    // presetCapture's ampTremolo branch.
+    struct AmpTremPreset {
+      const char* name;
+      double style, rateHz, depth, gainDb;
+    };
+    static const AmpTremPreset kAmpTremPresets[] = {
+        {"Factory",        0.0,  4.0, 0.50,  0.0},
+        {"Slow Chop",      0.0,  1.5, 0.70,  0.0},
+        {"Bias Grind",     1.0,  5.0, 0.85,  3.0},
+        {"Harmonic Pulse", 2.0,  8.0, 0.60,  0.0},
+        {"Clean Trem",     0.0,  4.0, 0.30, -6.0},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kAmpTremPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"ampTremoloStyle", p.style},
+          {"ampTremoloRateHz", p.rateHz},
+          {"ampTremoloDepth", p.depth},
+          {"ampTremoloGainDb", p.gainDb},
       };
       out.push_back(std::move(pr));
     }
@@ -5697,8 +5817,10 @@ void NodeView::startNamLoader(const std::string& blockId, juce::Component& from)
   if (blockId.empty()) return;
   // The OS picker + load is the shared LocalFiles service (the same path the
   // tile menu's "Load File" row uses): it opens the chooser, loads the pick
-  // into the block, and toasts errors.
-  services_.localFiles.pick(blockId, LocalFiles::Kind::file, from);
+  // into the block, and toasts errors. "*.nam" only: this button loads a NAM
+  // model, and an IR pick aimed at a NAM Amp block is refused by the engine's
+  // species guard anyway — don't offer what cannot load.
+  services_.localFiles.pick(blockId, LocalFiles::Kind::file, from, juce::String("*.nam"));
 }
 
 void NodeView::toggleNamEqPos(const std::string& blockId) {
@@ -5729,7 +5851,10 @@ void NodeView::stripPrimaryIrLoad() {
   else if (b->effectKind == "convolution") startConvIrLoader(id);
 }
 void NodeView::stripSecondaryIrLoad() {
-  const std::string id = g_lastStripBlockId;
+  // Resolve through the strip's own selection (the openTypeMenu pattern), not
+  // the file-static g_lastStripBlockId: the loader must never aim at a block
+  // the strip is no longer showing.
+  const std::string id = model_.selectedId;
   const auto* b = services_.chain.state().findBlock(id);
   if (b == nullptr) return;
   if (b->effectKind == "cabinet") startCabinetIrLoader(id, 1);

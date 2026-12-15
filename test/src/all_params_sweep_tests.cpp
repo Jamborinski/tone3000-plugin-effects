@@ -125,6 +125,13 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::Delay, "delay", "Delay", true, "delayMode", 5, 2, kDelayRenderLen},
       {EffectKind::Chorus, "chorus", "Chorus"},
       {EffectKind::Tremolo, "tremolo", "Tremolo"},
+      // AmpTremolo: Style is the kind's mode axis -- ampTremoloStyle (0..2)
+      // left paramsFor for the node strip's mode menu (the bbdChorus
+      // pattern), so it rides the synthesized intModeAxis (all 3 styles
+      // pairwise-audible per AmpTremoloTest.StylesAreDistinctAtDefaults). The
+      // engine crossfades style switches, so no re-seed is needed.
+      {EffectKind::AmpTremolo, "ampTremolo", "AmpTremolo", true, "ampTremoloStyle", 3, 1,
+       kRenderLen, 0.5, false, false, false, false, nullptr, true},
       {EffectKind::Compressor, "compressor", "Compressor", true, "compMode", 5, 3, kRenderLen, 1.0},
       {EffectKind::FetCompressor, "fetCompressor", "FetCompressor", false, nullptr, 0, 0, kRenderLen, 1.0},
       {EffectKind::Reverb, "reverb", "Reverb", true, "reverbMode", 6, 1, 48000},
@@ -224,6 +231,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
   else if (std::string(kindString) == "rackDelay") b.rackDelayMode = mode;
   else if (std::string(kindString) == "tapeEcho") b.tapeEchoMode = mode;
+  else if (std::string(kindString) == "ampTremolo") b.ampTremoloStyle = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -801,6 +809,7 @@ const KindSpec& sweepKindSpec(const char* name) {
 T3K_SWEEP_KIND_TEST(Delay)
 T3K_SWEEP_KIND_TEST(Chorus)
 T3K_SWEEP_KIND_TEST(Tremolo)
+T3K_SWEEP_KIND_TEST(AmpTremolo)
 T3K_SWEEP_KIND_TEST(Compressor)
 T3K_SWEEP_KIND_TEST(FetCompressor)
 T3K_SWEEP_KIND_TEST(Reverb)

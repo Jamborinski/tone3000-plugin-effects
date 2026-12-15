@@ -16,7 +16,8 @@ void LocalFiles::drop(const std::string& targetBlockId, const juce::StringArray&
   report(chain_.loadLocalTonePath(juce::File(paths[0]), targetBlockId));
 }
 
-void LocalFiles::pick(const std::string& targetBlockId, Kind kind, juce::Component& from) {
+void LocalFiles::pick(const std::string& targetBlockId, Kind kind, juce::Component& from,
+                      const juce::String& fileFilter) {
   if (chooser_ != nullptr) return;
   const bool folder = kind == Kind::folder;
 
@@ -31,14 +32,14 @@ void LocalFiles::pick(const std::string& targetBlockId, Kind kind, juce::Compone
   // presentation it has always had.
   juce::Component* parent = juce::SystemStats::isRunningInAppExtensionSandbox() ? from.getTopLevelComponent() : nullptr;
   chooser_ = std::make_unique<juce::FileChooser>(folder ? "Load Files" : "Load File", juce::File{},
-                                                 juce::String("*.nam;*.wav"), true, false, parent);
+                                                 fileFilter, true, false, parent);
   const int flags = juce::FileBrowserComponent::openMode |
                     juce::FileBrowserComponent::canSelectFiles |
                     (folder ? juce::FileBrowserComponent::canSelectMultipleItems : 0);
 #else
   juce::ignoreUnused(from);
   chooser_ = std::make_unique<juce::FileChooser>(folder ? "Load Folder" : "Load File", juce::File{},
-                                                 folder ? juce::String("*") : juce::String("*.nam;*.wav"));
+                                                 folder ? juce::String("*") : fileFilter);
   const int flags = juce::FileBrowserComponent::openMode |
                     (folder ? juce::FileBrowserComponent::canSelectDirectories
                             : juce::FileBrowserComponent::canSelectFiles);

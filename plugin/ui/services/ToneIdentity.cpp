@@ -11,6 +11,37 @@ juce::String playingContentHash(const ChainItem& block) {
     if (model.id == block.activeModelId) return model.contentHash;
   return {};
 }
+
+// The gear ids that name speaker/IR-side hardware. A "nam" block must never
+// wear one: that is the user-reported "loads in a speaker" face over a
+// genuine NAM file.
+bool isIrSideGear(const juce::String& gear) {
+  const auto g = gear.toLowerCase();
+  return g == "cab" || g == "space";
+}
+// The gear ids that name amp/pedal capture-side hardware. An "ir" block must
+// never wear one. "outboard" and "experimental" name no species and stay
+// allowed on both sides.
+bool isCaptureSideGear(const juce::String& gear) {
+  const auto g = gear.toLowerCase();
+  return g == "amp" || g == "amp-cab" || g == "pedal";
+}
+// Whether a matched tone's gear may dress a block of `blockFormat` species:
+// never across a named species disagreement, never a speaker-side gear on a
+// NAM block, never a capture-side gear on an IR block. An empty format on
+// either side means the species is unknown and the gear-side check alone
+// decides (a legacy payload with no format keeps the old adopt behaviour).
+bool gearFitsBlockSpecies(const juce::String& gear, const juce::String& blockFormat,
+                          const juce::String& toneFormat) {
+  if (!blockFormat.isEmpty() && !toneFormat.isEmpty() &&
+      !blockFormat.equalsIgnoreCase(toneFormat))
+    return false;
+  if (blockFormat.equalsIgnoreCase("nam"))
+    return !isIrSideGear(gear);
+  if (blockFormat.equalsIgnoreCase("ir"))
+    return !isCaptureSideGear(gear);
+  return true;
+}
 }  // namespace
 
 ToneIdentity::ToneIdentity(ChainStore& chain, ToneSession& session) : chain_(chain), session_(session) {
@@ -38,7 +69,12 @@ ChainItem ToneIdentity::shown(const ChainItem& block) const {
   auto& shown = item.tone;
   shown.id = tone->id;
   shown.title = tone->title;
-  if (tone->gear.isNotEmpty()) shown.gear = tone->gear;  // else the gear native read off the file
+  // Species-aware adoption: the matched tone's gear only dresses the block
+  // when the species agree (gearFitsBlockSpecies). Display-only; the format
+  // and the audio are untouched either way.
+  if (tone->gear.isNotEmpty() &&
+      gearFitsBlockSpecies(tone->gear, block.tone.format, tone->format))
+    shown.gear = tone->gear;  // else the gear native read off the file
   shown.image = tone->images.empty() ? juce::String() : tone->images.front();
   shown.user = tone->user ? std::optional<ToneUserRef>(ToneUserRef{tone->user->username, tone->user->avatarUrl})
                           : std::nullopt;

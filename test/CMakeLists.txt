@@ -84,6 +84,7 @@ target_sources(DspTests PRIVATE
     src/imperator_tests.cpp
     src/timotheos_tests.cpp
     src/echoboost_tests.cpp
+    src/amptremolo_tests.cpp
     src/drive_block_wiring_tests.cpp
     src/studio_reverb_tests.cpp
     src/studio_reverb_sweep_tests.cpp
@@ -279,6 +280,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/unimod
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/amptremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/reverb
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/springreverb

@@ -172,7 +172,9 @@ public:
   static juce::String localFileNameFromUrl(const juce::URL& url);
   // Replace the tone of an existing block in place. Keeps the block's chain
   // position and user params (enabled/gains/mix); the new tone's first model
-  // is queued for background loading.
+  // is queued for background loading. Insert and effect blocks are refused
+  // (false): an effect keeps its identity, and a caller whose load fell
+  // through to loadTone lands the tone as its own new block instead.
   bool swapTone(const std::string& blockId, const juce::String& toneJsonString);
   // Audition: play a tone in the chain without making it part of the chain
   // (the tone browser's play button). `targetId` is where the tone would
@@ -733,7 +735,9 @@ private:
   void refreshLocalStashCopy(const juce::String& modelUrl, const std::vector<uint8_t>& bytes);
   // Shared tail of loadLocalTone / loadLocalTonePath: dedupe the stashed
   // models by content id, synthesize the local tone JSON, and route it
-  // through swapTone (existing tone tile) or loadTone (insert slot).
+  // through swapTone (existing tone tile) or loadTone (insert slot). An IR
+  // file aimed at a NAM Amp block is refused here — the species guard —
+  // instead of retyping the block into a speaker.
   juce::var finishLocalToneLoad(const juce::String& title,
                                 const juce::Array<juce::var>& stashedModels,
                                 const juce::String& firstError, int fileCount,

@@ -580,6 +580,22 @@ juce::var TONE3000Processor::finishLocalToneLoad(const juce::String& title,
   // the majority extension); the first stash URL names it.
   const bool isNam = models.getReference(0)["model_url"].toString().endsWithIgnoreCase(".nam");
 
+  // Species guard (user report: a .wav picked through a NAM block's own
+  // "Load NAM..." dialog silently retyped the block into a speaker). A NAM
+  // Amp block is an amp — its control chain is the block's identity — so an
+  // IR file aimed at one is refused with a toast and the block is left
+  // untouched. The folder route funnels through here too, so a wav-majority
+  // folder aimed at a NAM Amp block fails the same check. Plain tone tiles
+  // keep the documented swap-in-place contract in both directions: a NAM
+  // file into a NAM Amp block stays NAM Amp, and an IR into a plain NAM
+  // tile still swaps (DropOnExistingToneBlockSwapsInPlace pins it).
+  if (!targetInsertId.empty() && !isNam) {
+    juce::ScopedLock lock(chainMutex);
+    if (const ChainBlock* target = findBlockById(targetInsertId);
+        target != nullptr && target->type == ChainBlockType::NAM_AMP)
+      return localToneError(title, "NAM Amp block — choose a .nam model file");
+  }
+
   juce::DynamicObject::Ptr tone = new juce::DynamicObject();
   tone->setProperty("id", 0);
   tone->setProperty("local", true);
@@ -597,7 +613,8 @@ juce::var TONE3000Processor::finishLocalToneLoad(const juce::String& title,
   const juce::String toneJson = juce::JSON::toString(juce::var(tone.get()));
 
   // A load targeting an existing tone tile replaces in place (same block id
-  // + params). Insert-slot ids (and missing/stale ids) still go through
+  // + params). Insert-slot ids, effect-block ids (swapTone refuses them: an
+  // effect's identity IS its kind) and missing/stale ids still go through
   // loadTone and consume/create a slot.
   if (!targetInsertId.empty() && swapTone(targetInsertId, toneJson)) {
     juce::Logger::writeToLog("[LocalLoad] Swapped '" + title + "' into block " +

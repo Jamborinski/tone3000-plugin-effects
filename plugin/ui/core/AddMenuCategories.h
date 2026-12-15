@@ -52,6 +52,7 @@ inline const std::vector<EffectMenuCategory>& effectMenuCategories() {
       {"Modulation", help::Key::addEffectsCatModulation,
        {{"chorus", help::Key::addEffectChorus},
         {"tremolo", help::Key::addEffectTremolo},
+        {"ampTremolo", help::Key::addEffectTremolo},  // reuses the Tremolo add-help (no dedicated copy yet)
         {"juneChorus", help::Key::addEffectJuneChorus},
         {"bbdChorus", help::Key::addEffectBbdChorus},
         {"studioChorus", help::Key::addEffectStudioChorus},

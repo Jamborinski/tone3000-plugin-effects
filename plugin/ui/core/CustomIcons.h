@@ -65,6 +65,14 @@ inline constexpr const char* kFxChorus =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10c2-3 4-3 6 0s4 3 6 0"/><path d="M4 15c2-3 4-3 6 0s4 3 6 0"/></svg>)svg";
 inline constexpr const char* kFXTremolo =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M8 9c2 2 6 2 8 0M8 15c2-2 6-2 8 0"/></svg>)svg";
+// Amp Tremolo: a combo-cab silhouette (portrait rounded rect, the pedal-face
+// rect language) with three UNEVEN vertical pulse bars inside -- the amp +
+// amplitude-pulsation metaphor (tremolo IS amplitude modulation; the bars'
+// uneven heights echo the optical style's fast-attack/slow-release envelope).
+// Distinct from the plain tremolo circle-and-waves glyph and from the pedal
+// faces (no knobs / footswitch -- this is the amp the effect is named for).
+inline constexpr const char* kFxAmpTremolo =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2.4"/><path d="M8 15v-3.5M12 16.5v-8M16 15v-5.5"/></svg>)svg";
 inline constexpr const char* kFxCompressor =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h18M3 17h18"/><path d="M8 7v10M16 7v10"/></svg>)svg";
 // FET Compressor: a field-effect transistor gate mark (channel bar + gate

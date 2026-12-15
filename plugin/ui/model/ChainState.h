@@ -459,6 +459,11 @@ struct ChainItem {
   double tremoloTone = 0.0;    // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone
   double tremoloSpread = 0.0;  // 0 = L/R in phase (mono pulse), 1 = 180 deg offset (auto-pan)
   int tremoloWave = 0;         // LFO shape: 0=sine, 1=triangle, 2=saw, 3=square
+  // Amp Tremolo (kind "ampTremolo"): real units, mirror AmpTremolo.h.
+  int ampTremoloStyle = 0;     // 0=Optical (Blackface), 1=Bias (Tweed), 2=Harmonic (Brownface)
+  double ampTremoloRateHz = 4.0;  // 0.5..12 Hz (LFO rate)
+  double ampTremoloDepth = 0.5;   // 0..1 (0 = exact pass-through)
+  double ampTremoloGainDb = 0.0;  // REAL dB: -24..+24 output makeup (In/Out window)
   double waveLevel = 0.25;     // Wave (test-tone generator): 0..1 output level (-12 dBFS default)
   int waveShape = 0;           // 0=sine, 1=triangle, 2=saw up, 3=saw down, 4=square
   int waveMode = 1;            // 0=constant, 1=burst (the new default)

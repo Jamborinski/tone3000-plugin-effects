@@ -181,6 +181,163 @@ TEST(ChainLoadParamRestoreTest, TremoloLoadedParamsRestoreOnBoot) {
       << "LFO rate reads ~5 Hz (the DSP default) not the loaded 2 Hz";
 }
 
+// --- AMP TREMOLO: loaded rate/depth/style must reach the DSP on boot -------
+//
+// Same contract as the Tremolo guard above: a saved chain with a NON-DEFAULT
+// AmpTremolo (style 0 Blackface, rate 1.5 Hz, depth 0.9 -- the engine defaults
+// are 4.0 Hz / 0.5) is restored with zero knob touches. Blackface is
+// cut-only (gain = 1 - depth*pow(env, 1.8), env in [0,1]), so the envelope
+// min/max ratio reads the depth directly and the cycle count reads the rate:
+//
+//   depth 0.9 -> amp in [0.1, 1.0] -> env min/max ~ 0.1-0.25
+//   depth 0.5 -> amp in [0.5, 1.0] -> env min/max ~ 0.5    (the default)
+//   rate 1.5 Hz over a ~0.84 s window -> ~1.3 cycles
+//   rate 4.0 Hz over the same window -> ~3.4 cycles        (the default)
+TEST(ChainLoadParamRestoreTest, AmpTremoloLoadedParamsRestoreOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::AmpTremolo, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Non-default rate/depth/GAIN; full wet (Mix 100%) so the dry path can't
+  // mask the modulation. Style 0 is the default but is set explicitly so the
+  // test pins the style field's restore path too. The +12 dB gain (within
+  // the widened -24..+24 In/Out window) pins the gain field's restore path,
+  // which the audio analysis below cannot see (gain is level, not depth/rate).
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloStyle", 0));
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloRateHz", 1.5));
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloDepth", 0.9));
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloGainDb", 12.0));
+  ASSERT_TRUE(src.setBlockParam(id, "mix", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+
+  // GAIN restore pin: the saved ampTremoloGainDb survives the restore funnel
+  // (ProcessorState.cpp's jlimit into kMinGainDb..kMaxGainDb) and reaches the
+  // resync row the tile reads back.
+  {
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const t3k::ui::ChainItem* b = nullptr;
+    for (const auto& it : st.chain)
+      if (it.isEffect && it.effectKind == "ampTremolo")
+        b = &it;
+    ASSERT_NE(b, nullptr) << "the restored chain lost the amp tremolo block";
+    EXPECT_DOUBLE_EQ(b->ampTremoloGainDb, 12.0)
+        << "the loaded +12 dB makeup gain did not survive the state round-trip";
+  }
+
+  // A steady 440 Hz tone at 0.5 for ~1 s (a multiple of the 512 block).
+  const int frames = 93 * kBlock;  // 47616 = 0.992 s
+  const auto in = makeSine(frames, 440.0, 0.5f);
+  const auto out = pipe(proc, in);
+  ASSERT_EQ(out.size(), in.size());
+
+  // Skip the first 150 ms: the depth one-pole (~10 ms) and the blackface
+  // envelope smoother (12/50 ms) are fully settled by then.
+  const int bin = static_cast<int>(0.004 * kFs);   // 4 ms bins
+  const int start = static_cast<int>(0.150 * kFs); // 7200
+  const auto env = peakEnv(out, start, static_cast<int>(out.size()), bin);
+  ASSERT_GE(env.size(), 100u) << "not enough envelope to analyse";
+
+  float eMax = 0.0f, eMin = 1.0f;
+  double mean = 0.0;
+  for (float e : env) {
+    eMax = std::max(eMax, e);
+    eMin = std::min(eMin, e);
+    mean += e;
+  }
+  mean /= static_cast<double>(env.size());
+  const float ratio = eMin / (eMax > 0.0f ? eMax : 1.0f);
+
+  // LFO cycle count from the zero-crossings of (bin - mean): ~2 per cycle.
+  int zc = 0;
+  for (size_t i = 1; i < env.size(); ++i) {
+    const float a = env[i - 1] - static_cast<float>(mean);
+    const float b = env[i] - static_cast<float>(mean);
+    if ((a < 0.0f && b >= 0.0f) || (a >= 0.0f && b < 0.0f)) ++zc;
+  }
+  const double windowSec = static_cast<double>(env.size()) * bin / kFs;
+  const double estRate = 0.5 * zc / windowSec;  // (zc/2 cycles) / window
+
+  std::cout << "  [amp-tremolo-restore] envMin/Max=" << ratio << " zc=" << zc
+            << " estRate=" << estRate << " Hz"
+            << "  (loaded 1.5 Hz / depth 0.9; defaults 4.0 Hz / 0.5)" << std::endl;
+
+  // Output is alive and the modulation is present.
+  EXPECT_GT(eMax, 0.3f) << "loaded amp tremolo output too quiet";
+  // DEPTH: ratio ~0.1-0.25 for the loaded 0.9; the default 0.5 gives ~0.5.
+  EXPECT_LT(ratio, 0.35f)
+      << "envelope min/max reads depth ~0.5 (the default) not the loaded 0.9";
+  // RATE: estRate ~1.5 for the loaded 1.5 Hz; the default 4 Hz reads ~4.
+  EXPECT_GT(estRate, 0.8) << "LFO not oscillating at a 1.5 Hz-ish rate";
+  EXPECT_LT(estRate, 2.8)
+      << "LFO rate reads ~4 Hz (the default) not the loaded 1.5 Hz";
+}
+
+// --- AMP TREMOLO STYLE: the restored style must reach the DSP on boot ------
+//
+// The style FIELD is the non-default here (1 = Tweed; the engine default is
+// 0 = Blackface). prepare() runs AFTER the restore funnel pushes params
+// (ProcessorState.cpp) and prepareToPlay prepares again -- so a prepare()
+// that wiped style_ would boot the saved chain as Blackface. The
+// discriminator is the Tweed shaper's even-order signature: the bias-
+// modulated tanh(drive*x + bias) generates a 2nd harmonic at 880 Hz, while
+// Blackface is a pure time-varying GAIN (no harmonics). Measured separation
+// at these params (standalone replication of the engine paths): Tweed
+// 880/440 = -31.6 dB vs Blackface -135.7 dB -- the -60 dB threshold below
+// has ~28 dB of margin on the good side and ~75 dB on the wipe side, so
+// this test FAILS against the style-wipe behavior by a landslide.
+TEST(ChainLoadParamRestoreTest, AmpTremoloStyleRestoresOnBoot) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::AmpTremolo, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Style 1 (Tweed) + depth 0.9 for a strong nonlinear signature; rate stays
+  // at the 4.0 Hz default so the style field is the pinned variable. Full wet
+  // (Mix 100%) so the dry path can't mask the shaper.
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloStyle", 1));
+  ASSERT_TRUE(src.setBlockParam(id, "ampTremoloDepth", 0.9));
+  ASSERT_TRUE(src.setBlockParam(id, "mix", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+  disableGate(proc);
+
+  // A steady 440 Hz tone at 0.5 for ~1 s (a multiple of the 512 block).
+  const int frames = 93 * kBlock;  // 47616 = 0.992 s
+  const auto in = makeSine(frames, 440.0, 0.5f);
+  const auto out = pipe(proc, in);
+  ASSERT_EQ(out.size(), in.size());
+
+  // Settled window (skip 150 ms: the depth one-pole ~10 ms is fully ramped).
+  const int start = static_cast<int>(0.150 * kFs);
+  const std::vector<float> win(out.begin() + start, out.end());
+  const double p440 = goertzelPower(win, 440.0);
+  const double p880 = goertzelPower(win, 880.0);
+  ASSERT_GT(p440, 1e-6) << "booted amp tremolo output too quiet to analyse";
+  const double harmDb = 10.0 * std::log10(std::max(p880, 1e-30) / p440);
+  std::cout << "  [amp-tremolo-style] 880/440 = " << harmDb
+            << " dB  (Tweed ~ -32 dB; Blackface ~ -136 dB)" << std::endl;
+  // STYLE: the booted engine must render Tweed's 2nd harmonic. A wiped style
+  // (Blackface, pure gain) reads ~ -136 dB and fails this by ~75 dB.
+  EXPECT_GT(harmDb, -60.0)
+      << "booted engine renders no 2nd harmonic: the restored style was wiped "
+         "to Blackface instead of the saved Tweed";
+}
+
 // --- DELAY: the loaded 13-field param struct must reach the DSP on boot ----
 //
 // The pre-fix funnel pushed only the first 3 of the 13 Delay::Params fields
@@ -462,6 +619,13 @@ const DefaultPin kDefaultPins[] = {
      1.0, [](const t3k::ui::ChainItem& it) { return it.studioCompressorAttack; }},
     {EffectKind::StudioCompressor, "studioCompressor", "studioCompressorRelease",
      1.0, [](const t3k::ui::ChainItem& it) { return it.studioCompressorRelease; }},
+    // Amp Tremolo: the fully-wet mix default -- addEffectBlock's fully-wet
+    // kinds list in ProcessorChain.cpp. Mix is the block-level rail: the
+    // three mirrors are the ChainBlock row (row.mix synced from
+    // mixNormalized), the ProcessorState load fallback (getProperty("mix",
+    // 1.0f)) and the ChainState parse fallback (BlockParams::mix = 1).
+    {EffectKind::AmpTremolo, "ampTremolo", "mix", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.params.mix; }},
 };
 
 // The row value for one param key off a live processor's chain state.

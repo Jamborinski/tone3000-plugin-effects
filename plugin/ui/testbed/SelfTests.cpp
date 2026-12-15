@@ -1290,7 +1290,7 @@ struct DragScrollerTests : juce::UnitTest {
       expectEquals(page.s.getViewPositionY(), DragScroller::kKeyLineStep);
     }
 
-    beginTest("add-tile menu: the approved 7-category tree, all 29 kinds present");
+    beginTest("add-tile menu: the approved 7-category tree, all 30 kinds present");
     {
       // Menu MODEL capture (headless): the gallery's empty-slot AddTile is not
       // rendered in a capturable scenario, so the categorized add menu is
@@ -1329,10 +1329,15 @@ struct DragScrollerTests : juce::UnitTest {
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
            "Rack Reverb", "Studio Reverb"},
-          {"Chorus", "Tremolo", "Cabinet", "Cabinet", "Studio Chorus", "Uni-Mod"},
+          // The "Cabinet" entries in Delays/Modulation are the SHIPPED
+          // addLeafLabel fall-through (AddTile.cpp: tapeEcho/rackDelay/
+          // juneChorus/bbdChorus have no case and hit the final
+          // `return "Cabinet";`) -- pinned as-is, not a typo here.
+          {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "Studio Chorus",
+           "Uni-Mod"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 6, 3, 4, 2};
+      const int expectedCount[7] = {2, 5, 7, 7, 3, 4, 2};
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1356,7 +1361,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 29);
+      expect(total == 30);
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1366,10 +1371,10 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 29 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 30 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 29 leaves, each leaf a
+      // the gallery's AddTile menu: seven categories, 30 leaves, each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1396,7 +1401,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 29);
+      expect(total == 30);
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -4986,6 +4991,57 @@ struct PopoverFollowTests : juce::UnitTest {
   }
 };
 
+// Sibling preset-bar pin helpers (the JuneChorus/BbdChorus/TapeEcho/
+// BbdDelayStripShowsPresetBar wave): collect the strip's four preset-bar
+// buttons and find a single TextButton by help-text prefix, walking the
+// component tree (NodeStrip internals are private to NodeView.cpp -- the
+// oceanReverb preset-bar pin's idiom). Help-prefix hits are help texts the
+// reveal branches set verbatim, or knobDesktop("Name", ...) "Name: ..." texts.
+struct PresetBarButtonSet {
+  juce::TextButton* preset = nullptr;
+  juce::TextButton* name = nullptr;
+  juce::TextButton* save = nullptr;
+  juce::TextButton* del = nullptr;
+};
+
+PresetBarButtonSet collectPresetBarButtons(juce::Component& root) {
+  PresetBarButtonSet out;
+  std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+    for (auto* ch : c.getChildren()) {
+      if (ch == nullptr) continue;
+      if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+        const auto h = tb->getHelpText();
+        if (h == "Choose a preset (built-in or user)") out.preset = tb;
+        else if (h == "Rename the current user preset") out.name = tb;
+        else if (h.startsWith("Save the current program")) out.save = tb;
+        else if (h == "Delete the current user preset") out.del = tb;
+      }
+      walk(*ch);
+    }
+  };
+  walk(root);
+  return out;
+}
+
+juce::TextButton* findButtonByHelpPrefix(juce::Component& root, const char* prefix) {
+  juce::TextButton* hit = nullptr;
+  std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+    if (hit != nullptr) return;
+    for (auto* ch : c.getChildren()) {
+      if (ch == nullptr) continue;
+      if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+        if (tb->getHelpText().startsWith(prefix)) {
+          hit = tb;
+          return;
+        }
+      }
+      walk(*ch);
+    }
+  };
+  walk(root);
+  return hit;
+}
+
 // m00157 item 7: the gallery view must be usable after a node-view toggle —
 // no leftover mode/type menu in the overlay layer, tiles clickable, wheel
 // scroll alive. These run against the real PluginRoot window (a leftover is
@@ -5762,6 +5818,248 @@ struct GalleryViewTests : juce::UnitTest {
       LiveScenario::pump(300);
       expect(modeB->getButtonText() == "Shimmer",
              "picking Shimmer must re-label the mode line, got: " + modeB->getButtonText());
+    }
+    {
+      beginTest("the ampTremolo strip reveals the four preset buttons (AmpTremoloStripShowsPresetBar)");
+      // The 2026-12 ampTremolo wave copied the juneChorus preset-bar pattern:
+      // refreshModeLine's ampTremolo branch reveals the bar. The bug this
+      // pins: refreshModeLine's SECOND (type-line) if-chain ended in a final
+      // else that hid presetB() for every kind NOT listed in that chain --
+      // the branch reveal was squashed after the fact, layoutStripKnobs
+      // skipped the bar's bounds (it only lays the bar out when presetB is
+      // visible), and NONE of the four buttons appeared on the strip (user
+      // report: no preset UI on the Amp Tremolo node view). NodeStrip
+      // internals are private to NodeView.cpp, so the component-tree walk
+      // is the only seam (the oceanReverb preset-bar pin's idiom).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string atId = svc.chain.addEffect("ampTremolo", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!atId.empty(), "ampTremolo addEffect returned no id");
+      if (atId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* atCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Amp Trem")) atCell = ch;
+      expect(atCell != nullptr, "no Amp Trem cell in the node grid");
+      if (atCell == nullptr) return;
+      drive::click(live.root(), *atCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      // Find the four preset-bar buttons by the help texts the reveal branch
+      // sets; isVisible() alone is not enough -- an un-laid-out JUCE
+      // component is still "visible" with 0x0 bounds, which is exactly the
+      // broken state's shape, so pin width > 0 too.
+      juce::TextButton* presetB = nullptr;
+      juce::TextButton* presetNameB = nullptr;
+      juce::TextButton* savePresetB = nullptr;
+      juce::TextButton* deletePresetB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+            const auto h = tb->getHelpText();
+            if (h == "Choose a preset (built-in or user)") presetB = tb;
+            else if (h == "Rename the current user preset") presetNameB = tb;
+            else if (h.startsWith("Save the current program")) savePresetB = tb;
+            else if (h == "Delete the current user preset") deletePresetB = tb;
+          }
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(presetB != nullptr && presetB->isVisible() && presetB->getWidth() > 0,
+             "the ampTremolo strip must show the Presets button (the second "
+             "if-chain's final else used to squash the branch reveal)");
+      expect(presetNameB != nullptr && presetNameB->isVisible() && presetNameB->getWidth() > 0,
+             "the ampTremolo strip must show the preset-name button");
+      expect(savePresetB != nullptr && savePresetB->isVisible() && savePresetB->getWidth() > 0,
+             "the ampTremolo strip must show the Save button");
+      expect(deletePresetB != nullptr && deletePresetB->isVisible() && deletePresetB->getWidth() > 0,
+             "the ampTremolo strip must show the Delete button");
+    }
+    {
+      beginTest("the juneChorus strip reveals the preset bar clear of M1/M2 (JuneChorusStripShowsPresetBar)");
+      // The sibling preset-wave fix: refreshModeLine's juneChorus branch
+      // reveals the bar, and the second chain's final else used to squash that
+      // reveal with its presetB hide (gone now). layoutStripKnobs shifts the
+      // bar right of the M1/M2 toggles (+2x44+6, the rackReverb pattern) so
+      // the bar cannot overlap them.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string jcId = svc.chain.addEffect("juneChorus", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!jcId.empty(), "juneChorus addEffect returned no id");
+      if (jcId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* jcCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("June Chorus")) jcCell = ch;
+      expect(jcCell != nullptr, "no June Chorus cell in the node grid");
+      if (jcCell == nullptr) return;
+      drive::click(live.root(), *jcCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the juneChorus strip must show the Presets button (the second "
+             "if-chain's final else used to squash the branch reveal)");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the juneChorus strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the juneChorus strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the juneChorus strip must show the Delete button");
+      auto* m1 = findButtonByHelpPrefix(*node, "M1: ");
+      auto* m2 = findButtonByHelpPrefix(*node, "M2: ");
+      expect(m1 != nullptr && m1->isVisible() && m1->getWidth() > 0,
+             "the juneChorus M1 toggle must stay visible + laid out");
+      expect(m2 != nullptr && m2->isVisible() && m2->getWidth() > 0,
+             "the juneChorus M2 toggle must stay visible + laid out");
+      if (m2 != nullptr && bar.preset != nullptr)
+        expect(bar.preset->getX() >= m2->getRight(),
+               "the juneChorus preset bar must sit clear of the M1/M2 toggles "
+               "(the +2x44+6 header shift), got bar x=" + juce::String(bar.preset->getX())
+                   + " vs M2 right=" + juce::String(m2->getRight()));
+    }
+    {
+      beginTest("the bbdChorus strip reveals the preset bar with the Clean toggle (BbdChorusStripShowsPresetBar)");
+      // Same squash fix as juneChorus, plus the pre-existing Clean gap: the
+      // Clean toggle was revealed by refreshModeLine but no layout branch ever
+      // positioned it (stale bounds). layoutStripKnobs' bcChorus slot now lays
+      // it out and the bar shifts +44+6 around it.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string bcId = svc.chain.addEffect("bbdChorus", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!bcId.empty(), "bbdChorus addEffect returned no id");
+      if (bcId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* bcCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("BBD Chorus")) bcCell = ch;
+      expect(bcCell != nullptr, "no BBD Chorus cell in the node grid");
+      if (bcCell == nullptr) return;
+      drive::click(live.root(), *bcCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the bbdChorus strip must show the Presets button (the second "
+             "if-chain's final else used to squash the branch reveal)");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the bbdChorus strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the bbdChorus strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the bbdChorus strip must show the Delete button");
+      auto* clean = findButtonByHelpPrefix(*node, "Clean: ");
+      expect(clean != nullptr && clean->isVisible() && clean->getWidth() > 0,
+             "the bbdChorus Clean toggle must be visible + laid out (it used "
+             "to render at stale bounds)");
+      if (clean != nullptr && bar.preset != nullptr)
+        expect(bar.preset->getX() >= clean->getRight(),
+               "the bbdChorus preset bar must sit clear of the Clean toggle "
+               "(the +44+6 header shift), got bar x=" + juce::String(bar.preset->getX())
+                   + " vs Clean right=" + juce::String(clean->getRight()));
+    }
+    {
+      beginTest("the tapeEcho strip reveals the preset bar and wraps its five toggles to row 2 (TapeEchoStripShowsPresetBar)");
+      // Same squash fix as juneChorus, plus the row-2 call: the stale
+      // 2026-11-30 guard (heads = tapeEcho && !presetB().isVisible()) used to
+      // SKIP laying out the five H1/H2/H3/Rev/Sync routing toggles once the
+      // bar was visible; they now ride the second header row (y=45, 44x18,
+      // above the knob grid at knobTop >= 64 -- nothing clips).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string teId = svc.chain.addEffect("tapeEcho", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!teId.empty(), "tapeEcho addEffect returned no id");
+      if (teId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* teCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Tape Echo")) teCell = ch;
+      expect(teCell != nullptr, "no Tape Echo cell in the node grid");
+      if (teCell == nullptr) return;
+      drive::click(live.root(), *teCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the tapeEcho strip must show the Presets button (the second "
+             "if-chain's final else used to squash the branch reveal)");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the tapeEcho strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the tapeEcho strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the tapeEcho strip must show the Delete button");
+      const char* heads[5] = {"H1: ", "H2: ", "H3: ", "REV: ", "Sync: "};
+      for (const char* prefix : heads) {
+        auto* tb = findButtonByHelpPrefix(*node, prefix);
+        expect(tb != nullptr && tb->isVisible() && tb->getWidth() > 0,
+               juce::String("the tapeEcho ") + prefix
+                   + " toggle must stay visible + laid out (the row-2 wrap)");
+        if (tb == nullptr) continue;
+        expect(tb->getY() >= 45,
+               juce::String("the tapeEcho ") + prefix
+                   + " toggle must ride the second header row (y >= 45), got y="
+                   + juce::String(tb->getY()));
+        if (bar.preset != nullptr)
+          expect(tb->getY() >= bar.preset->getBottom(),
+                 juce::String("the tapeEcho ") + prefix
+                     + " toggle must not overlap the preset bar row, got y="
+                     + juce::String(tb->getY()) + " vs bar bottom="
+                     + juce::String(bar.preset->getBottom()));
+      }
+    }
+    {
+      beginTest("the bbdDelay strip reveals the preset bar beside the T1-T3 taps (BbdDelayStripShowsPresetBar)");
+      // Same squash fix as juneChorus. The T1/T2/T3 tap toggles keep their
+      // header slot (no !presetB guard, pre-existing) and the bar shifts
+      // +3x44+6 around them.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string bdId = svc.chain.addEffect("bbdDelay", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!bdId.empty(), "bbdDelay addEffect returned no id");
+      if (bdId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* bdCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("BBD Delay")) bdCell = ch;
+      expect(bdCell != nullptr, "no BBD Delay cell in the node grid");
+      if (bdCell == nullptr) return;
+      drive::click(live.root(), *bdCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the bbdDelay strip must show the Presets button (the second "
+             "if-chain's final else used to squash the branch reveal)");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the bbdDelay strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the bbdDelay strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the bbdDelay strip must show the Delete button");
+      for (const char* prefix : {"T1: ", "T2: ", "T3: "}) {
+        auto* tb = findButtonByHelpPrefix(*node, prefix);
+        expect(tb != nullptr && tb->isVisible() && tb->getWidth() > 0,
+               juce::String("the bbdDelay ") + prefix
+                   + " tap toggle must stay visible + laid out");
+      }
     }
     {
       beginTest("the timotheos strip exposes the Clip/Supply strips with the display-order swap (Open writes stored 1)");
@@ -8671,9 +8969,16 @@ struct NamAmpDspTests : juce::UnitTest {
     };
     auto powerGain = [&](const char* id, float pres, float dens, double hz) {
       AmpHeadPowerTone pt;
-      pt.prepare(sr);
+      // Set the circuit + knobs BEFORE prepare(): prepare() SNAPS the live
+      // coefficients to their targets (the ~5 ms anti-pop lerp in process()
+      // only ramps LIVE moves), mirroring the real load path
+      // (restoreFromValueTree snaps too). Preparing first left the live
+      // coefficients at the noon-flat defaults while the lerp crawled toward
+      // the targets -- it never converged inside this test's ~35 ms window
+      // (N=2048, first 512 skipped), smearing every band gain toward flat.
       pt.setCircuit(id);
       pt.setPresence(pres); pt.setDensity(dens);
+      pt.prepare(sr);
       juce::AudioBuffer<float> in(2, N), out(2, N);
       fill(in);
       out = in; pt.process(out);
@@ -8728,12 +9033,16 @@ struct NamAmpDspTests : juce::UnitTest {
     }
     {
       beginTest("presence/depth: presence boosts highs, depth boosts lows");
-      const double hi = powerGain("mars", 10.0f, 0.0f, 7919.0);
-      const double h0 = powerGain("mars", 0.0f, 0.0f, 7919.0);
-      expect(hi > h0 + 0.2, "presence up boosts 7.9k (up=" + juce::String(hi, 3) + " flat=" + juce::String(h0, 3) + ")");
-      const double lo = powerGain("mars", 0.0f, 10.0f, 87.0);
-      const double l0 = powerGain("mars", 0.0f, 0.0f, 87.0);
-      expect(lo > l0 + 0.1, "depth up boosts 87Hz (up=" + juce::String(lo, 3) + " flat=" + juce::String(l0, 3) + ")");
+      // BIPOLAR law (spec spc-1796756051529-13710): both knobs at noon (5,5)
+      // are FLAT (identity biquads); below 5 cuts, above 5 boosts. The flat
+      // baseline is therefore (5,5) -- the old (0,0) "baseline" is a FULL
+      // CUT, not flat -- so each case moves ONE knob off noon against it.
+      const double hi = powerGain("mars", 10.0f, 5.0f, 7919.0);
+      const double h0 = powerGain("mars", 5.0f, 5.0f, 7919.0);
+      expect(hi > h0 + 0.2, "presence boost (5->10) lifts 7.9k (boost=" + juce::String(hi, 3) + " flat=" + juce::String(h0, 3) + ")");
+      const double lo = powerGain("mars", 5.0f, 10.0f, 87.0);
+      const double l0 = powerGain("mars", 5.0f, 5.0f, 87.0);
+      expect(lo > l0 + 0.1, "depth boost (5->10) lifts 87Hz (boost=" + juce::String(lo, 3) + " flat=" + juce::String(l0, 3) + ")");
     }
     {
       beginTest("tone stack switch: crossfade keeps the output continuous (no click)");

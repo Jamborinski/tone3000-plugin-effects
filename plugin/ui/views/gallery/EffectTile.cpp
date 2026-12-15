@@ -326,6 +326,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? 4 // 4-knob face: Drive/Tone/Presence/Volume. Clip + Supply ride the header as CycleToggle strips (echoBoost pattern); excluded from paramsFor.
                              : (block.effectKind == "timotheos")
                           ? 4 // 4-knob face: Drive/Bass/Tone/Level. Clip + Supply ride the header as CycleToggle strips (echoBoost pattern); excluded from paramsFor.
+                             : (block.effectKind == "ampTremolo")
+                          ? 3 // 3-knob face: Rate/Depth/Gain ride paramsFor; Style moved to the node strip's mode line + menu (the bbdChorus pattern -- it has no gallery-side mode control either).
                              : (block.effectKind == "echoBoost")
                           ? 3 // Face: Volume / In Trim / Out Trim. Tone + Style ride the header as CycleToggle strips and Link as a 0/1 toggle button (the wiring below, the tapeTog* pattern); all three are excluded from paramsFor and live on the FULL tile only.
                              : (block.effectKind == "delay" ||
@@ -1523,6 +1525,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isDelay = block_.effectKind == "delay";
   const bool isStudioDelay = block_.effectKind == "studioDelay";
   const bool isTrem = block_.effectKind == "tremolo";
+  const bool isAmpTrem = block_.effectKind == "ampTremolo";
   const bool isComp = block_.effectKind == "compressor";
   const bool isReverb = block_.effectKind == "reverb";
   const bool isConv = block_.effectKind == "convolution";
@@ -1566,6 +1569,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isSpringReverb ? "Spring Reverb"
            : isOceanReverb ? "Ocean Reverb"
            : isFetCompressor ? "FET Compressor"
+           : isAmpTrem ? "Amp Tremolo"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
                   : isStudioDelay ? help::Key::effectDelay
@@ -1584,7 +1588,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isStudioCompressor ? help::Key::effectStudioCompressor
                   : isStudioReverb ? help::Key::effectStudioReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
-                  : isTrem ? help::Key::effectTremolo
+                  : (isTrem || isAmpTrem) ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
                   : isConv ? help::Key::effectConvolution
@@ -2865,7 +2869,8 @@ void EffectTile::resized() {
   // kept the ctor's default 36-px size at 0,0 (the studioDelay gap's
   // overlapping-stack bug) and knobD_ was never placed at all.
   const bool driveFace =
-      (block_.effectKind == "imperator" || block_.effectKind == "timotheos");
+      (block_.effectKind == "imperator" || block_.effectKind == "timotheos" ||
+       block_.effectKind == "ampTremolo");  // imperator/timotheos: 4-knob face (p3 on row 2); ampTremolo: 3-knob face (Rate/Depth/Gain -- Style moved to the node strip's mode menu)
   const bool reverbFull = reverb && !compact_;
   const bool reverbCompact = reverb && compact_;
   const bool conv = (block_.effectKind == "convolution");
@@ -3068,7 +3073,8 @@ void EffectTile::resized() {
     // chorus goldens): on a 160-px tile it pushes the last wired column
     // (Offset / Tone) past the right edge. (studioDelay/bbdDelay compact:
     // Time/Fb/Offset or Time/Fb/Tone; imperator/timotheos both sizes:
-    // Drive/Tone-or-Bass/... p0..p2.)
+    // Drive/Tone-or-Bass/... p0..p2; ampTremolo both sizes: Rate/Depth/Gain
+    // p0..p2.)
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time / Drive
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback, Fb / Tone, Bass
@@ -3266,8 +3272,15 @@ void EffectTile::resized() {
   } else if (driveFace) {
     // 4-col row 2 = In | p3 | [empty] | Out -- p3 is the wired slot 3
     // (imperator Volume; timotheos Level); the empty slot keeps Out on the
-    // 4th column (the bbdDelayFull pattern).
-    knobD_.setBounds(x, row2Y, colW, knobH); x += colW;
+    // 4th column (the bbdDelayFull pattern). ampTremolo has only 3 face
+    // params (Style moved to the node strip's mode menu), so it has no p3:
+    // In | [empty] | [empty] | Out, Out still on the 4th column.
+    if (numParams_ >= 4) {
+      knobD_.setBounds(x, row2Y, colW, knobH);
+      x += colW;
+    } else {
+      x += colW;  // no p3 -- skip the slot
+    }
     x += colW;  // empty slot
   } else if (five || sdBbdCompact) {
     // 4-col compact face (delay/comp/... and the studioDelay/bbdDelay
@@ -3303,6 +3316,7 @@ void EffectTile::resized() {
 juce::String tileTitleForKind(const juce::String& effectKind) {
   return effectKind == "delay" ? "Delay"
       : effectKind == "tremolo" ? "Tremolo"
+      : effectKind == "ampTremolo" ? "Amp Tremolo"
       : effectKind == "compressor" ? "Compressor"
       : effectKind == "reverb" ? "Reverb"
       : effectKind == "convolution" ? "Convolver"

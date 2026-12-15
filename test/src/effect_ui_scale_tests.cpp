@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "AmpTremolo.h"
 #include "Delay.h"
 #include "Tremolo.h"
 #include "Processor.h"
@@ -1344,4 +1345,45 @@ TEST(ChainRoundTrip, SpringModeSurviveChainStateParseResync) {
   ASSERT_EQ(parsed.chain.size(), 1);
   EXPECT_EQ(parsed.chain[0].springReverbMode, 0)
       << "ChainState parse default drifted from the save-contract mode 0";
+}
+
+// Amp Tremolo makeup gain: the scale-RANGE regression pin (user report:
+// "it only goes up to 1 db and cant go below, it should have a range like
+// In or Out"). The knob face is the normalised 0..1 position (Knob.h law);
+// the old scale mapped it as if it were a bipolar -1..+1 face
+// (toDisplay = jlimit(-12,12,n)/12), squashing the stored ampTremoloGainDb
+// to [0, +0.083] -- the readout never left "+0/+1 dB" and the knob could
+// not go negative. The bit-dead liveness sweep could NOT catch that class
+// (the squashed scale still moved the param); this test pins the full
+// chorusTone()-class face: 0..1 knob -> -24..+24 dB, the In/Out window
+// (AmpTremolo::kMinGainDb/kMaxGainDb, widened with it).
+TEST(AmpTremoloGainScale, FullRangeAcrossTheKnobFace) {
+  const auto& sc = scales::ampTremoloGain();
+  // The knob ends land on the window edges, centre = unity.
+  EXPECT_NEAR(sc.toDisplay(0.0), -24.0, 1e-9);
+  EXPECT_NEAR(sc.toDisplay(0.5), 0.0, 1e-9);
+  EXPECT_NEAR(sc.toDisplay(1.0), 24.0, 1e-9);
+  // fromDisplay is the exact inverse of toDisplay across the face.
+  for (const double n : {0.0, 0.25, 0.5, 0.75, 1.0})
+    EXPECT_NEAR(sc.fromDisplay(sc.toDisplay(n)), n, 1e-9) << "n=" << n;
+  // The signed dB readout (what the user sees on the tile/strip/text entry).
+  EXPECT_EQ(sc.format(1.0).toStdString(), "+24 dB");
+  EXPECT_EQ(sc.format(0.5).toStdString(), "0 dB");
+  EXPECT_EQ(sc.format(0.0).toStdString(), "-24 dB");
+  EXPECT_EQ(sc.editText(0.0).toStdString(), "-24");
+  EXPECT_EQ(sc.editText(1.0).toStdString(), "+24");
+  // What the tile writes into setBlockParam: knob-full-up must store the
+  // engine's MAX makeup and knob-full-down the MIN. The old scale stored
+  // +0.083 dB at full up and 0 dB at full down -- this assertion fails
+  // against it by construction (0.083 != 24).
+  EXPECT_NEAR(knobToStored(sc, 1.0), AmpTremolo::kMaxGainDb, 1e-9);
+  EXPECT_NEAR(knobToStored(sc, 0.0), AmpTremolo::kMinGainDb, 1e-9);
+  EXPECT_NEAR(knobToStored(sc, 0.5), 0.0, 1e-9);
+  // The whole written domain stays inside the engine clamp (the
+  // "changes sound then snaps back" class the other pins in this file guard).
+  for (int i = 0; i <= 100; ++i) {
+    const double written = knobToStored(sc, i / 100.0);
+    EXPECT_TRUE(inside(AmpTremolo::kMinGainDb, AmpTremolo::kMaxGainDb, written))
+        << "knob " << i << "% wrote " << written;
+  }
 }

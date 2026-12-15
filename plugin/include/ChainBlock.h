@@ -36,6 +36,7 @@
 #include "SpringReverb.h"
 #include "OceanReverb.h"
 #include "Tremolo.h"
+#include "effects/amptremolo/AmpTremolo.h"
 #include "Compressor.h"
 #include "FetCompressor.h"
 #include "Reverb.h"
@@ -54,7 +55,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -83,6 +84,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Imperator) return "imperator";
   if (kind == EffectKind::Timotheos) return "timotheos";
   if (kind == EffectKind::EchoBoost) return "echoBoost";
+  if (kind == EffectKind::AmpTremolo) return "ampTremolo";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -113,6 +115,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "imperator") return EffectKind::Imperator;
   if (s == "timotheos") return EffectKind::Timotheos;
   if (s == "echoBoost") return EffectKind::EchoBoost;
+  if (s == "ampTremolo") return EffectKind::AmpTremolo;
   return EffectKind::Delay;
 }
 
@@ -1662,6 +1665,17 @@ struct ChainBlock {
   int tremoloWave = 0;          // LFO shape: 0=sine, 1=triangle, 2=saw, 3=saw (down), 4=square
   double tremoloTone = 0.0;     // REAL dB: -18 (dark) .. 0 (flat) .. +18 (bright), like the Chorus tone
   double tremoloSpread = 0.0;   // 0 = L/R in phase (mono pulse), 1 = 180 deg offset (auto-pan)
+  // Amp Tremolo (EffectKind::AmpTremolo): vintage amp tremolo, 3 styles (see
+  // AmpTremolo.h). Real units: rate Hz, depth 0..1, makeup gain dB.
+  int ampTremoloStyle = 0;       // 0 = Optical (Blackface), 1 = Bias (Tweed), 2 = Harmonic (Brownface)
+  double ampTremoloRateHz = 4.0; // 0.5..12 Hz (LFO rate; the UI knob skews it)
+  double ampTremoloDepth = 0.5;  // 0..1 (0 = exact pass-through)
+  double ampTremoloGainDb = 0.0; // -24..+24 dB output makeup (In/Out window)
+  AmpTremolo::Params ampTremoloParams() const {
+    // ORDER MUST MATCH AmpTremolo::Params exactly (positional):
+    // {style, rateHz, depth, outputGainDb}.
+    return {ampTremoloStyle, ampTremoloRateHz, ampTremoloDepth, ampTremoloGainDb};
+  }
   // Wave (EffectKind::Wave): test-tone generator (see Wave.h). Source block:
   // replaces the buffer with a 440 Hz tone of the selected shape.
   double waveLevel = 0.25;      // 0..1 output level (-12 dBFS audition level; 0.5 was -6 dBFS and read as "really loud")
@@ -2071,6 +2085,7 @@ struct ChainBlock {
   RackReverb rackReverb;
   Chorus chorus;
   Tremolo tremolo;
+  AmpTremolo ampTremolo;
   Compressor compressor;
   FetCompressor fetCompressor;
   Reverb reverb;

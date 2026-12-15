@@ -537,6 +537,10 @@ ChainItem parseItem(const juce::var& v) {
                                : lfoWaveLegacyFromStore(
                                      static_cast<int>(num(v["params"], "tremoloWave", 0)));
       }
+    item.ampTremoloStyle = (int)num(v["params"], "ampTremoloStyle", 0);
+    item.ampTremoloRateHz = num(v["params"], "ampTremoloRateHz", 4.0);
+    item.ampTremoloDepth = num(v["params"], "ampTremoloDepth", 0.5);
+    item.ampTremoloGainDb = num(v["params"], "ampTremoloGainDb", 0.0);  // REAL dB; 0 = unity
     item.waveLevel = num(v["params"], "waveLevel", 0.25);  // new kind: no dual-key
     item.waveShape = (int)num(v["params"], "waveShape", 0);
     item.waveMode = (int)num(v["params"], "waveMode", 1);

@@ -230,6 +230,10 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("tremoloSpread", block.tremoloSpread, nullptr);
       blockState.setProperty("tremoloWave", block.tremoloWave, nullptr);
       blockState.setProperty("tremoloWaveV2", block.tremoloWave, nullptr);
+      blockState.setProperty("ampTremoloStyle", (double)block.ampTremoloStyle, nullptr);
+      blockState.setProperty("ampTremoloRateHz", block.ampTremoloRateHz, nullptr);
+      blockState.setProperty("ampTremoloDepth", block.ampTremoloDepth, nullptr);
+      blockState.setProperty("ampTremoloGainDb", block.ampTremoloGainDb, nullptr);
       blockState.setProperty("waveLevel", block.waveLevel, nullptr);
       blockState.setProperty("waveShape", block.waveShape, nullptr);
       blockState.setProperty("waveMode", (double)block.waveMode, nullptr);
@@ -724,6 +728,14 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
                         : lfoWaveLegacyFromStore(static_cast<int>(
                               blockState.getProperty("tremoloWave", 0)));
       }
+      block.ampTremoloStyle = (int)juce::jlimit(0, AmpTremolo::kNumStyles - 1,
+                                                static_cast<int>(blockState.getProperty("ampTremoloStyle", 0)));
+      block.ampTremoloRateHz = juce::jlimit(AmpTremolo::kMinRateHz, AmpTremolo::kMaxRateHz,
+                                            static_cast<double>(blockState.getProperty("ampTremoloRateHz", 4.0)));
+      block.ampTremoloDepth = juce::jlimit(AmpTremolo::kMinDepth, AmpTremolo::kMaxDepth,
+                                           static_cast<double>(blockState.getProperty("ampTremoloDepth", 0.5)));
+      block.ampTremoloGainDb = juce::jlimit(AmpTremolo::kMinGainDb, AmpTremolo::kMaxGainDb,
+                                            static_cast<double>(blockState.getProperty("ampTremoloGainDb", 0.0)));
       block.waveLevel = juce::jlimit(Wave::kMinLevel, Wave::kMaxLevel,
                                      static_cast<double>(blockState.getProperty("waveLevel", 0.25)));
       block.waveShape = static_cast<int>(juce::jlimit(
@@ -1373,6 +1385,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.tremolo.setParams({block.tremoloRateHz, block.tremoloDepth, block.tremoloSpread,
                                0.5 + block.tremoloTone * (1.0 / 36.0),  // dB -> 0..1 (mirror live path)
                                block.tremoloWave});
+      block.ampTremolo.setParams(block.ampTremoloParams());
       block.compressor.setParams({block.compMode, block.compRatio, block.compAttackMs,
                                   block.compReleaseMs, block.compToneDb, block.compScHpHz,
                                   block.compThresholdDb, block.compMbc,

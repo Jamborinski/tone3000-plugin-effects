@@ -62,7 +62,7 @@ TEST(NodeModel, kindTableHasAllSixPalettesTone) {
   EXPECT_STREQ(Model::kind("").label, "Tone");
 }
 
-TEST(NodeModel, paletteOffersTwentyNineBuiltInEffectsInCategoryOrder) {
+TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   // The palette is the shared 7-category add-menu table flattened
   // (core/AddMenuCategories.h): 26 kinds in category order (Utility,
   // Delays, Reverb, Modulation, Dynamics, Drive, Amp). FIX (uniMod wiring):
@@ -72,10 +72,11 @@ TEST(NodeModel, paletteOffersTwentyNineBuiltInEffectsInCategoryOrder) {
   // and grew to 26 when uniMod landed in Modulation, then to 27 when
   // imperator landed in Drive (right after overdrive), then to 28 when
   // timotheos landed in Drive (right after imperator), then to 29 when
-  // echoBoost landed in Drive (right after timotheos). The order IS the menu
+  // echoBoost landed in Drive (right after timotheos), then to 30 when
+  // ampTremolo landed in Modulation (right after tremolo). The order IS the menu
   // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 29u);
+  ASSERT_EQ(p.size(), 30u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -92,24 +93,26 @@ TEST(NodeModel, paletteOffersTwentyNineBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[13].toStdString(), "studioreverb");
   EXPECT_EQ(p[14].toStdString(), "chorus");
   EXPECT_EQ(p[15].toStdString(), "tremolo");
-  EXPECT_EQ(p[16].toStdString(), "juneChorus");
-  EXPECT_EQ(p[17].toStdString(), "bbdChorus");
-  EXPECT_EQ(p[18].toStdString(), "studioChorus");
-  EXPECT_EQ(p[19].toStdString(), "uniMod");
-  EXPECT_EQ(p[20].toStdString(), "compressor");
-  EXPECT_EQ(p[21].toStdString(), "fetCompressor");
-  EXPECT_EQ(p[22].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[23].toStdString(), "overdrive");
-  EXPECT_EQ(p[24].toStdString(), "imperator");
-  EXPECT_EQ(p[25].toStdString(), "timotheos");
-  EXPECT_EQ(p[26].toStdString(), "echoBoost");
-  EXPECT_EQ(p[27].toStdString(), "namamp");
-  EXPECT_EQ(p[28].toStdString(), "cabinet");
+  EXPECT_EQ(p[16].toStdString(), "ampTremolo");
+  EXPECT_EQ(p[17].toStdString(), "juneChorus");
+  EXPECT_EQ(p[18].toStdString(), "bbdChorus");
+  EXPECT_EQ(p[19].toStdString(), "studioChorus");
+  EXPECT_EQ(p[20].toStdString(), "uniMod");
+  EXPECT_EQ(p[21].toStdString(), "compressor");
+  EXPECT_EQ(p[22].toStdString(), "fetCompressor");
+  EXPECT_EQ(p[23].toStdString(), "studioCompressor");
+  EXPECT_EQ(p[24].toStdString(), "overdrive");
+  EXPECT_EQ(p[25].toStdString(), "imperator");
+  EXPECT_EQ(p[26].toStdString(), "timotheos");
+  EXPECT_EQ(p[27].toStdString(), "echoBoost");
+  EXPECT_EQ(p[28].toStdString(), "namamp");
+  EXPECT_EQ(p[29].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
   EXPECT_STREQ(Model::paletteLabel("volume"), "Vol");
   EXPECT_STREQ(Model::paletteLabel("studioDelay"), "Studio Delay");
+  EXPECT_STREQ(Model::paletteLabel("ampTremolo"), "Amp Trem");
   EXPECT_STREQ(Model::paletteLabel("overdrive"), "Overdrive");
   EXPECT_STREQ(Model::paletteLabel("retroreverb"), "Retro Rev");
   EXPECT_STREQ(Model::paletteLabel("studioreverb"), "Studio Reverb");
