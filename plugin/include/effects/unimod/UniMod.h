@@ -286,8 +286,100 @@ class UniMod {
   // continuous target read by process().
   static constexpr double kControlTauMs = 8.0;
 
-  // Mode index range.
-  static constexpr int kNumModes = 2;
+  // Mode axis (the 2026-12-15 mode wave). APPEND-ONLY: the mode ints are the
+  // save contract and never renumber. Modes 0/1 keep their pre-wave laws
+  // bit-identically (pinned by golden digests); modes 2..7 are ADDITIVE
+  // hard-skip layers over the Chorus base -- every layer term is a
+  // whole-term branch swap or a max(user,floor)/min(user,ceil) whole-term
+  // select, gated by a ramped layer gain that SNAPS to its hard-skip
+  // endpoint (0.0/1.0) so settled states are bit-clean (the JuneChorus
+  // mode-wave contract, .pi/lessons.md 2026-12-13/14). ZERO entry seeds: no
+  // mode transition ever moves a user param -- the character rides
+  // engine-internal floors the dials overlay.
+  enum Mode {
+    kChorus = 0,    // the original law: wet + Match-trimmed internal dry leg
+    kVibrato = 1,   // wet-only through the 47k/220k divider + kVibMakeup
+    kSwirl = 2,     // second golden-ratio rate-offset LFO + lamp-bias floor
+    kEnsemble = 3,  // wide static L/R decorrelation: spread + intensity floors
+    kDeep = 4,      // in-mode half rate + deeper intensity curve + bias floor
+    kThrob = 5,     // wet-bus amplitude pump (~2.5 Hz) + engine-side makeup
+    kGrit = 6,      // unit-gain soft clip on the feedback recirculation + fb floor
+    kDark = 7,      // tone ceiling toward dark + slower lamp (x1.6 thermal tau)
+  };
+  static constexpr int kNumModes = 8;
+
+  // --- Mode-wave constants (every one a named tunable with measured
+  // rationale; modes 0/1 never read them) ---
+  // Layer transition ramps: one-pole on every layer gain (the house
+  // smoothCoef_ is 8 ms; the layer ramps run a touch faster at 6 ms so a
+  // mode flip reads as one gesture). Snapped to the 0.0/1.0 endpoints so the
+  // settled non-mode render is bit-identical (whole-term skip, never
+  // multiply-by-0).
+  static constexpr double kLayerTauMs = 6.0;
+  // Swirl (mode 2): a SECOND LFO added to the lamp drive at the golden-ratio
+  // rate offset (an irrational ratio against the main LFO -- the beat never
+  // repeats in an audible window), quarter-cycle (90 deg) phase offset, and
+  // a CONSTANT amplitude (the character is in-mode at any Intensity). Plus a
+  // bias floor so the cells sit off-center from the first sample (the static
+  // body the 2026-12-14 burst-domain lesson demands: motion-only character
+  // is inaudible on short bursts).
+  static constexpr double kSwirlRatio = 0.6180339887498949;
+  static constexpr double kSwirlPhaseOffset = 0.25;  // cycles (90 deg)
+  static constexpr double kSwirlLfoAmp = 0.45;       // added drive amplitude
+  static constexpr double kSwirlBiasFloor = 0.45;    // swirl-knob floor
+  // Ensemble (mode 3): static wide decorrelation -- the spread floor lifts
+  // the L/R LDR mismatch (curve + thermal detune) and the intensity floor
+  // deepens the swing, both CONSTANT offsets so the beating starts from the
+  // first sample (no motion needed to hear it).
+  static constexpr double kEnsembleSpreadFloor = 0.85;
+  static constexpr double kEnsembleIntensityFloor = 0.70;
+  // Ensemble spread boost: the curve/tau detune OFFSETS scale by this factor
+  // in Ensemble (whole-term guarded -- gain 0 -> exactly 1.0x, bit-identical).
+  // Measured necessity: the 0.85 floor alone moves the L/R curve offset only
+  // 2.5%->4.25% (nrmsd vs Chorus ~0.005 -- below the pairwise-distinctness
+  // law); the boost lands the ensemble at ~5x the default spread offset.
+  static constexpr double kEnsembleSpreadBoost = 8.0;
+  // Deep (mode 4): in-mode HALF rate (phase-continuous multiply -- stacks
+  // with the /2 toggle to x0.25, fine), its own deeper intensity curve (the
+  // 0.60 exponent lifts the effective drive above the 0.83 shared curve so
+  // the sweep bites at lower Intensity), and a bias floor for immediate
+  // timbre body.
+  static constexpr double kDeepRateScale = 0.5;
+  static constexpr double kDeepIntensityCurve = 0.60;
+  static constexpr double kDeepBiasFloor = 0.40;
+  // Throb (mode 5): the wet-bus amplitude pump (the 2026-12-14 wet-bus law:
+  // the pump rides the WHOLE output post-M/S, never a per-voice gain). 
+  // Downward-only envelope (1 - depth*(0.5 - 0.5*cos)) at kThrobHz: a short
+  // burst observes a large fraction of the 400 ms cycle. kThrobMakeup is the
+  // engine-side mean normalization (Law 7: a quiet mode is fixed by retuning
+  // the ENGINE law, never by a positive trim): the envelope's cycle mean is
+  // 1 - depth/2, so the pump swings about unity instead of under it.
+  static constexpr double kThrobHz = 2.5;
+  static constexpr double kThrobDepth = 0.75;
+  static constexpr double kThrobMakeup = 1.0 / (1.0 - 0.5 * kThrobDepth);
+  // Grit (mode 6): unit-gain soft clip on the feedback recirculation --
+  // tanh(x*g)/g has slope 1 at 0 (Law 5: a clip that only reduces can never
+  // kill the loop; the bound kMaxFeedback*alpha^4 < 1 is preserved), so the
+  // recirculation saturates while small passes never lose level. The fb
+  // floor makes the loop character audible at the factory Feedback=0 dial
+  // (the June Warm precedent) -- the sweep's mode-axis pass renders at
+  // defaults, and a clip on a zero recirculation would be inert.
+  static constexpr double kGritFbDrive = 2.5;  // unit-gain clip g
+  static constexpr double kGritFbFloor = 0.35;  // feedback-knob floor
+  // Grit wet-output soft clip (unit-gain law, tanh(x*g)/g). Measured
+  // necessity: the recirculation clip alone is ~transparent at signal levels
+  // (h2/f0 rise 3.4e-4 -> 3.8e-4, nrmsd vs Chorus ~0.002); the output stage
+  // carries the audible saturation character. Applied pre-Throb, whole-term
+  // guarded at gain 0 (bit-identical base law).
+  static constexpr double kGritOutDrive = 4.0;
+  // Dark (mode 7): the Tone knob's dark half is the LOW side (verified:
+  // fcDark = 1200*(1+39*wDark^2) with wDark = tone/0.5 -- lower tone = lower
+  // corner = darker), so the darkening overlay is a tone CEILING
+  // min(user, kDarkToneCeil): 0.20 puts the LP corner at ~8.7 kHz --
+  // audibly dark, not mud. Plus a slower lamp: the thermal tau multiplier
+  // (x1.6) stretches the cell travel for darker/smoother sweeps.
+  static constexpr double kDarkToneCeil = 0.20;
+  static constexpr double kDarkLampTauMul = 1.6;
 
   struct Params {
     double speed = 0.5;       // 0..1 -> 0.05..7.6 Hz (log-ish, noon ~1 Hz)
@@ -307,6 +399,11 @@ class UniMod {
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  /** Non-latching restore (the JuneChorus precedent): pre-sync the mode
+      latch edge so a restored Swirl/Grit/... state does NOT fire the mode
+      edge dynamics (resetModeDynamics) on restore -- the saved numbers win
+      and the mode-gated state stays clean from the first sample. */
+  void setParamsFromState(const Params& params);
   /** Lane hint: 0 = LEFT side of the channel pair, 1 = RIGHT side (same
       convention as Chorus/Tremolo; decides which side gets which spread
       mismatch sign). */
@@ -334,9 +431,38 @@ class UniMod {
   // from the previous control point into the new one.
   void updateControlPoint(int ch, double phase);
 
+  // Clear the mode-gated dynamics (pump/swirl phases) on a live mode edge
+  // and on reset(); the layer GAINS keep gliding (they are ramps, not
+  // stateful dynamics -- JuneChorus law).
+  void resetModeDynamics() {
+    throbPhase_ = 0.0;
+    swirlPhase_ = 0.0;
+  }
+
   // Static per-channel spread mismatch helpers.
   double spreadCurveMul(int ch) const;
   double spreadTauMul(int ch) const;
+
+  // Mode wave: the live mode int + the change-edge latch (updated AFTER the
+  // edge check -- the BbdDelay law) and the layer dynamics. The layer gains
+  // ramp 0<->1 on kLayerTauMs and snap to their hard-skip endpoints; the
+  // throb carrier glides to exactly 1.0 outside Throb.
+  int mode_ = kChorus;
+  int lastMode_ = kChorus;
+  double swirlGain_ = 0.0;
+  double ensembleGain_ = 0.0;
+  double deepGain_ = 0.0;
+  double gritGain_ = 0.0;
+  double darkGain_ = 0.0;
+  double throbMix_ = 1.0;   // wet-bus pump carrier (1.0 = hard skip)
+  double throbPhase_ = 0.0;  // pump envelope phase (cycles, wraps at 1)
+  double swirlPhase_ = 0.0;  // second-LFO phase (cycles, wraps at 1)
+  double layerCoef_ = 0.0;   // one-pole coefficient for the layer ramps
+  // Per-sample mode-floor results (the ensemble floors land here so
+  // updateControlPoint reads one source): at gain 0 they equal the live
+  // scalars BIT-IDENTICALLY (whole-term guard, never multiply-by-0).
+  double spreadMod_ = 0.5;
+  double intensityMod_ = 0.65;
 
   double sampleRate_ = 48000.0;
   Params params_;

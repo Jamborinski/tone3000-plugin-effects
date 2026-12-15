@@ -31,6 +31,8 @@
 #include <cmath>
 #include <iomanip>  // std::setprecision (top-end travel guard printout)
 #include <random>
+#include <cstdint>
+#include <cstring>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -206,11 +208,19 @@ TEST(UniModTest, ParamsClampToTheDocumentedBounds) {
 }
 
 TEST(UniModTest, ModeNamesPresetsAndModeChanged) {
-  ASSERT_EQ(UniMod::kNumModes, 2);
+  // RE-CUT (mode wave): kNumModes 2 -> 8; the display-name clamp pin moves
+  // with the table top (99 -> "Dark", the last mode).
+  ASSERT_EQ(UniMod::kNumModes, 8);
   EXPECT_STREQ(UniMod::modeName(0), "Chorus");
   EXPECT_STREQ(UniMod::modeName(1), "Vibrato");
-  EXPECT_STREQ(UniMod::modeName(-5), "Chorus");   // clamped
-  EXPECT_STREQ(UniMod::modeName(99), "Vibrato");  // clamped
+  EXPECT_STREQ(UniMod::modeName(2), "Swirl");
+  EXPECT_STREQ(UniMod::modeName(3), "Ensemble");
+  EXPECT_STREQ(UniMod::modeName(4), "Deep");
+  EXPECT_STREQ(UniMod::modeName(5), "Throb");
+  EXPECT_STREQ(UniMod::modeName(6), "Grit");
+  EXPECT_STREQ(UniMod::modeName(7), "Dark");
+  EXPECT_STREQ(UniMod::modeName(-5), "Chorus");  // clamped
+  EXPECT_STREQ(UniMod::modeName(99), "Dark");    // clamped
   EXPECT_EQ(UniMod::presetForMode(1).mode, 1);
   EXPECT_EQ(UniMod::presetForMode(0).mode, 0);
   UniMod::Params a = UniMod::presetForMode(0);
@@ -1774,4 +1784,790 @@ TEST(UniModTest, BigToggleMidRenderNoGrossClick) {
   EXPECT_LT(maxJump, 8.0 * jNear)
       << "impulse-class jump at the Big flip (real clicks are 1-2 sample "
          "spikes; the LDR-resistance smoothing must absorb the step)";
+}
+
+// ---------------------------------------------------------------------------
+// UniModModeWave -- the 2026-12-15 mode wave (kNumModes 2 -> 8).
+//
+// Contract pins, in the JuneChorusModeTest shape (junechorus_tests.cpp):
+//   (1) golden digests for the two PRE-WAVE modes at factory dials -- modes
+//       0/1 must stay bit-identical to the pre-wave engine (Law 1);
+//   (2) churn isolation -- cycling every mode on one engine leaves the
+//       mode-0/mode-1 renders bit-identical (no cross-mode state leak);
+//   (3) 8x8 pairwise distinctness on the raised-dial AND clean-canvas probes,
+//       sustained AND burst windows (the user's audition regime: 100% wet,
+//       feedback pushed) -- nrmsd >= 0.05 per pair;
+//   (4) bounded/finite at feedback-max in every mode (the Grit loop-clip law);
+//   (5) zero-seed: no live mode transition moves any user param (real chain,
+//       real setBlockParam);
+//   (6) carrier liveness: the Grit feedback + the Ensemble spread are audible
+//       through the knob path (real TONE3000Processor, not the raw engine);
+//   (7) click-free mode transitions across all 8x7 ordered pairs;
+//   (8) per-mode perceptual guards (burst/sustained signatures, thresholds
+//       measured 2026-12-15 then pinned with margin -- measure-then-pin);
+//   (9) the five factory preset rows render finite + audible + pairwise
+//       distinct + the mode lands;
+//  (10) the preset rows survive a real state save/restore (all 12 params);
+//  (11) the level law across all EIGHT modes (±3 dB of the 8-mode mean -- the
+//       makeup law already levels the modes, so NO trim table ships).
+// ---------------------------------------------------------------------------
+
+namespace {
+
+// FNV-1a 32 over the raw float bytes (the jcDigestSamples shape): the golden
+// digest -- any bit of the settled render moves it.
+std::uint32_t waveDigest(const std::vector<float>& v) {
+  std::uint32_t h = 2166136261u;
+  for (const float s : v) {
+    std::uint32_t w;
+    std::memcpy(&w, &s, 4);
+    h ^= w;
+    h *= 16777619u;
+  }
+  return h;
+}
+
+std::vector<float> waveDigestBoth(const RenderResult& r) {
+  std::vector<float> both;
+  both.reserve(r.l.size() + r.r.size());
+  both.insert(both.end(), r.l.begin(), r.l.end());
+  both.insert(both.end(), r.r.begin(), r.r.end());
+  return both;
+}
+
+// Deterministic broadband noise (xorshift32) -- the golden-digest stimulus.
+std::vector<float> waveNoise(int n, std::uint32_t seed, float amp) {
+  std::vector<float> v(static_cast<size_t>(n));
+  std::uint32_t s = seed;
+  for (int i = 0; i < n; ++i) {
+    s ^= s << 13;
+    s ^= s >> 17;
+    s ^= s << 5;
+    v[static_cast<size_t>(i)] = amp * static_cast<float>(
+        (static_cast<double>(s) / 4294967295.0) * 2.0 - 1.0);
+  }
+  return v;
+}
+
+// nrmsd(a,b) = rms(a-b) / (rms(a) + rms(b)) -- 0 for identical, ~1 for
+// disjoint; the pairwise-distinctness metric (gate pinned at 0.05).
+double waveNrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  const size_t n = std::min(a.size(), b.size());
+  double dAcc = 0, aAcc = 0, bAcc = 0;
+  for (size_t i = 0; i < n; ++i) {
+    const double x = a[i], y = b[i];
+    dAcc += (x - y) * (x - y);
+    aAcc += x * x;
+    bAcc += y * y;
+  }
+  const double den = std::sqrt(aAcc / n) + std::sqrt(bAcc / n);
+  return den > 0 ? std::sqrt(dAcc / n) / den : 0.0;
+}
+
+// The raised-dial probe (the user's audition regime: everything pushed).
+UniMod::Params waveRaised() {
+  UniMod::Params p;  // defaults
+  p.speed = 0.55; p.intensity = 0.9; p.swirl = 0.5; p.drive = 0.6;
+  p.feedback = 0.8; p.spread = 0.5; p.width = 0.5; p.tone = 0.5; p.match = 0.5;
+  return p;
+}
+
+// The clean-canvas probe: factory dials + the user-regime feedback push.
+UniMod::Params waveClean() {
+  UniMod::Params p;  // defaults
+  p.feedback = 0.8;
+  return p;
+}
+
+// Mean-removed block-RMS envelope of a render, for the spectral guards
+// (Swirl beating, Deep rate halving, Throb pump). skip samples are dropped
+// (the engine's glide-in settles inside the first second).
+std::vector<double> waveEnvelope(const std::vector<float>& y, size_t blockSize,
+                                 size_t skip) {
+  std::vector<double> env;
+  for (size_t off = skip; off + blockSize <= y.size(); off += blockSize)
+    env.push_back(rms(y, off, off + blockSize));
+  double mu = 0;
+  for (double v : env) mu += v;
+  mu /= static_cast<double>(env.size());
+  for (double& v : env) v -= mu;
+  return env;
+}
+
+double waveEnvPower(const std::vector<double>& env, double f, double envFs) {
+  std::vector<float> ev(env.begin(), env.end());
+  return goertzelPower(ev.data(), ev.size(), f, envFs);
+}
+
+// Best |cross-channel correlation| over small lags (the Ensemble
+// decorrelation guard): a correlated pair sits near 1, a decorrelated pair
+// drops well below.
+double waveBestLagCorr(const RenderResult& r) {
+  double best = 0;
+  for (int lag = -4800; lag <= 4800; lag += 240) {
+    double sxy = 0, sxx = 0, syy = 0;
+    for (size_t i = 0; i < r.l.size(); i += 7) {
+      const size_t j = i + lag;
+      if (j >= r.r.size()) continue;
+      sxy += r.l[i] * r.r[j];
+      sxx += r.l[i] * r.l[i];
+      syy += r.r[j] * r.r[j];
+    }
+    if (sxx > 0 && syy > 0)
+      best = std::max(best, std::fabs(sxy / std::sqrt(sxx * syy)));
+  }
+  return best;
+}
+
+// sqrt(sum(l-r)^2 / sum(l+r)^2) -- the side/mid energy ratio (the Ensemble
+// decorrelation guard's second axis).
+double waveLrRatio(const RenderResult& r) {
+  double d = 0, m = 0;
+  for (size_t i = 0; i < r.l.size(); ++i) {
+    d += (r.l[i] - r.r[i]) * (r.l[i] - r.r[i]);
+    m += (r.l[i] + r.r[i]) * (r.l[i] + r.r[i]);
+  }
+  return m > 0 ? std::sqrt(d / m) : 0.0;
+}
+
+// Derivative-energy ratio: HF share of the signal energy (the Dark guard's
+// broadband metric -- a pure sine has no HF content to attenuate).
+double waveHfRatio(const std::vector<float>& y, size_t start) {
+  double dE = 0, sE = 0;
+  for (size_t i = start + 1; i < y.size(); ++i) {
+    const double d = y[i] - y[i - 1];
+    dE += d * d;
+    sE += static_cast<double>(y[i]) * y[i];
+  }
+  return dE / (sE + 1e-12);
+}
+
+}  // namespace
+
+// (1) The pre-wave contract: modes 0/1 at factory dials render bit-identical
+// to the pre-wave engine. Pinned 2026-12-15 from the pre-wave tree (HEAD
+// 05d769cb): stimulus = xorshift32 seed 0x5EED1234, amp 0.4, 96x512 = 49152
+// samples @ 48 kHz, FNV-1a over the raw float bytes of L concat R.
+TEST(UniModModeWave, GoldenDigestsPinned) {
+  constexpr std::uint32_t kChorusDigest = 0x852a8650u;
+  constexpr std::uint32_t kVibratoDigest = 0x60a4d012u;
+  const auto in = waveNoise(96 * 512, 0x5EED1234u, 0.4f);
+  const std::uint32_t pins[2] = {kChorusDigest, kVibratoDigest};
+  for (int m : {0, 1}) {
+    UniMod::Params p;  // factory dials
+    p.mode = m;
+    const auto r = renderEngine(p, in);
+    const std::uint32_t d = waveDigest(waveDigestBoth(r));
+    std::cout << "  [wave-golden] mode " << m << " digest = 0x" << std::hex
+              << d << std::dec << std::endl;
+    EXPECT_EQ(d, pins[m])
+        << "mode-" << m << " law changed -- the pre-wave bit-identity "
+           "contract is broken (re-pin ONLY with an explicit user-approved "
+           "re-baseline)";
+  }
+}
+
+// (2) Churn isolation: every mode cycled on ONE engine (rendering blocks at
+// each mode so the layer ramps + lamp dynamics actually move), back to the
+// base mode through the production reset-then-push contract (setParams +
+// prepare -- the same sequence a fresh engine went through), leaves the
+// render bit-identical to the cold-start golden. Both pre-wave modes.
+TEST(UniModModeWave, DigestSurvivesModeCycling) {
+  // Block-aligned length (94 x 512): the ragged 48000 tail would leave 384
+  // unprocessed zero samples and fake a state leak (the June churn law).
+  const auto in = waveNoise(94 * 512, 0x5EED1234u, 0.4f);
+  // Scrambled churn order: hits every mode, crosses every layer boundary.
+  static const int kChurnOrder[] = {7, 2, 5, 1, 6, 3, 4, 0, 7, 3, 5, 1};
+  for (int base : {0, 1}) {
+    UniMod::Params p;  // factory dials
+    p.mode = base;
+    const auto fresh = renderEngine(p, in);
+    const auto freshDigest = waveDigest(waveDigestBoth(fresh));
+
+    UniMod d;
+    d.prepare(kFsT);
+    d.setParams(p);
+    // Churn: each mode in turn on the SAME engine, 8 blocks rendered at each
+    // so the layer ramps glide partway (live edges everywhere).
+    juce::AudioBuffer<float> buf(2, 512);
+    for (int m : kChurnOrder) {
+      UniMod::Params q = p;
+      q.mode = m;
+      d.setParams(q);
+      for (int b = 0; b < 8; ++b) {
+        buf.clear();
+        for (int i = 0; i < 512; ++i) {
+          const float s = in[static_cast<size_t>(b * 512 + i)];
+          buf.setSample(0, i, s);
+          buf.setSample(1, i, s);
+        }
+        d.process(buf);
+      }
+    }
+    // Back to the base mode through the production re-push contract.
+    d.setParams(p);
+    d.prepare(kFsT);
+    std::vector<float> outL(in.size(), 0.0f), outR(in.size(), 0.0f);
+    for (size_t off = 0; off < in.size(); off += 512) {
+      const int n = static_cast<int>(std::min<size_t>(512, in.size() - off));
+      buf.clear();
+      for (int i = 0; i < n; ++i) {
+        const float s = in[off + static_cast<size_t>(i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < n; ++i) {
+        outL[off + static_cast<size_t>(i)] = buf.getSample(0, i);
+        outR[off + static_cast<size_t>(i)] = buf.getSample(1, i);
+      }
+    }
+    RenderResult churned;
+    churned.l = std::move(outL);
+    churned.r = std::move(outR);
+    const auto churnedDigest = waveDigest(waveDigestBoth(churned));
+    std::cout << "  [wave-churn] mode " << base << " fresh=0x" << std::hex
+              << freshDigest << " churned=0x" << churnedDigest << std::dec
+              << std::endl;
+    EXPECT_EQ(churnedDigest, freshDigest)
+        << "mode churn leaked state into the mode-" << base
+        << " render -- the reset/prepare contract is broken";
+  }
+}
+
+// (3) Pairwise distinctness: every mode pair on BOTH probes, sustained AND
+// burst windows. Gate nrmsd >= 0.05 (measured 2026-12-15: raised min 0.0685
+// pair 0-6, clean min 0.0862 -- margin over the gate).
+TEST(UniModModeWave, AllModesPairwiseDistinct) {
+  const auto in = makeChord(48000 * 2, 0.2);  // 2 s sustained
+  const size_t f0 = 48000 / 4, f1 = 48000 * 3 / 4;  // burst window
+  for (const char* dialName : {"raised", "clean"}) {
+    const auto base = (dialName[0] == 'r') ? waveRaised() : waveClean();
+    std::vector<std::vector<float>> renders(8);
+    for (int m = 0; m < 8; ++m) {
+      UniMod::Params p = base;
+      p.mode = m;
+      renders[m] = waveDigestBoth(renderEngine(p, in));
+    }
+    double minAll = 1.0;
+    int worstA = -1, worstB = -1;
+    for (int a = 0; a < 8; ++a)
+      for (int b = a + 1; b < 8; ++b) {
+        const double sus = waveNrmsd(renders[a], renders[b]);
+        std::vector<float> ba(renders[a].begin() + f0, renders[a].begin() + f1);
+        std::vector<float> bb(renders[b].begin() + f0, renders[b].begin() + f1);
+        const double bur = waveNrmsd(ba, bb);
+        const double mn = std::min(sus, bur);
+        if (mn < minAll) { minAll = mn; worstA = a; worstB = b; }
+        EXPECT_GE(mn, 0.05)
+            << dialName << " modes " << a << "-" << b << " inaudible (sus="
+            << sus << " burst=" << bur << ")";
+      }
+    std::cout << "  [wave-pairwise] " << dialName << " MIN = " << minAll
+              << " (pair " << worstA << "-" << worstB << ")" << std::endl;
+  }
+}
+
+// (4) Bounded/finite at feedback-max in EVERY mode (the Grit loop-clip law:
+// the unit-gain recirculation clip may only attenuate, the loop bound stays
+// < 1). Extremes: fb=1.0, intensity=1.0, speed=0.9, drive=1.0, big=1.
+TEST(UniModModeWave, AllModesBoundedAndFinite) {
+  const auto in = waveNoise(48000, 0xC0FFEEu, 0.9f);
+  for (int m = 0; m < 8; ++m) {
+    UniMod::Params p;
+    p.mode = m;
+    p.feedback = 1.0;
+    p.intensity = 1.0;
+    p.speed = 0.9;
+    p.drive = 1.0;
+    p.big = 1;
+    const auto r = renderEngine(p, in);
+    for (float s : r.l) ASSERT_TRUE(std::isfinite(s)) << "mode " << m << " L";
+    for (float s : r.r) ASSERT_TRUE(std::isfinite(s)) << "mode " << m << " R";
+    const double pk = std::max(peakAbs(r.l), peakAbs(r.r));
+    std::cout << "  [wave-bound] mode " << m << " maxAbs=" << pk << std::endl;
+    EXPECT_LT(pk, 10.0) << "mode " << m << " ran away at feedback-max";
+  }
+}
+
+// (5) Zero-seed: NO live mode transition moves any user param -- through the
+// REAL chain (setBlockParam), snapshotting the stored ChainItem before/after
+// every mode value + both toggles.
+TEST(UniModModeWave, ModeChangeNeverSeedsKnobs) {
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kChainFs, kChainBlock);
+  proc.prepareToPlay(kChainFs, kChainBlock);
+  disableChainGate(proc);
+  const auto id = proc.addEffectBlock(EffectKind::UniMod, "left", 0);
+  ASSERT_FALSE(id.empty());
+  auto readBlock = [&proc, &id]() -> t3k::ui::ChainItem {
+    auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    return *st.findBlock(id);
+  };
+  // Prime two blocks so the deferred revision bump lands before the snapshot.
+  {
+    juce::AudioBuffer<float> buf(2, kChainBlock);
+    juce::MidiBuffer midi;
+    buf.clear();
+    proc.processBlock(buf, midi);
+    proc.processBlock(buf, midi);
+  }
+  const auto before = readBlock();
+  for (int m = 0; m < 8; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "uniModMode", (double)m));
+    juce::AudioBuffer<float> buf(2, kChainBlock);
+    juce::MidiBuffer midi;
+    buf.clear();
+    proc.processBlock(buf, midi);  // land the revision
+    const auto after = readBlock();
+    EXPECT_EQ(after.uniModMode, m) << "mode " << m << " did not land";
+    EXPECT_DOUBLE_EQ(after.uniModSpeed, before.uniModSpeed);
+    EXPECT_DOUBLE_EQ(after.uniModIntensity, before.uniModIntensity);
+    EXPECT_DOUBLE_EQ(after.uniModSwirl, before.uniModSwirl);
+    EXPECT_DOUBLE_EQ(after.uniModDrive, before.uniModDrive);
+    EXPECT_DOUBLE_EQ(after.uniModMatch, before.uniModMatch);
+    EXPECT_DOUBLE_EQ(after.uniModTone, before.uniModTone);
+    EXPECT_DOUBLE_EQ(after.uniModFeedback, before.uniModFeedback);
+    EXPECT_DOUBLE_EQ(after.uniModSpread, before.uniModSpread);
+    EXPECT_DOUBLE_EQ(after.uniModWidth, before.uniModWidth);
+    EXPECT_EQ(after.uniModSpeedDiv2, before.uniModSpeedDiv2);
+    EXPECT_EQ(after.uniModBig, before.uniModBig);
+  }
+  // The toggles never touch the mode or the knobs either.
+  ASSERT_TRUE(proc.setBlockParam(id, "uniModSpeedDiv2", 1.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "uniModBig", 1.0));
+  juce::AudioBuffer<float> buf(2, kChainBlock);
+  juce::MidiBuffer midi;
+  buf.clear();
+  proc.processBlock(buf, midi);
+  const auto after = readBlock();
+  EXPECT_EQ(after.uniModSpeedDiv2, 1);
+  EXPECT_EQ(after.uniModBig, 1);
+  EXPECT_EQ(after.uniModMode, 7);  // the last mode set above
+  EXPECT_DOUBLE_EQ(after.uniModSpeed, before.uniModSpeed);
+  EXPECT_DOUBLE_EQ(after.uniModFeedback, before.uniModFeedback);
+}
+
+// (6) Carrier liveness through the REAL knob path (the JuneChorus
+// FeedbackIsLiveThroughCarrier pattern): Grit's feedback + Ensemble's spread
+// are audible through setBlockParam, and each mode's in-mode floor gives it
+// character even with the overlay knob at 0.
+TEST(UniModModeWave, CarrierLivenessGritAndEnsemble) {
+  const auto in = makeTone((kPrimeBlocks + kMeasBlocks) * kChainBlock, 440.0);
+  // Grit: feedback live in mode 6 (0.0 vs 0.8 must move the chain render).
+  const auto g0 = renderInChain(in, {{"uniModMode", 6.0}, {"uniModFeedback", 0.0}});
+  const auto g8 = renderInChain(in, {{"uniModMode", 6.0}, {"uniModFeedback", 0.8}});
+  EXPECT_GT(maxAbsDiff(g0, g8), 1e-4)
+      << "Grit feedback is dead through the carrier";
+  // Grit character at fb=0 (the kGritFbFloor does the work): mode 6 vs mode 0
+  // at the same fb=0 must differ.
+  const auto c0 = renderInChain(in, {{"uniModMode", 0.0}, {"uniModFeedback", 0.0}});
+  EXPECT_GT(maxAbsDiff(g0, c0), 1e-4)
+      << "Grit has no in-mode character at fb=0 (the floor is dead)";
+  for (float s : g0) ASSERT_TRUE(std::isfinite(s));
+  // Ensemble: spread live in mode 3 + the decorrelation floor at spread=0.
+  const auto e0 = renderInChain(in, {{"uniModMode", 3.0}, {"uniModSpread", 0.0}});
+  const auto e1 = renderInChain(in, {{"uniModMode", 3.0}, {"uniModSpread", 1.0}});
+  EXPECT_GT(maxAbsDiff(e0, e1), 1e-4)
+      << "Ensemble spread is dead through the carrier";
+  const auto c3 = renderInChain(in, {{"uniModMode", 0.0}, {"uniModSpread", 0.0}});
+  EXPECT_GT(maxAbsDiff(e0, c3), 1e-4)
+      << "Ensemble has no in-mode character at spread=0 (the floors are dead)";
+  for (float s : e0) ASSERT_TRUE(std::isfinite(s));
+}
+
+// (7) Click-free mode transitions: every ordered pair (8x7 = 56) flipped
+// mid-render on a 110 Hz stimulus at moderate rate (the June gate pattern,
+// engine-aware: the layer ramps are one-pole ~6 ms + hard-skip endpoint
+// snaps, so the flip must not step the output).
+TEST(UniModModeWave, ModeChangeIsClickFree) {
+  const int blocks = 128;            // ~1.37 s, block-aligned
+  const int flipAt = 64;             // flip lands on a block boundary
+  const auto in = makeSine(blocks * 512, 110.0, 0.5f);
+  float worst = 0.0f;
+  int worstA = -1, worstB = -1;
+  for (int a = 0; a < 8; ++a)
+    for (int b = 0; b < 8; ++b) {
+      if (a == b) continue;
+      UniMod d;
+      UniMod::Params p;  // moderate-rate user-regime dials
+      p.mode = a;
+      p.speed = 0.55; p.intensity = 0.9; p.feedback = 0.8;
+      d.setParams(p);
+      d.prepare(kFsT);
+      std::vector<float> out;
+      out.reserve(in.size());
+      juce::AudioBuffer<float> buf(2, 512);
+      for (int blk = 0; blk < blocks; ++blk) {
+        if (blk == flipAt) {
+          UniMod::Params q = p;
+          q.mode = b;
+          d.setParams(q);  // live edge: ramps glide, endpoints hard-skip
+        }
+        buf.clear();
+        for (int i = 0; i < 512; ++i) {
+          const float s = in[static_cast<size_t>(blk * 512 + i)];
+          buf.setSample(0, i, s);
+          buf.setSample(1, i, s);
+        }
+        d.process(buf);
+        for (int i = 0; i < 512; ++i) out.push_back(buf.getSample(0, i));
+      }
+      float mj = 0.0f;
+      for (size_t i = 1; i < out.size(); ++i)
+        mj = std::max(mj, std::fabs(out[i] - out[i - 1]));
+      if (mj > worst) { worst = mj; worstA = a; worstB = b; }
+    }
+  std::cout << "  [wave-click] worst maxJump = " << worst << " (pair "
+            << worstA << "->" << worstB << ")" << std::endl;
+  // Measured 2026-12-15: worst 0.0099 (pair 5->0) -- the 6 ms layer ramps +
+  // hard-skip endpoint snaps keep every one of the 56 ordered pairs clean;
+  // the gate is pinned at 5x the worst measured jump.
+  EXPECT_LT(worst, 0.05f)
+      << "a mode flip produced a click-class jump (pair " << worstA << "->"
+      << worstB << ")";
+}
+
+// (8a) Swirl: the bias floor gives the cells static body at swirl=0 (burst
+// onset), and the golden-ratio second LFO beats against the main LFO on the
+// sustained envelope. Measured 2026-12-15: biasFloorNrmsd 0.19, P(beat)
+// 8.4e-5 vs chorus 1.4e-11 (6e6x), P(rate) 8.2e-4.
+TEST(UniModModeWave, SwirlBiasFloorAndBeat) {
+  UniMod::Params a, b;
+  a.mode = 0; a.swirl = 0.0; a.speed = 0.8; a.intensity = 0.9;
+  b.mode = 2; b.swirl = 0.0; b.speed = 0.8; b.intensity = 0.9;
+  const auto in = makeChord(48000 * 2, 0.2);
+  const auto ra = renderEngine(a, in), rb = renderEngine(b, in);
+  EXPECT_GT(waveNrmsd(ra.l, rb.l), 0.05)
+      << "Swirl has no static body at swirl=0 (the bias floor is dead)";
+  // Beating: envelope Goertzel at rate*(1-kSwirlRatio) vs the chorus baseline.
+  const auto sinIn = makeSine(48000 * 6, 440.0, 0.5f);
+  const auto r2 = renderEngine(b, sinIn);
+  const double rate = UniMod::speedToHz(0.8);
+  const double beat = rate * (1.0 - 0.6180339887498949);
+  const double envFs = kFsT / 256.0;
+  const auto env = waveEnvelope(r2.l, 256, 48000);
+  const auto env0 = waveEnvelope(renderEngine(a, sinIn).l, 256, 48000);
+  const double pBeat = waveEnvPower(env, beat, envFs);
+  const double pBeat0 = waveEnvPower(env0, beat, envFs);
+  const double pRate = waveEnvPower(env, rate, envFs);
+  std::cout << "  [wave-swirl] rate=" << rate << " beat=" << beat
+            << "  P(beat)=" << pBeat << " (chorus " << pBeat0
+            << ")  P(rate)=" << pRate << std::endl;
+  EXPECT_GE(pBeat, 1e-6) << "no rate-offset beating in Swirl";
+  EXPECT_GE(pBeat, 100.0 * std::max(pBeat0, 1e-15))
+      << "Swirl's beat component is not clearly above the Chorus baseline";
+  EXPECT_GE(pRate, 1e-4) << "the main LFO died in Swirl";
+}
+
+// (8b) Ensemble: static wide decorrelation -- the L/R pair loses correlation
+// (best-lag) and the side/mid energy ratio jumps. Measured 2026-12-15:
+// bestLagCorr chorus 0.9987 vs ensemble 0.778; lrRatio 0.0252 vs 0.354 (14x).
+TEST(UniModModeWave, EnsembleDecorrelatesLr) {
+  const auto in = makeChord(48000 * 2, 0.2);
+  UniMod::Params a, b;
+  a.mode = 0;
+  b.mode = 3;
+  const auto ra = renderEngine(a, in), rb = renderEngine(b, in);
+  const double corrA = waveBestLagCorr(ra), corrB = waveBestLagCorr(rb);
+  const double lrA = waveLrRatio(ra), lrB = waveLrRatio(rb);
+  std::cout << "  [wave-ensemble] bestLagCorr chorus=" << corrA
+            << " ensemble=" << corrB << "  lrRatio chorus=" << lrA
+            << " ensemble=" << lrB << std::endl;
+  EXPECT_LE(corrB, 0.95) << "Ensemble channels stayed correlated";
+  EXPECT_GE(corrA, 0.99) << "the Chorus baseline is no longer correlated "
+                            "(spread law drifted -- guard needs a re-measure)";
+  EXPECT_GE(lrB, 4.0 * lrA) << "Ensemble side/mid ratio did not jump";
+}
+
+// (8c) Deep: the lamp rate halves in-mode -- the envelope gains a strong
+// rate/2 line the Chorus baseline does not have. Measured 2026-12-15 (speed
+// 0.6 -> rate 1.547 Hz): deep P(rate/2) 1.78e-4 vs chorus 4.4e-8; the
+// P(rate/2)/P(rate) ratio is ~18600x the chorus ratio.
+TEST(UniModModeWave, DeepHalvesTheRate) {
+  UniMod::Params p, p0;
+  p.mode = 4; p.speed = 0.6; p.intensity = 0.9;
+  p0 = p; p0.mode = 0;
+  const auto sinIn = makeSine(48000 * 6, 440.0, 0.5f);
+  const auto r = renderEngine(p, sinIn);
+  const auto r0 = renderEngine(p0, sinIn);
+  const double rate = UniMod::speedToHz(0.6);
+  const double envFs = kFsT / 256.0;
+  const auto env = waveEnvelope(r.l, 256, 48000);
+  const auto env0 = waveEnvelope(r0.l, 256, 48000);
+  const double pHalf = waveEnvPower(env, rate / 2, envFs);
+  const double pRate = waveEnvPower(env, rate, envFs);
+  const double pHalf0 = waveEnvPower(env0, rate / 2, envFs);
+  const double pRate0 = waveEnvPower(env0, rate, envFs);
+  std::cout << "  [wave-deep] rate=" << rate << "  P(rate/2)=" << pHalf
+            << "  P(rate)=" << pRate << "  (chorus P(rate/2)=" << pHalf0
+            << "  P(rate)=" << pRate0 << ")" << std::endl;
+  EXPECT_GE(pHalf, 1e-5) << "no rate/2 envelope line in Deep";
+  const double ratio = pHalf / (pRate + 1e-15);
+  const double ratio0 = pHalf0 / (pRate0 + 1e-15);
+  EXPECT_GE(ratio, 100.0 * ratio0)
+      << "Deep's rate/2 line is not clearly above the Chorus ratio";
+}
+
+// (8d) Throb: the wet-bus pump -- envelope depth + the spectral line at
+// kThrobHz. Measured 2026-12-15: depth 0.89, P_env(2.5 Hz) 2.59e-3 vs chorus
+// 1.92e-5 (135x). (The std/mean ratio is only 1.48x the chorus baseline --
+// the chorus LFO already pumps the envelope at these dials -- so the gate is
+// spectral, per the measured baselines.)
+TEST(UniModModeWave, ThrobPumpSignature) {
+  UniMod::Params p, p0;
+  p.mode = 5;  // factory dials otherwise
+  p0 = p; p0.mode = 0;
+  const auto in = makeChord(48000 * 4, 0.2);
+  const auto r = renderEngine(p, in);
+  const auto r0 = renderEngine(p0, in);
+  auto stats = [](const std::vector<float>& y) {
+    std::vector<double> env;
+    for (size_t off = 48000; off + 512 <= y.size(); off += 512)
+      env.push_back(rms(y, off, off + 512));
+    double mu = 0, mx = 0, mn = 1e9;
+    for (double v : env) { mu += v; mx = std::max(mx, v); mn = std::min(mn, v); }
+    mu /= static_cast<double>(env.size());
+    return std::tuple<double, double, std::vector<double>>(
+        (mx - mn) / (mx + mn), mu, std::move(env));
+  };
+  const auto [depth, mu, env] = stats(r.l);
+  const auto [depth0, mu0, env0] = stats(r0.l);
+  const double envFs = kFsT / 512.0;
+  // Mean-removed copies for the spectral line.
+  auto derase = [](std::vector<double> e) {
+    double mu = 0;
+    for (double v : e) mu += v;
+    mu /= static_cast<double>(e.size());
+    for (double& v : e) v -= mu;
+    return e;
+  };
+  const double pPump = waveEnvPower(derase(env), UniMod::kThrobHz, envFs);
+  const double pPump0 = waveEnvPower(derase(env0), UniMod::kThrobHz, envFs);
+  std::cout << "  [wave-throb] depth=" << depth << " (chorus " << depth0
+            << ")  P_env(" << UniMod::kThrobHz << "Hz)=" << pPump
+            << " (chorus " << pPump0 << ")" << std::endl;
+  EXPECT_GE(depth, 0.5) << "Throb's envelope pump is too shallow";
+  EXPECT_GE(pPump, 1e-4) << "no spectral line at the Throb carrier";
+  EXPECT_GE(pPump, 20.0 * std::max(pPump0, 1e-15))
+      << "the Throb carrier is not clearly above the Chorus baseline";
+}
+
+// (8e) Grit: harmonic rise at fb-top vs mode 0 (the loop-clip signature --
+// the recirculation clip + output stage stack harmonics the linear loop does
+// not). Measured 2026-12-15 (440 Hz, fb=1.0, whole cycles): h3/f0 chorus
+// 7.7e-4 vs grit 3.3e-3 (4.3x); h2/f0 3.4e-4 vs 6.6e-4 (2.0x).
+TEST(UniModModeWave, GritHarmonicRise) {
+  const auto in = makeSine(48000 * 3, 440.0, 0.5f);  // whole cycles only
+  UniMod::Params a, b;
+  a.mode = 0; a.feedback = 1.0; a.intensity = 0.9; a.speed = 0.5;
+  b.mode = 6; b.feedback = 1.0; b.intensity = 0.9; b.speed = 0.5;
+  const auto ra = renderEngine(a, in), rb = renderEngine(b, in);
+  const size_t start = 48000;
+  auto hRatios = [&](const std::vector<float>& y) {
+    const double f0 = goertzelPower(y.data() + start, y.size() - start, 440.0);
+    const double h2 = goertzelPower(y.data() + start, y.size() - start, 880.0);
+    const double h3 = goertzelPower(y.data() + start, y.size() - start, 1320.0);
+    return std::make_pair(h2 / (f0 + 1e-12), h3 / (f0 + 1e-12));
+  };
+  const auto [a2, a3] = hRatios(ra.l);
+  const auto [b2, b3] = hRatios(rb.l);
+  std::cout << "  [wave-grit] fb1.0  chorus h2/f0=" << a2 << " h3/f0=" << a3
+            << "   grit h2/f0=" << b2 << " h3/f0=" << b3 << std::endl;
+  EXPECT_GE(b3, 2.0 * a3) << "Grit does not stack 3rd harmonics at fb-top";
+  EXPECT_GE(b2, 1.5 * a2) << "Grit does not stack 2nd harmonics at fb-top";
+}
+
+// (8f) Dark: the HF share of the broadband energy falls (the tone ceiling +
+// the slower lamp). Measured 2026-12-15 (noise probe, derivative-energy
+// ratio): chorus 2.29 (tone 0.5) / 2.43 (tone 0.8) vs dark 1.73 both (the
+// 0.20 ceiling clamps both) -- 0.76x / 0.71x.
+TEST(UniModModeWave, DarkHfFalls) {
+  const auto in = waveNoise(48000 * 3, 0xBADC0DEu, 0.5f);
+  const size_t start = 48000;
+  for (double tone : {0.5, 0.8}) {
+    UniMod::Params a, b;
+    a.mode = 0; a.tone = tone;
+    b.mode = 7; b.tone = tone;
+    const auto ra = renderEngine(a, in), rb = renderEngine(b, in);
+    const double hfA = waveHfRatio(ra.l, start), hfB = waveHfRatio(rb.l, start);
+    std::cout << "  [wave-dark] tone=" << tone << "  hfRatio chorus=" << hfA
+              << " dark=" << hfB << std::endl;
+    EXPECT_LE(hfB, 0.85 * hfA)
+        << "Dark did not fall below the Chorus HF share at tone=" << tone;
+  }
+}
+
+// (9) The five factory preset rows render through the REAL chain: finite,
+// audible, pairwise distinct (nrmsd >= 0.10), and the mode lands in the
+// stored state. Rows duplicated VERBATIM from NodeView.cpp
+// presetFactoryTable("uniMod") -- keep both copies in sync.
+TEST(UniModModeWave, FactoryPresetRowsRender) {
+  struct Row {
+    const char* name;
+    double mode, speed, intensity, swirl, drive, match, tone, feedback,
+        spread, width;
+  };
+  static const Row kRows[] = {
+      {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+      {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
+      {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
+      {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},
+      {"Grit",     6.0, 0.50, 0.75, 0.30, 0.60, 0.50, 0.45, 0.70, 0.50, 0.50},
+  };
+  // The Factory row IS the ChainBlock packer defaults (the amptremolo law).
+  {
+    t3k::ui::ChainItem def;
+    EXPECT_DOUBLE_EQ(kRows[0].speed, def.uniModSpeed);
+    EXPECT_DOUBLE_EQ(kRows[0].intensity, def.uniModIntensity);
+    EXPECT_DOUBLE_EQ(kRows[0].swirl, def.uniModSwirl);
+    EXPECT_DOUBLE_EQ(kRows[0].drive, def.uniModDrive);
+    EXPECT_DOUBLE_EQ(kRows[0].match, def.uniModMatch);
+    EXPECT_DOUBLE_EQ(kRows[0].tone, def.uniModTone);
+    EXPECT_DOUBLE_EQ(kRows[0].feedback, def.uniModFeedback);
+    EXPECT_DOUBLE_EQ(kRows[0].spread, def.uniModSpread);
+    EXPECT_DOUBLE_EQ(kRows[0].width, def.uniModWidth);
+    EXPECT_EQ(kRows[0].mode, 0.0);
+  }
+  const auto in = makeChord(48000 * 2, 0.3);
+  std::vector<std::vector<float>> renders;
+  for (const auto& row : kRows) {
+    const std::vector<std::pair<const char*, double>> tweaks = {
+        // 100% wet -- the user's audition regime (the sweep's renderKind law):
+        // the default 50% mix dilutes the wet character differences.
+        {"mix", 1.0},
+        {"uniModMode", row.mode},       {"uniModSpeed", row.speed},
+        {"uniModIntensity", row.intensity}, {"uniModSwirl", row.swirl},
+        {"uniModDrive", row.drive},     {"uniModMatch", row.match},
+        {"uniModTone", row.tone},       {"uniModFeedback", row.feedback},
+        {"uniModSpread", row.spread},   {"uniModWidth", row.width},
+        {"uniModSpeedDiv2", 0.0},       {"uniModBig", 0.0},
+    };
+    const auto out = renderInChain(in, tweaks);
+    for (float s : out) ASSERT_TRUE(std::isfinite(s)) << row.name;
+    const double level = rmsOf(out);
+    std::cout << "  [wave-preset] " << row.name << " rms=" << level
+              << std::endl;
+    EXPECT_GT(level, 1e-3) << "preset " << row.name << " renders silence";
+    renders.push_back(out);
+  }
+  // Pairwise distinct + the mode lands (real chain state read-back).
+  for (int a = 0; a < 5; ++a)
+    for (int b = a + 1; b < 5; ++b) {
+      const double d = waveNrmsd(renders[a], renders[b]);
+      std::cout << "  [wave-preset] " << kRows[a].name << "-" << kRows[b].name
+                << " nrmsd=" << d << std::endl;
+      EXPECT_GE(d, 0.10) << "factory presets " << kRows[a].name << "/"
+                         << kRows[b].name << " are too similar";
+    }
+  // Mode landing through the stored state (the recall contract).
+  juce::Logger::setCurrentLogger(nullptr);
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kChainFs, kChainBlock);
+  proc.prepareToPlay(kChainFs, kChainBlock);
+  disableChainGate(proc);
+  const auto id = proc.addEffectBlock(EffectKind::UniMod, "left", 0);
+  ASSERT_FALSE(id.empty());
+  for (const auto& row : kRows) {
+    ASSERT_TRUE(proc.setBlockParam(id, "uniModMode", row.mode));
+    juce::AudioBuffer<float> buf(2, kChainBlock);
+    juce::MidiBuffer midi;
+    buf.clear();
+    proc.processBlock(buf, midi);
+    auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* blk = st.findBlock(id);
+    ASSERT_NE(blk, nullptr);
+    EXPECT_EQ(blk->uniModMode, (int)row.mode) << row.name << " mode lost";
+  }
+}
+
+// (10) Preset round trip: each factory row applied through the real
+// setBlockParam funnel survives a real getStateInformation ->
+// setStateInformation cycle with ALL 12 params + the mode intact (the
+// ParamsAndModePersistThroughARealSaveRestoreCycle pattern, per row).
+TEST(UniModModeWave, PresetRowsSurviveStateRoundTrip) {
+  struct Row {
+    const char* name;
+    double mode, speed, intensity, swirl, drive, match, tone, feedback,
+        spread, width;
+  };
+  static const Row kRows[] = {
+      {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+      {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
+      {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
+      {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},
+      {"Grit",     6.0, 0.50, 0.75, 0.30, 0.60, 0.50, 0.45, 0.70, 0.50, 0.50},
+  };
+  juce::Logger::setCurrentLogger(nullptr);
+  for (const auto& row : kRows) {
+    TONE3000Processor src;
+    src.setPlayConfigDetails(2, 2, kChainFs, kChainBlock);
+    src.prepareToPlay(kChainFs, kChainBlock);
+    disableChainGate(src);
+    const auto id = src.addEffectBlock(EffectKind::UniMod, "left", 0);
+    ASSERT_FALSE(id.empty()) << row.name;
+    const std::pair<const char*, double> writes[] = {
+        {"uniModMode", row.mode},       {"uniModSpeed", row.speed},
+        {"uniModIntensity", row.intensity}, {"uniModSwirl", row.swirl},
+        {"uniModDrive", row.drive},     {"uniModMatch", row.match},
+        {"uniModTone", row.tone},       {"uniModFeedback", row.feedback},
+        {"uniModSpread", row.spread},   {"uniModWidth", row.width},
+        {"uniModSpeedDiv2", 0.0},       {"uniModBig", 0.0},
+    };
+    for (const auto& [param, value] : writes)
+      ASSERT_TRUE(src.setBlockParam(id, param, value)) << row.name << " " << param;
+    juce::MemoryBlock state;
+    src.getStateInformation(state);
+    ASSERT_GT(state.getSize(), 0u) << row.name;
+    TONE3000Processor dst;
+    dst.setPlayConfigDetails(2, 2, kChainFs, kChainBlock);
+    dst.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    dst.prepareToPlay(kChainFs, kChainBlock);
+    disableChainGate(dst);
+    auto st = t3k::ui::ChainState::parse(dst.getChainState(-1));
+    const auto* blk = st.findBlock(id);
+    ASSERT_NE(blk, nullptr) << row.name << " block lost";
+    EXPECT_EQ(blk->uniModMode, (int)row.mode) << row.name << " mode lost";
+    EXPECT_DOUBLE_EQ(blk->uniModSpeed, row.speed) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModIntensity, row.intensity) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModSwirl, row.swirl) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModDrive, row.drive) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModMatch, row.match) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModTone, row.tone) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModFeedback, row.feedback) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModSpread, row.spread) << row.name;
+    EXPECT_DOUBLE_EQ(blk->uniModWidth, row.width) << row.name;
+    EXPECT_EQ(blk->uniModSpeedDiv2, 0) << row.name;
+    EXPECT_EQ(blk->uniModBig, 0) << row.name;
+  }
+}
+
+// (11) The level law across all EIGHT modes: engine-level RMS at factory
+// dials within ±3 dB of the 8-mode mean. Measured 2026-12-15: max deviation
+// 2.45 dB (mode 1 Vibrato -- the pre-existing makeup law); the spread is
+// 2.45 dB, so NO trim table ships with this wave (every mode is either 0 or
+// would violate the surgical law's no-cosmetic-trim rule). If a future mode
+// drifts past ±3 dB, add kUniModModeTrimDb[8] to ChainBlock.h (the June
+// idiom) -- the applier shape is documented there.
+TEST(UniModModeWave, LevelLawAcrossAllEightModes) {
+  const auto in = makeChord(48000 * 2, 0.2);
+  double dbs[8];
+  for (int m = 0; m < 8; ++m) {
+    UniMod::Params p;  // factory dials
+    p.mode = m;
+    dbs[m] = modeLevelStats(renderEngine(p, in).l).first;
+    std::cout << "  [wave-level] mode " << m << " rms=" << dbs[m] << " dBFS"
+              << std::endl;
+  }
+  double mean = 0;
+  for (double d : dbs) mean += d;
+  mean /= 8.0;
+  for (int m = 0; m < 8; ++m) {
+    EXPECT_GE(dbs[m], mean - 3.0)
+        << "mode " << m << " is more than 3 dB under the 8-mode mean";
+    EXPECT_LE(dbs[m], mean + 3.0)
+        << "mode " << m << " is more than 3 dB over the 8-mode mean";
+  }
+  std::cout << "  [wave-level] mean=" << mean << " dBFS" << std::endl;
 }

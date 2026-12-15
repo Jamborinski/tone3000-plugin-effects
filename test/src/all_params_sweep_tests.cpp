@@ -118,6 +118,11 @@ struct KindSpec {
   // probe lands exactly on mode m (setBlockParam takes the int as a double;
   // ProcessorChain's rackDelayMode setter casts to int).
   bool intModeAxis = false;
+  // A SECOND 0/1 toggle param outside paramsFor (Uni-Mod's Fat toggle -- the
+  // kind's only other non-knob control besides the mode axis and SpeedDiv2):
+  // swept with the same cluster + pairwise-audibility law as toggleParam.
+  // Trailing field so the positional rows above stay untouched.
+  const char* toggleParam2 = nullptr;
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -207,9 +212,17 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::StudioCompressor, "studioCompressor", "StudioCompressor",
        true, "studioCompressorMode", 8, 1, 48000, 1.0},
       // Uni-Mod: 1 s render (the LFO law spans 0.05..7.6 Hz; 0.25 s covers
-      // < a third of the slowest sweep cycle), toggle-style mode axis.
-      {EffectKind::UniMod, "uniMod", "UniMod", true, "uniModMode", 2, 1,
-       48000, 0.5, false, false, false, true, "uniModSpeedDiv2"},
+      // < a third of the slowest sweep cycle). Mode wave (2026-12-15):
+      // uniModMode (0..7) is the kind's mode axis -- a menu param outside
+      // paramsFor, so it rides the synthesized intModeAxis (all 8 modes
+      // pairwise-audible per uni_mod_tests.cpp's AllModesPairwiseDistinct);
+      // the old sweepToggleMode fraction01 path CANNOT carry 8 modes
+      // ((int)(m/7) collapses m=1..6 onto 0), so it moved to intModeAxis like
+      // the JuneChorus/RackDelay rows. SpeedDiv2 + Fat are the kind's swept
+      // 0/1 toggles (toggleParam/toggleParam2).
+      {EffectKind::UniMod, "uniMod", "UniMod", true, "uniModMode", 8, 1,
+       48000, 0.5, false, false, false, false, "uniModSpeedDiv2", true,
+       "uniModBig"},  // sweepToggleMode=false, toggleParam, intModeAxis=true, toggleParam2
   };
   return t;
 }
@@ -737,8 +750,11 @@ void runKindSweep(const KindSpec& spec) {
   // A kind-level 0/1 toggle outside a mode axis (RackDelay's Vint latch):
   // the sweepToggleMode kinds sweep theirs after the mode sweep below;
   // mode-less kinds reach their toggle only here.
-  if (spec.toggleParam != nullptr && !spec.sweepToggleMode)
+  if (spec.toggleParam != nullptr && !spec.sweepToggleMode) {
     sweepToggleParam(spec, spec.toggleParam, failures, swept);
+    if (spec.toggleParam2 != nullptr)
+      sweepToggleParam(spec, spec.toggleParam2, failures, swept);
+  }
   // Pass B: one other mode, for kinds that have one, + the mode sweep.
   if (spec.hasMode) {
     pass(spec.secondMode);
@@ -755,8 +771,11 @@ void runKindSweep(const KindSpec& spec) {
       const EffectParams mp{&t3k::ui::scales::fraction01(), spec.modeParam,
                             "Mode", 0.0, t3k::ui::help::Key::nodeMode};
       sweepModes(spec, mp, failures);
-      if (spec.toggleParam != nullptr)
+      if (spec.toggleParam != nullptr) {
         sweepToggleParam(spec, spec.toggleParam, failures, swept);
+        if (spec.toggleParam2 != nullptr)
+          sweepToggleParam(spec, spec.toggleParam2, failures, swept);
+      }
     }
   }
 

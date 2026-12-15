@@ -6,12 +6,40 @@
 
 namespace {
 constexpr double kTwoPi = 6.283185307179586;
+
+// One-pole ramp of a mode-layer gain toward its hard-skip endpoint (0.0 or
+// 1.0) with an EXACT snap once within 1e-6: a settled layer then takes the
+// whole-term path in the DSP (a floor/ceiling/clip is applied or skipped as
+// a whole term, never multiplied by a gain that is "almost" 1), so settled
+// renders stay bit-identical to the documented law.
+inline void rampLayerGain(double& g, double target, double coef) {
+  g += coef * (target - g);
+  if (target == 0.0 && g < 1e-6)
+    g = 0.0;
+  else if (target == 1.0 && g > 1.0 - 1e-6)
+    g = 1.0;
+}
 }  // namespace
 
 const char* UniMod::modeName(int mode) {
+  // Display names only -- the mode INTS are the save contract and never move
+  // (the mode menu, the strip's mode line and the display-name pins all read
+  // this table). Explicit cases 0..7; the jlimit clamp is preserved.
   switch (juce::jlimit(0, kNumModes - 1, mode)) {
     case 1:
       return "Vibrato";
+    case 2:
+      return "Swirl";
+    case 3:
+      return "Ensemble";
+    case 4:
+      return "Deep";
+    case 5:
+      return "Throb";
+    case 6:
+      return "Grit";
+    case 7:
+      return "Dark";
     default:
       return "Chorus";
   }
@@ -38,7 +66,24 @@ void UniMod::prepare(double sampleRate) {
   const double kappaE = kCdcRatio / (1.0 + kCdcRatio);
   stageFeed_ = -kappaE * (kLegAlpha + kLegBetaInv);
   smoothCoef_ = 1.0 - std::exp(-1.0 / (kControlTauMs * 0.001 * sampleRate_));
+  // Layer-ramp coefficient: every mode layer fades in/out over kLayerTauMs
+  // (~6 ms -- inaudible, but a hard step in a floor/clip term would click).
+  layerCoef_ = 1.0 - std::exp(-1.0 / (kLayerTauMs * 0.001 * sampleRate_));
   reset();
+  // Cold start: the layer ramps snap to their hard-skip endpoints for the
+  // CURRENT mode (the JuneChorus prepare law) so a freshly prepared/restored
+  // block renders its settled character from the first sample instead of
+  // gliding in. Modes 0/1 have no layers -- every endpoint is 0/off, exactly
+  // the pre-wave state (bit-identity preserved).
+  mode_ = params_.mode;
+  lastMode_ = params_.mode;  // prepare is never a live mode edge
+  swirlGain_ = (params_.mode == kSwirl) ? 1.0 : 0.0;
+  ensembleGain_ = (params_.mode == kEnsemble) ? 1.0 : 0.0;
+  deepGain_ = (params_.mode == kDeep) ? 1.0 : 0.0;
+  gritGain_ = (params_.mode == kGrit) ? 1.0 : 0.0;
+  darkGain_ = (params_.mode == kDark) ? 1.0 : 0.0;
+  throbMix_ = 1.0;
+  resetModeDynamics();
   // Seed the smoothed targets from the current params so prepare() -> process()
   // does not glide in from stale zeros.
   speedLive_ = params_.speed;
@@ -50,7 +95,17 @@ void UniMod::prepare(double sampleRate) {
   feedbackLive_ = params_.feedback;
   spreadLive_ = params_.spread;
   widthLive_ = 2.0 * params_.width;  // widthLive_ stores the SIDE GAIN (noon 1x)
-  modeLive_ = (params_.mode > 0) ? 1.0 : 0.0;
+  // The Chorus<->Vibrato crossfade is BINARY (0/1): every new mode layers on
+  // the Chorus base, so the target is 1.0 ONLY in Vibrato. Identical
+  // expression to the pre-wave `(mode > 0)` for modes 0/1 -- bit-identical.
+  modeLive_ = (params_.mode == kVibrato) ? 1.0 : 0.0;
+  // Mode-floor results seeded at the live scalars (ensembleGain_ decides;
+  // at gain 0 the floors never apply -- whole-term guard).
+  spreadMod_ = (ensembleGain_ > 0.0) ? std::max(spreadLive_, kEnsembleSpreadFloor)
+                                     : spreadLive_;
+  intensityMod_ = (ensembleGain_ > 0.0)
+                      ? std::max(intensityLive_, kEnsembleIntensityFloor)
+                      : intensityLive_;
   // Seed the first control point for both channels, then make coefFrom_ match
   // so the initial per-sample lerp starts AT the seeded coefficients instead
   // of gliding up from zero.
@@ -64,6 +119,19 @@ void UniMod::prepare(double sampleRate) {
 void UniMod::reset() {
   lfoPhase_ = 0.0;
   sampleCounter_ = 0;
+  // Hard restart law (the JuneChorus reset law): the mode-gated dynamics AND
+  // the layer ramps return to their settled/off endpoints and the mode latch
+  // re-syncs, so a reset engine renders the BASE mode law from the first
+  // sample regardless of where a previous mode walk left the state (this is
+  // what makes the golden-digest churn-isolation pin exact).
+  swirlGain_ = 0.0;
+  ensembleGain_ = 0.0;
+  deepGain_ = 0.0;
+  gritGain_ = 0.0;
+  darkGain_ = 0.0;
+  throbMix_ = 1.0;
+  lastMode_ = params_.mode;
+  resetModeDynamics();
   std::fill(thermal_, thermal_ + kMaxChannels, 0.0);
   for (int c = 0; c < kMaxChannels; ++c) {
     for (int n = 0; n < kNumStages; ++n) {
@@ -102,24 +170,55 @@ void UniMod::setParams(const Params& p) {
   params_.mode = juce::jlimit(0, kNumModes - 1, p.mode);
   params_.speedDiv2 = juce::jlimit(0, 1, p.speedDiv2);
   params_.big = juce::jlimit(0, 1, p.big);
+  // Live mode edge: clear the mode-gated dynamics HERE, latch AFTER the check
+  // (the BbdDelay law). The layer ramps themselves are NOT snapped -- they
+  // glide over kLayerTauMs in process() so a mode switch is click-free; only
+  // reset()/prepare() (hard restart / cold start) snap them.
+  if (params_.mode != lastMode_)
+    resetModeDynamics();
+  lastMode_ = params_.mode;
+  mode_ = params_.mode;
+}
+
+void UniMod::setParamsFromState(const Params& p) {
+  // Restore path: latch the mode BEFORE setParams so the state load never
+  // fires a mode edge (the JuneChorus/BbdDelay pattern). prepare() re-snaps
+  // the layer ramps to this mode's endpoints right after.
+  lastMode_ = juce::jlimit(0, kNumModes - 1, p.mode);
+  setParams(p);
 }
 
 double UniMod::spreadCurveMul(int ch) const {
   // Static per-channel offset on each cell's resistance curve (unmatched LDRs).
+  // Reads spreadMod_ (the ensemble-floor result): bit-identical to spreadLive_
+  // at ensembleGain_ == 0 (whole-term guard in process()). The Ensemble
+  // boost scales the OFFSET only (whole-term guarded: gain 0 -> exactly 1x).
   const double side = ((lane_ + ch) >= 1) ? 1.0 : -1.0;
-  return 1.0 + kSpreadCurveOff * spreadLive_ * side;
+  const double boost = (ensembleGain_ <= 0.0)
+                           ? 1.0
+                           : 1.0 + ensembleGain_ * (kEnsembleSpreadBoost - 1.0);
+  return 1.0 + kSpreadCurveOff * spreadMod_ * side * boost;
 }
 
 double UniMod::spreadTauMul(int ch) const {
   // Tiny thermal detune per side (spread > 0 splits the lamp inertia).
   const double side = ((lane_ + ch) >= 1) ? 1.0 : -1.0;
-  return 1.0 + kSpreadTauDetune * spreadLive_ * side;
+  const double boost = (ensembleGain_ <= 0.0)
+                           ? 1.0
+                           : 1.0 + ensembleGain_ * (kEnsembleSpreadBoost - 1.0);
+  return 1.0 + kSpreadTauDetune * spreadMod_ * side * boost;
 }
 
 void UniMod::updateControlPoint(int ch, double phase) {
   // --- shared lamp/LFO core, sampled at this control point -----------------
   double rateHz = speedToHz(speedLive_);
   if (params_.speedDiv2 > 0) rateHz *= 0.5;
+  // Deep: half-rate LFO (the octave-down tap, in-mode). Phase-continuous by
+  // construction (the phase accumulator just advances slower), so the
+  // hard-skip endpoint select is click-free. gain 0 -> exactly 1.0x.
+  const double deepRateMul =
+      (deepGain_ <= 0.0) ? 1.0 : (1.0 - deepGain_ * (1.0 - kDeepRateScale));
+  rateHz *= deepRateMul;
   // lfoAmp RISES with rate (the original's Speed x Intensity coupling: the
   // throb deepens toward the fast end instead of fading away).
   const double lfoAmp =
@@ -129,9 +228,18 @@ void UniMod::updateControlPoint(int ch, double phase) {
   // 1.0 (no new top-end folding). Chorus sees kSharedIntensityCurve; Vibrato
   // the gentler kVibIntensityCurve so depth bites earlier; blended by
   // modeLive_ (click-free). The DC bias term is left unscaled (unipolar law).
-  const double iShared = std::pow(intensityLive_, kSharedIntensityCurve);
-  const double iVib = std::pow(intensityLive_, kVibIntensityCurve);
-  const double iDrive = iShared + modeLive_ * (iVib - iShared);
+  // Reads intensityMod_ (the ensemble-floor result; == intensityLive_ at
+  // ensembleGain_ 0 -- bit-identical).
+  const double iShared = std::pow(intensityMod_, kSharedIntensityCurve);
+  const double iVib = std::pow(intensityMod_, kVibIntensityCurve);
+  double iDrive = iShared + modeLive_ * (iVib - iShared);
+  // Deep: deeper intensity curve endpoint (kDeepIntensityCurve, whole-term
+  // guarded; gain 0 -> the base curve value untouched, gain 1 -> the deep
+  // curve exactly).
+  if (deepGain_ > 0.0) {
+    const double iDeep = std::pow(intensityMod_, kDeepIntensityCurve);
+    iDrive += deepGain_ * (iDeep - iDrive);
+  }
   // Top-end unipolar bias compensation (kTopEndBiasGain comment in UniMod.h):
   // cancel the dark-peak fold deficit (swing above the Swirl bias) gated by
   // pow(iDrive, kTopEndBiasCurve), so at max intensity the lamp drive is
@@ -140,20 +248,42 @@ void UniMod::updateControlPoint(int ch, double phase) {
   // ~0.7^20 (nil) and at i = 0.9 only 0.17, so the calibrated character
   // below the top end is preserved (see kTopEndBiasCurve comment).
   const double swing = iDrive * lfoAmp;
-  const double bias = kLampBiasGain * swirlLive_;
+  // Swirl/Deep bias floors (cells never fully dark): whole-term guarded --
+  // at gain 0 swirlLive_ passes through bit-identically.
+  double swirlEff = swirlLive_;
+  if (swirlGain_ > 0.0)
+    swirlEff = swirlLive_ + swirlGain_ *
+                   (std::max(swirlLive_, kSwirlBiasFloor) - swirlLive_);
+  if (deepGain_ > 0.0)
+    swirlEff = swirlEff + deepGain_ *
+                   (std::max(swirlEff, kDeepBiasFloor) - swirlEff);
+  const double bias = kLampBiasGain * swirlEff;
   const double lift = kTopEndBiasGain * std::pow(iDrive, kTopEndBiasCurve) *
                       std::max(0.0, swing - bias);
   // Big: uniform scale on the whole drive (kBigAmpMul comment in UniMod.h) --
   // both modes strengthened; unipolar ratios and the i=1.0 d_min = 0 exact
   // zero are scale-invariant. Big=off multiplies by exactly 1.0 (bit-identical).
   const double bigMul = (params_.big > 0) ? kBigAmpMul : 1.0;
-  const double d = bigMul * (bias + lift + swing * std::sin(kTwoPi * phase));
+  double d = bigMul * (bias + lift + swing * std::sin(kTwoPi * phase));
+  // Swirl: the second LFO -- a constant-amplitude sine at the golden-ratio
+  // rate offset (kSwirlRatio), 90 degrees out of phase with the main LFO.
+  // Beats against the main drive at an incommensurate ratio (the ensemble
+  // "swirl" character). Whole-term guarded: gain 0 -> no term at all.
+  if (swirlGain_ > 0.0) {
+    d += bigMul * swirlGain_ * kSwirlLfoAmp *
+         std::sin(kTwoPi * (swirlPhase_ + kSwirlPhaseOffset));
+  }
   const double power = d * d;
 
   // Thermal stage: first-order integrator on drive POWER (incandescent
   // inertia -- the lamp responds to the average, not the instantaneous
   // drive). Spread detunes tau a few % per side.
-  const double tauLamp = kLampTauMs * 0.001 * spreadTauMul(ch);
+  // Dark: the lamp inertia stretches (kDarkLampTauMul) -- the darker half of
+  // the Tone knob gets SLOWER cell dynamics on top of the HF ceiling, so the
+  // character is thermal, not just EQ. gain 0 -> exactly 1.0x.
+  const double darkTauMul =
+      (darkGain_ <= 0.0) ? 1.0 : (1.0 + darkGain_ * (kDarkLampTauMul - 1.0));
+  const double tauLamp = kLampTauMs * 0.001 * spreadTauMul(ch) * darkTauMul;
   const double thermalCoef =
       1.0 - std::exp(-kControlPeriod / (tauLamp * sampleRate_));
   thermal_[ch] += thermalCoef * (power - thermal_[ch]);
@@ -220,6 +350,17 @@ void UniMod::process(juce::AudioBuffer<float>& buffer) {
   // Tone (the shared Chorus/Tremolo design; NOON = bit-transparent by
   // construction: lpCoef = 1.0 and shelfGain = 0.0 there). Recomputed per
   // block from the smoothed target; the smoothing itself is per-sample.
+  // Dark: tone CEILING (kDarkToneCeil) -- whole-term guarded, gain 0 passes
+  // params_.tone through bit-identically; gain 1 clamps exactly. The ceiling
+  // lands on the smoothing TARGET so toneLive_ glides to it click-free.
+  const double toneTarget =
+      (darkGain_ <= 0.0)
+          ? params_.tone
+          : (darkGain_ >= 1.0)
+                ? juce::jmin(params_.tone, kDarkToneCeil)
+                : params_.tone +
+                      darkGain_ * (juce::jmin(params_.tone, kDarkToneCeil) -
+                                   params_.tone);
   const double v = toneLive_;
   const double wDark = (v <= kToneMid) ? v / kToneMid : 0.0;
   const double fcDark = kToneDarkFmin * (1.0 + 39.0 * wDark * wDark);
@@ -247,17 +388,72 @@ void UniMod::process(juce::AudioBuffer<float>& buffer) {
     swirlLive_ += smoothCoef_ * (params_.swirl - swirlLive_);
     driveLive_ += smoothCoef_ * (params_.drive - driveLive_);
     matchLive_ += smoothCoef_ * (params_.match - matchLive_);
-    toneLive_ += smoothCoef_ * (params_.tone - toneLive_);
+    toneLive_ += smoothCoef_ * (toneTarget - toneLive_);
     feedbackLive_ += smoothCoef_ * (params_.feedback - feedbackLive_);
     spreadLive_ += smoothCoef_ * (params_.spread - spreadLive_);
     widthLive_ += smoothCoef_ * (2.0 * params_.width - widthLive_);
-    modeLive_ += smoothCoef_ * (((params_.mode > 0) ? 1.0 : 0.0) - modeLive_);
+    // BINARY Chorus<->Vibrato crossfade: only Vibrato (1) pulls modeLive_ to
+    // 1.0; every new mode layers on the Chorus base (target 0.0). Identical
+    // expression to the pre-wave `(mode > 0)` for modes 0/1.
+    modeLive_ += smoothCoef_ * (((params_.mode == kVibrato) ? 1.0 : 0.0) -
+                                modeLive_);
+
+    // --- mode-wave layer ramps (~6 ms, endpoint-snapped) --------------------
+    rampLayerGain(swirlGain_, (mode_ == kSwirl) ? 1.0 : 0.0, layerCoef_);
+    rampLayerGain(ensembleGain_, (mode_ == kEnsemble) ? 1.0 : 0.0, layerCoef_);
+    rampLayerGain(deepGain_, (mode_ == kDeep) ? 1.0 : 0.0, layerCoef_);
+    rampLayerGain(gritGain_, (mode_ == kGrit) ? 1.0 : 0.0, layerCoef_);
+    rampLayerGain(darkGain_, (mode_ == kDark) ? 1.0 : 0.0, layerCoef_);
+
+    // Ensemble floors (whole-term guarded; at gain 0 the live scalars pass
+    // through untouched -> bit-identical base law).
+    spreadMod_ = (ensembleGain_ <= 0.0)
+                     ? spreadLive_
+                     : spreadLive_ + ensembleGain_ *
+                                           (std::max(spreadLive_,
+                                                     kEnsembleSpreadFloor) -
+                                            spreadLive_);
+    intensityMod_ = (ensembleGain_ <= 0.0)
+                        ? intensityLive_
+                        : intensityLive_ +
+                              ensembleGain_ *
+                                  (std::max(intensityLive_,
+                                            kEnsembleIntensityFloor) -
+                                   intensityLive_);
+
+    // --- Throb: wet-bus amplitude pump (JuneChorus idiom) -------------------
+    // Phase 0 = envelope peak, so entering Throb starts loud; the carrier
+    // glides through the same fast one-pole toward the envelope (no entry
+    // step) and back to EXACTLY 1.0 on exit (endpoint snap -> the output
+    // multiply below hard-skips at the settled state).
+    if (mode_ == kThrob) {
+      throbPhase_ += kThrobHz * invSr;
+      if (throbPhase_ >= 1.0) throbPhase_ -= std::floor(throbPhase_);
+      const double env =
+          (1.0 - kThrobDepth * (0.5 - 0.5 * std::cos(kTwoPi * throbPhase_))) *
+          kThrobMakeup;
+      throbMix_ += layerCoef_ * (env - throbMix_);
+    } else if (throbMix_ != 1.0) {
+      throbMix_ += layerCoef_ * (1.0 - throbMix_);
+      if (std::fabs(throbMix_ - 1.0) < 1e-6) throbMix_ = 1.0;
+    }
 
     // --- shared LFO phase (speedDiv2 halves the advance; phase continuous) --
     double rateHz = speedToHz(speedLive_);
     if (params_.speedDiv2 > 0) rateHz *= 0.5;
+    // Deep: half-rate LFO (phase-continuous; endpoint-exact at gain 0/1).
+    rateHz *= (deepGain_ <= 0.0)
+                  ? 1.0
+                  : (1.0 - deepGain_ * (1.0 - kDeepRateScale));
     lfoPhase_ += rateHz * invSr;
     if (lfoPhase_ >= 1.0) lfoPhase_ -= std::floor(lfoPhase_);
+    // Swirl: second-LFO phase advance (golden-ratio rate offset; the phase
+    // itself is only READ while swirlGain_ != 0, so freezing it at the
+    // settled-out endpoint is safe and keeps churn isolation exact).
+    if (swirlGain_ != 0.0) {
+      swirlPhase_ += rateHz * kSwirlRatio * invSr;
+      if (swirlPhase_ >= 1.0) swirlPhase_ -= std::floor(swirlPhase_);
+    }
 
     // --- control-rate coefficient rebuild at the period boundary -----------
     const int within = static_cast<int>(c) & (kControlPeriod - 1);
@@ -293,8 +489,23 @@ void UniMod::process(juce::AudioBuffer<float>& buffer) {
       // Feedback: the stack output recirculates through a UNIT DELAY into
       // the stack input (no delay-free loop). Loop gain <= kMaxFeedback *
       // (per-stage |H| <= kLegAlpha)^4 < 1 -> bounded at every knob edge.
-      const double fbGain = kMaxFeedback * feedbackLive_;
-      double stackIn = dcy + fbGain * fbMem_[ch];
+      // Grit: feedback FLOOR (the loop never dies -- saturated character even
+      // at the knob's zero) + a UNIT-GAIN soft clip on the recirculating tap
+      // (tanh(x*g)/g: slope 1 at 0, strictly attenuating above -> the loop
+      // bound above cannot regress; whole-term guarded at gain 0).
+      const double fbEff = (gritGain_ <= 0.0)
+                               ? feedbackLive_
+                               : feedbackLive_ +
+                                     gritGain_ *
+                                         (std::max(feedbackLive_, kGritFbFloor) -
+                                          feedbackLive_);
+      const double fbGain = kMaxFeedback * fbEff;
+      double fbTap = fbMem_[ch];
+      if (gritGain_ > 0.0) {
+        const double clipped = std::tanh(fbTap * kGritFbDrive) / kGritFbDrive;
+        fbTap += gritGain_ * (clipped - fbTap);
+      }
+      double stackIn = dcy + fbGain * fbTap;
 
       // 4 cascaded phase stages: y = alpha*x + g*LP(x), LP the pre-warped
       // one-pole with per-sample-interpolated control-rate coefficients.
@@ -345,14 +556,36 @@ void UniMod::process(juce::AudioBuffer<float>& buffer) {
     }
 
     // M/S width on the stereo pair (skipped at noon = bit-transparent).
+    // The Grit wet-output clip lands on the engine output (pre-Throb);
+    // the Throb pump lands POST M/S on the wet bus (the whole engine
+    // output). Both hard-skip at their settled-off endpoints.
     if (applyMs) {
       const double mid = 0.5 * (mixed[0] + mixed[1]);
       const double side = 0.5 * (mixed[0] - mixed[1]);
-      buffer.setSample(0, i, static_cast<float>(mid + sideGain * side));
-      buffer.setSample(1, i, static_cast<float>(mid - sideGain * side));
+      double l = mid + sideGain * side;
+      double r = mid - sideGain * side;
+      if (gritGain_ > 0.0) {
+        const double lClip = std::tanh(l * kGritOutDrive) / kGritOutDrive;
+        const double rClip = std::tanh(r * kGritOutDrive) / kGritOutDrive;
+        l = (gritGain_ >= 1.0) ? lClip : l + gritGain_ * (lClip - l);
+        r = (gritGain_ >= 1.0) ? rClip : r + gritGain_ * (rClip - r);
+      }
+      if (throbMix_ != 1.0) {
+        l *= throbMix_;
+        r *= throbMix_;
+      }
+      buffer.setSample(0, i, static_cast<float>(l));
+      buffer.setSample(1, i, static_cast<float>(r));
     } else {
-      for (int ch = 0; ch < numChannels; ++ch)
-        buffer.setSample(ch, i, static_cast<float>(mixed[ch]));
+      for (int ch = 0; ch < numChannels; ++ch) {
+        double outS = mixed[ch];
+        if (gritGain_ > 0.0) {
+          const double clipped = std::tanh(outS * kGritOutDrive) / kGritOutDrive;
+          outS = (gritGain_ >= 1.0) ? clipped : outS + gritGain_ * (clipped - outS);
+        }
+        if (throbMix_ != 1.0) outS *= throbMix_;
+        buffer.setSample(ch, i, static_cast<float>(outS));
+      }
     }
   }
   sampleCounter_ += numSamples;

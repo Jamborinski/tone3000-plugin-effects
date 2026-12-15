@@ -1222,9 +1222,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "uniMod") {
-    // Uni-Mod (see UniMod.h). The mode combo (header-right) is a plain
-    // 2-state selector (Chorus/Vibrato): UniMod::presetForMode differs ONLY
-    // in the mode field, so there is no preset push (unlike studioChorus).
+    // Uni-Mod (see UniMod.h). The mode combo (header-right) lists all
+    // UniMod::kNumModes modes (the 2026-12-15 mode wave: the old plain
+    // Chorus/Vibrato 2-state selector became the 8-mode axis). UniMod's
+    // presetForMode differs ONLY in the mode field, so there is no preset
+    // push (unlike studioChorus).
     // Div 2 halves the lamp LFO rate (same 0/1 toggle pattern as juneTogC1_).
     for (int m = 0; m < UniMod::kNumModes; ++m)
       modeCombo_.addItem(juce::String("Mode: ") + UniMod::modeName(m), m + 1);

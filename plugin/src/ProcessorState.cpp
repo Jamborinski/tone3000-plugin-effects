@@ -1346,7 +1346,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.imperator.setParams(block.imperatorParams());
       block.timotheos.setParams(block.timotheosParams());
       block.echoBoost.setParams(block.echoBoostParams());
-      block.uniMod.setParams(block.uniModParams());
+      // UniMod: NON-LATCHING restore of the mode wave (the JuneChorus
+      // precedent above): setParamsFromState pre-syncs the mode latch edge so
+      // a restored Swirl/Ensemble/... state does NOT fire the live mode edge
+      // dynamics over the saved values (prepare() re-snaps the layer ramps to
+      // the restored mode's endpoints right after).
+      block.uniMod.setParamsFromState(block.uniModParams());
       // JuneChorus: NON-LATCHING restore of the mode wave (the bbdDelay
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // a restored Ensemble/Warm/... state does NOT fire the live mode edge

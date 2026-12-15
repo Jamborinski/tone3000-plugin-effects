@@ -436,16 +436,16 @@ std::map<Key, String> buildTable() {
   t[Key::studioChorusPan] = knobDesktop("Pan", "the balance of the chorus output: 0 = left, 0.5 = centre, 1 = right.");
   // Uni-Mod (the optical phase-modulation swirl)
   t[Key::addEffectUniMod] =
-      U("Add Uni-Mod: insert an optical phase-modulation swirl in this slot. Right-click to switch between Chorus and Vibrato, halve the lamp rate, and tune speed, intensity, swirl, drive, match, tone, feedback, spread and width.");
+      U("Add Uni-Mod: insert an optical phase-modulation swirl in this slot. Right-click to pick one of eight modes (the classic Chorus/Vibrato laws plus six character modes), halve the lamp rate, and tune speed, intensity, swirl, drive, match, tone, feedback, spread and width.");
   t[Key::effectUniMod] = U("Uni-Mod setting: adjust the value for this opto phase modulation block.");
-  t[Key::uniModMode] = knobDesktop("Mode", "Chorus = wet plus an internal dry leg (the classic throb and notch sweep); Vibrato = wet-only through the fixed attenuator (pure pitch vibrato, no notch).");
+  t[Key::uniModMode] = knobDesktop("Mode", "The mode family menu: Chorus and Vibrato are the original optical laws; Swirl, Ensemble, Deep, Throb, Grit and Dark layer engine-internal floors and character over the Chorus base -- no knob moves when you switch.");
   t[Key::uniModSpeedDiv2] = knobDesktop("Div 2", "halves the lamp LFO rate (sub-octave): the slow, deep optical swell instead of the fast shimmer.");
-  t[Key::uniModBig] = knobDesktop("Fat", "greatly strengthens the effect in both modes: the lamp drive rides much harder toward the cells' bright and dark calibration (deeper notch sweeps and throb in Chorus, deeper pitch vibrato).");
+  t[Key::uniModBig] = knobDesktop("Fat", "greatly strengthens the effect in every mode: the lamp drive rides much harder toward the cells' bright and dark calibration (deeper notch sweeps and throb, deeper pitch vibrato).");
   t[Key::uniModSpeed] = knobDesktop("Speed", "the lamp LFO rate on a 0.05-7.6 Hz log law (noon = about 1 Hz): slow = wide swelling sweeps, fast = tight vibrato.");
   t[Key::uniModIntensity] = knobDesktop("Intensity", "how hard the LFO drives the lamp: 0 = the phase stack stands still, 1 = the full sweeping throb. Rises with Speed like the original's Speed x Intensity coupling.");
   t[Key::uniModSwirl] = knobDesktop("Swirl", "a STATIC bias on the lamp drive (the original's trim pot): pushes the cells toward dark, slowing the sweep and deepening the phase shift.");
   t[Key::uniModDrive] = knobDesktop("Drive", "the input clipper: 0 = bit-transparent, noon = mild asymmetric soft saturation, 1 = the full fuzzy edge before the phase stack.");
-  t[Key::uniModMatch] = knobDesktop("Match", "trims the internal dry leg against the modulated wet (the notch-depth control): low = deep sweeping notches, 1 = the dry leg at full (static colouring dominates).");
+  t[Key::uniModMatch] = knobDesktop("Match", "trims the internal dry leg of the Chorus base against the modulated wet (the notch-depth control): low = deep sweeping notches, 1 = the dry leg at full (static colouring dominates). Vibrato folds the dry leg away.");
   t[Key::uniModTone] = knobDesktop("Tone", "the output tone: noon = bit-transparent, left = darker (down to a 1.2 kHz low-pass), right = brighter (up to an 18 dB shelf at 2.5 kHz).");
   t[Key::uniModFeedback] = knobDesktop("Feedback", "recirculates the phase-stack output back into the stack input: 0 = off, up to a hard-capped resonance that tightens and intensifies the sweep.");
   t[Key::uniModSpread] = knobDesktop("Spread", "the L/R cell mismatch: 0 = both channels run bit-identical (mono), 1 = unmatched-cell width with a slight thermal detune between the sides.");

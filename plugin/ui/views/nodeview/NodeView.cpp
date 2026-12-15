@@ -318,6 +318,23 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "optical -- the bulb/LDR style: a bulb-driven LDR chops the level cut-only, smoothed by an asymmetric one-pole (fast ~12 ms attack, slow ~50 ms release, lamp thermal lag) and shaped by a pow curve -- the chop digs in fast and eases out slow",
       "bias -- the bias-vary tube style: the LFO swings a tanh shaper's bias, scaled by depth; the wet is crossfaded by depth, so depth 0 is an exact unity pass-through",
       "harmonic -- the dual-band harmonic style: an LR4 ~600 Hz crossover splits the signal; the low band is cut by the LFO while the high band carries its inverted copy, summed -- the chop reads as harmonic motion rather than a level pump"};
+  // UniMod's mode wave (2026-12; DISPLAY-ONLY grouping: Classic = Chorus/
+  // Vibrato, Motion = Swirl/Deep, Character = Ensemble/Throb/Grit/Dark -- the
+  // family menu in openModeMenu lists them in columns, the blurbs below in
+  // ENUM ORDER). Zero-seed wave: no mode ever moves a knob -- the character
+  // is engine-internal floors layered over the Chorus base.
+  static const char* um[UniMod::kNumModes] = {
+      // Classic:
+      "chorus -- the original optical law, bit-identical: four cascaded phase shelves glide around a steady, warm chorus",
+      "vibrato -- the original vibrato law, bit-identical: the same cells on a deeper intensity curve, the dry leg folded away -- pure pitch motion",
+      // Motion:
+      "swirl -- a second golden-ratio rate-offset LFO swirls the lamp drive, and a bias floor keeps the cells off-center from the first sample (Swirl overlays)",
+      "deep -- the lamp rate halves in-mode (phase-continuous; stacks with /2), a deeper intensity curve and a bias floor give immediate timbre body",
+      // Character:
+      "ensemble -- static wide decorrelation: the L/R detune offsets and the modulation depth ride fixed floors, so the ensemble beats from the very first sample (Spread/Intensity overlay)",
+      "throb -- an always-on amplitude pump (~2.5 Hz) breathes the wet level, engine-side makeup holds the average up; the burst starts at the peak",
+      "grit -- unit-gain soft clipping on the feedback recirculation + a feedback floor + a gentle output stage: the loop saturates and the harmonics stack (Feedback overlays)",
+      "dark -- the Tone control is capped toward dark and the lamp thermal response slows ~1.6x: darker, smoother sweeps (Tone overlays)"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -332,6 +349,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
   if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
+  if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -2073,27 +2091,11 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "uniMod") {
     modeLine = juce::String(UniMod::modeName(
         juce::jlimit(0, UniMod::kNumModes - 1, b.uniModMode)));
-    // The Chorus|Vibrato header toggle PAIR (radio: exactly one is lit; the
-    // mode can't be switched off, so clicking the active side snaps it back
-    // on) + the /2 lamp-rate sub-octave toggle -- the same 0/1 toggle-button
-    // pattern and header-row placement as rackReverb's 24k/Vint buttons.
-    juce::TextButton* mtbs[2] = {&st.tapA(), &st.tapB()};
-    const char* mlabels[2] = {"Chor", "Vib"};
-    for (int i = 0; i < 2; ++i) {
-      mtbs[i]->setClickingTogglesState(true);
-      mtbs[i]->setButtonText(mlabels[i]);
-      mtbs[i]->setToggleState(b.uniModMode == i, juce::dontSendNotification);
-      mtbs[i]->setHelpText(help::text(help::Key::uniModMode));
-      const int mode = i;
-      mtbs[i]->onClick = [this, mode, btn = mtbs[i], other = mtbs[1 - i]]() {
-        btn->setToggleState(true, juce::dontSendNotification);
-        other->setToggleState(false, juce::dontSendNotification);
-        services_.chain.setBlockParam(
-            model_.selectedId, "uniModMode", (double)mode);
-      };
-      mtbs[i]->setVisible(true);
-      st.addAndMakeVisible(*mtbs[i]);
-    }
+    // The 2026-12 mode wave: the old Chor|Vib toggle PAIR is gone -- the
+    // mode button above carries the ACTIVE mode name and the family menu in
+    // openModeMenu picks among all 8 modes (the juneChorus pattern). What
+    // stays in the header slot: the /2 lamp-rate sub-octave toggle and the
+    // Fat toggle (both 0/1 toggle buttons, refreshModeLine owns state).
     auto* d2 = &st.tapC();
     d2->setClickingTogglesState(true);
     d2->setButtonText("/2");
@@ -2108,7 +2110,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     d2->setVisible(true);
     st.addAndMakeVisible(*d2);
     // The Fat toggle (same 0/1 pattern as the /2 above): greatly strengthens
-    // the effect in both modes (kBigAmpMul drive scale + kBigDryMax dry leg).
+    // the effect in every mode (kBigAmpMul drive scale + kBigDryMax dry leg).
     auto* big = &st.tapD();
     big->setClickingTogglesState(true);
     big->setButtonText("Fat");
@@ -2585,7 +2587,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     tb.setVisible(nt > 1);
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
-             || k == "oceanReverb" || k == "ampTremolo") {
+             || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one reuses the bar for USER presets (its factory table
     // is empty -- no built-in presets are shipped with it); the rackreverb
@@ -2596,7 +2598,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // Hall/Tape/Gated/Shimmer/Surf/Swell); the ampTremolo one carries the 5
     // factory ampTremolo presets (the 2026-12 wave -- ampTremolo rides this
     // list from the original no-preset-UI fix; the final else no longer
-    // squashes first-chain reveals, so either chain would do).
+    // squashes first-chain reveals, so either chain would do); the uniMod one
+    // carries the 5 factory UniMod presets (the 2026-12-15 mode wave --
+    // Factory/Swirl/Ensemble/Throb/Grit).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -3383,6 +3387,8 @@ void NodeView::layoutStripKnobs() {
         px += 2 * 44 + 6;
       if (blk0 && blk0->isEffect && blk0->effectKind == "juneChorus")
         px += 2 * 44 + 6;  // M1/M2 hold the header slot (the june branch below lays them out)
+      if (blk0 && blk0->isEffect && blk0->effectKind == "uniMod")
+        px += 2 * 44 + 6;  // /2 + Fat hold the header slot (the 2026-12 mode wave dropped the Chor/Vib pair -- the mode menu picks it)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdChorus")
         px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
@@ -3475,22 +3481,20 @@ void NodeView::layoutStripKnobs() {
         tbs[2]->setBounds(14, 45, 44, 18);
       }
     } else if (uni) {
-      // Uni-Mod: the Chor|Vib mode pair + the /2 sub-octave toggle + the Fat
-      // toggle (4 x 44-px buttons, the june/rev header slot; the mode pair is
-      // a radio -- refreshModeLine keeps exactly one lit). Same overflow wrap
-      // as the heads/taps row below: the 4th button drops to the second row
-      // when the header row is too narrow.
-      juce::TextButton* tbs[4] = {&st.tapA(), &st.tapB(), &st.tapC(),
-                                  &st.tapD()};
+      // Uni-Mod: the /2 sub-octave toggle + the Fat toggle (2 x 44-px
+      // buttons, the june/rev header slot; the 2026-12 mode wave dropped the
+      // Chor/Vib pair -- the mode button's family menu picks the mode).
+      // Same overflow wrap as the heads/taps row below: the 2nd button drops
+      // to the second row when the header row is too narrow.
+      juce::TextButton* tbs[2] = {&st.tapC(), &st.tapD()};
       const int tx = 14 + nameW + 8;
-      const int rowW = 4 * 44 + 3 * 6;
+      const int rowW = 2 * 44 + 6;
       if (tx + rowW <= st.getWidth() - 44) {
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 2; ++i)
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
       } else {
-        for (int i = 0; i < 3; ++i)
-          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
-        tbs[3]->setBounds(14, 45, 44, 18);
+        tbs[0]->setBounds(tx, 23, 44, 22);
+        tbs[1]->setBounds(14, 45, 44, 18);
       }
     } else if (eb) {
       // Echo Boost: [Tone strip][Style strip] right of the mode bar (the
@@ -4189,6 +4193,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "bbdChorus")
     return ModeTableEntry{BbdChorus::kNumModes, "bbdChorusMode",
                           [](int m) { return juce::String(BbdChorus::modeName(m)); }};
+  if (kind == "uniMod")
+    return ModeTableEntry{UniMod::kNumModes, "uniModMode",
+                          [](int m) { return juce::String(UniMod::modeName(m)); }};
   // Amp Tremolo: Style is a mode (the face knob is gone); the names come from
   // KnobScale::ampTremoloStyle, and the selection rides the existing
   // ampTremoloStyle param through setBlockParam -- no re-seed needed (the
@@ -4464,6 +4471,31 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "uniMod") {
+    // The 8 UniMod modes as a 3-column family menu (the juneChorus family
+    // layout): Classic (Chorus/Vibrato alone -- the bit-identical reference
+    // laws), Motion (Swirl/Deep), Character (Ensemble/Throb/Grit/Dark). The
+    // category grouping is DISPLAY-ONLY: makeItem carries the true mode int,
+    // so the enum order and the save contract never move. The zero-seed wave
+    // means the plain setBlockParam is the whole action -- no knob is mirrored
+    // on a live mode switch.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[3] = {
+        {"Classic",   {0, 1},       2},
+        {"Motion",    {2, 4},       2},
+        {"Character", {3, 5, 6, 7}, 4},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "bbdChorus") {
     // The 9 BbdChorus modes as a 4-column family menu (the juneChorus/bbdDelay
     // family layout): Standard (Standard alone -- the bit-identical reference
@@ -4671,6 +4703,27 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"juneChorusWidth", b.juneChorusWidth},
         {"juneChorusC1Level", b.juneChorusC1Level},
         {"juneChorusC2Level", b.juneChorusC2Level},
+    };
+  if (b.effectKind.toStdString() == "uniMod")
+    return {
+        // Mode wave (2026-12-15): uniModMode FIRST so the recall order is
+        // safe -- the zero-seed law means no mode transition re-seeds any
+        // field, but the mode key still leads (the juneChorus rule) and every
+        // field is captured explicitly AFTER it. Key order mirrors
+        // ChainBlock.h's uniModParams() packer (the 12 params; mode is
+        // position 10 there, leads the capture).
+        {"uniModMode", (double)b.uniModMode},
+        {"uniModSpeed", b.uniModSpeed},
+        {"uniModIntensity", b.uniModIntensity},
+        {"uniModSwirl", b.uniModSwirl},
+        {"uniModDrive", b.uniModDrive},
+        {"uniModMatch", b.uniModMatch},
+        {"uniModTone", b.uniModTone},
+        {"uniModFeedback", b.uniModFeedback},
+        {"uniModSpread", b.uniModSpread},
+        {"uniModWidth", b.uniModWidth},
+        {"uniModSpeedDiv2", b.uniModSpeedDiv2},
+        {"uniModBig", b.uniModBig},
     };
   if (b.effectKind.toStdString() == "bbdChorus")
     return {
@@ -5124,6 +5177,53 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"juneChorusWidth", p.width},
           {"juneChorusC1Level", 0.5},
           {"juneChorusC2Level", 0.5},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "uniMod") {
+    // The 5 factory uniMod presets (the 2026-12-15 mode wave): Factory =
+    // the engine defaults (mode 0, the bit-identical reference law), then one
+    // per standout new mode -- Swirl (mode 2: swirl up so the bias floor has
+    // something to overlay, a touch of feedback for body), Ensemble (mode 3:
+    // spread/width up so the static decorrelation reads wide; the engine's
+    // 0.85/0.70 floors do the heavy lifting), Throb (mode 5: feedback up so
+    // the pump has signal to breathe), Grit (mode 6: feedback pushed -- the
+    // mode's 0.35 floor is the minimum, the dial is the grit amount). The
+    // zero-seed law means every preset carries ALL 12 uniMod params with
+    // uniModMode FIRST (the juneChorus rule); no mode ever moves a knob, so
+    // the captured dials ARE what runs. Deep/Dark are covered by the
+    // character dials' universality (no dedicated factory row).
+    struct UniModPreset {
+      const char* name;
+      double mode, speed, intensity, swirl, drive, match, tone, feedback,
+          spread, width;
+    };
+    static const UniModPreset kUniModPresets[] = {
+        {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+        {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
+        {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
+        {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},
+        {"Grit",     6.0, 0.50, 0.75, 0.30, 0.60, 0.50, 0.45, 0.70, 0.50, 0.50},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kUniModPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"uniModMode", p.mode},
+          {"uniModSpeed", p.speed},
+          {"uniModIntensity", p.intensity},
+          {"uniModSwirl", p.swirl},
+          {"uniModDrive", p.drive},
+          {"uniModMatch", p.match},
+          {"uniModTone", p.tone},
+          {"uniModFeedback", p.feedback},
+          {"uniModSpread", p.spread},
+          {"uniModWidth", p.width},
+          {"uniModSpeedDiv2", 0.0},
+          {"uniModBig", 0.0},
       };
       out.push_back(std::move(pr));
     }
