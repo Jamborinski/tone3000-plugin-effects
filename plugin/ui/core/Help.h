@@ -93,6 +93,9 @@ enum class Key {
   // Vibrato (the dedicated pitch-vibrato block -- NOT the Uni-Mod's internal
   // Vibrato mode: this is the standalone vibrato effect).
   addEffectVibrato, effectVibrato, vibratoMode, vibratoRate, vibratoDepth, vibratoTime, vibratoSpread, vibratoTone, vibratoFeedback,
+  // Phaser (the dedicated phase-shifter block -- a sibling of the modulation
+  // family: a swept allpass ladder, NOT any other effect's internal phase).
+  addEffectPhaser, effectPhaser, phaserMode, phaserRate, phaserDepth, phaserFeedback, phaserTone,
 };
 
 // The (touch-reworded when applicable) copy for a key.

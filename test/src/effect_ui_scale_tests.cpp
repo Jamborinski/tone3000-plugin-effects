@@ -700,9 +700,11 @@ float oceanPeak(const std::vector<float>& v, int from = 0) {
   return p;
 }
 
-// The 6 factory ocean presets (NodeView.cpp's presetFactoryTable oceanReverb
-// branch -- the rows are duplicated here row-for-row; the table is static UI
-// code with no test seam). M6 re-cut: ONE per mode law (Hall/Tape/Gated/
+// The 7 factory ocean rows (NodeView.cpp's presetFactoryTable oceanReverb
+// branch -- Default (the EXACT fresh-insert NSDMI, the 2026-12-15
+// default-preset law) + the characters, the rows are duplicated here
+// row-for-row; the table is static UI code with no test seam). M6 re-cut:
+// ONE per mode law (Hall/Tape/Gated/
 // Shimmer/Surf/Swell -- the mode-4/5 DISPLAY names; the seeds bind by mode
 // INDEX, which never moved), each pinning its mode via the oceanReverbMode
 // key -- each seed is the mode int + the ten 0..1 params, the same 11-key
@@ -720,6 +722,12 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
     double modRate, modDepth, spread, bloom;
   };
   const Seed seeds[] = {
+      // Default: the EXACT fresh-insert NSDMI (ChainBlock.h oceanReverb
+      // fields) -- one click restores the factory state. EXCLUDED from any
+      // pairwise character matrix (a defaults row is legitimately close to
+      // gentle character rows); this test carries no matrix -- each seed is
+      // applied + rendered + reach-checked like the characters.
+      {"Default", 0, 0.50, 0.58, 0.30, 0.10, 0.65, 0.53, 0.48, 0.08, 0.50, 0.50},
       // Hall: the wide FDN wash -- bright, moderate motion.
       {"Bright Wash",   0, 0.45, 0.62, 0.12, 0.08, 0.60, 0.50, 0.45, 0.06, 0.50, 0.70},
       // Tape: darker damping rides the tape law's HF ceiling; gentle wow.
@@ -1385,5 +1393,72 @@ TEST(AmpTremoloGainScale, FullRangeAcrossTheKnobFace) {
     const double written = knobToStored(sc, i / 100.0);
     EXPECT_TRUE(inside(AmpTremolo::kMinGainDb, AmpTremolo::kMaxGainDb, written))
         << "knob " << i << "% wrote " << written;
+  }
+}
+
+// Phaser's four knobs all store the 0..1 FACE the engine reads -- the rate
+// face DISPLAYS a two-segment-log Hz, the feedback face DISPLAYS a signed
+// percentage, depth/tone are plain fractions -- so every one must round-trip
+// through the real processor clamp with no display-unit leak (the NEW-KNOB
+// gate the other ChainRoundTrip pins guard; a -90..+90 feedback or 0.05..5.0
+// Hz leak would blow the 0..1 clamp and snap the knob on resync). Positions
+// are the house movement gate.
+TEST(ChainRoundTrip, PhaserKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::Phaser, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const struct {
+    const char* key;
+    const t3k::ui::KnobScale& scale;
+  } knobs[] = {
+      {"phaserRate", scales::phaserRate()},
+      {"phaserDepth", scales::fraction01()},
+      {"phaserFeedback", scales::phaserFeedback()},
+      {"phaserTone", scales::fraction01()},
+  };
+  for (const auto& knob : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      // The write path the tile uses: knob position -> stored value.
+      const double stored = knobToStored(knob.scale, pos);
+      // The stored value must stay in the 0..1 clamp range (a display-unit
+      // leak would clamp and corrupt state).
+      EXPECT_TRUE(inside(0.0, 1.0, stored)) << knob.key << " pos=" << pos;
+      ASSERT_TRUE(proc.setBlockParam(id, knob.key, stored)) << knob.key;
+      const double back = paramFromState(proc.getChainState(-1), knob.key);
+      EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on the
+      // scale's own write mapping of `pos` (all four phaser faces store the
+      // identity 0..1, so this is `pos`).
+      EXPECT_TRUE(near(knobFromStored(knob.scale, back),
+                       knobFromStored(knob.scale, stored)))
+          << knob.key << " pos=" << pos;
+    }
+}
+
+// The phaser rate face is a two-segment log (0.05 .. 0.5 .. 5.0 Hz) stored as
+// the identity 0..1 face the engine reads (Phaser::rateHzFrom01 maps it
+// identically, so the readout never snaps against the engine). Pins the
+// endpoints, the exact inverse, the identity storage, and that the whole
+// written domain stays inside the engine's 0..1 clamp.
+TEST(PhaserRateScale, TwoSegmentLogHzFaceRoundTrips) {
+  const auto& sc = scales::phaserRate();
+  // The knob ends land on the log-face ends, noon = 0.5 Hz.
+  EXPECT_NEAR(sc.toDisplay(0.0), 0.05, 1e-9);
+  EXPECT_NEAR(sc.toDisplay(0.5), 0.5, 1e-9);
+  EXPECT_NEAR(sc.toDisplay(1.0), 5.0, 1e-9);
+  // fromDisplay is the exact inverse of toDisplay across the face.
+  for (const double n : {0.0, 0.25, 0.5, 0.75, 1.0})
+    EXPECT_NEAR(sc.fromDisplay(sc.toDisplay(n)), n, 1e-9) << "n=" << n;
+  // STORAGE is the identity 0..1 face (NOT the Hz shown) -- the engine clamps
+  // to 0..1, so an Hz leak (0.05..5.0) would squash the knob to an end.
+  for (const double n : {0.0, 0.25, 0.5, 0.75, 1.0})
+    EXPECT_NEAR(knobToStored(sc, n), n, 1e-9) << "n=" << n;
+  // The whole written domain stays inside the engine clamp (the "changes
+  // sound then snaps back" class this file guards).
+  for (int i = 0; i <= 100; ++i) {
+    const double written = knobToStored(sc, i / 100.0);
+    EXPECT_TRUE(inside(0.0, 1.0, written)) << "knob " << i << "% wrote " << written;
   }
 }

@@ -32,6 +32,11 @@ const Kind kKindUniMod = {juce::Colour(102, 152, 240), nodeKindGlyph("uniMod"), 
 // modulation family (between the Chorus and Uni-Mod blues) with its own
 // sine-wave glyph.
 const Kind kKindVibrato = {juce::Colour(96, 148, 238), nodeKindGlyph("vibrato"), "Vibrato"};
+// Phaser: the dedicated phase-shifter block -- the CONTRACTED modulation
+// blue (96,148,238, the same value as the Vibrato blue; the OLD distinct
+// 104,150,240 was re-cut to the contract -- reviewer P2-2, cosmetic only;
+// no test pins the node colour) with its own zigzag glyph.
+const Kind kKindPhaser = {juce::Colour(96, 148, 238), nodeKindGlyph("phaser"), "Phaser"};
 // BBD Chorus: the modulation family blue -- the SAME border colour as June
 // Chorus (kKindJuneChorus.colour, referenced so the two can never drift),
 // with its own glyph. The user's 2026-12 call overrode the former distinct
@@ -98,6 +103,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "juneChorus") return kKindJuneChorus;
   if (effectKind == "uniMod") return kKindUniMod;
   if (effectKind == "vibrato") return kKindVibrato;
+  if (effectKind == "phaser") return kKindPhaser;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;

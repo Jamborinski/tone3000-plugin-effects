@@ -2358,6 +2358,61 @@ inline const KnobScale& vibratoTone() {
   }();
   return s;
 }
+// Phaser Rate face: a two-segment log (0.05 .. 0.5 .. 5.0 Hz) stored as the
+// 0..1 face the engine reads (Phaser::rateHzFrom01 maps it identically, so the
+// readout never snaps against the engine); noon (0.5) = 0.5 Hz. The storage
+// pair stays identity 0..1.
+inline const KnobScale& phaserRate() {
+  static const KnobScale s = [] {
+    KnobScale c = make(
+        [](double n) {
+          const double u = juce::jlimit(0.0, 1.0, n);
+          return u <= 0.5 ? 0.05 * std::pow(10.0, 2.0 * u)
+                          : 0.5 * std::pow(10.0, 2.0 * (u - 0.5));
+        },
+        [](double d) {
+          const double hz = juce::jlimit(0.05, 5.0, d);
+          return hz <= 0.5 ? std::log(hz / 0.05) / (2.0 * std::log(10.0))
+                           : 0.5 + std::log(hz / 0.5) / (2.0 * std::log(10.0));
+        },
+        "Hz", 2);
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    return c;
+  }();
+  return s;
+}
+// Phaser Feedback face: STORES the engine's 0..1 bipolar face (noon 0.5 = the
+// purest notches; the engine maps it to a +/-0.9 loop gain via
+// (2*face-1)*kPhaserFbMax), DISPLAYS the signed percentage (-90% .. 0% ..
+// +90%): noon = 0% (purest notches), up = resonance, down = peak/inversion.
+// The storage pair stays identity 0..1 so a resync never snaps (the
+// delayFeedback / semitones pattern).
+inline const KnobScale& phaserFeedback() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    const auto bp = [](double n) { return (2.0 * n - 1.0) * 90.0; };
+    const auto text = [bp](double n) {
+      const int whole = juce::roundToInt(bp(n));
+      return ((whole > 0) ? "+" : "") + juce::String(whole);
+    };
+    c.toDisplay = bp;
+    c.fromDisplay = [](double d) {
+      return juce::jlimit(0.0, 1.0, (d / 90.0 + 1.0) / 2.0);
+    };
+    // STORAGE is the engine's 0..1 bipolar FACE (noon 0.5 = purest notches),
+    // NOT the signed percentage shown above -- without this split the tile
+    // would write the -90..+90 display straight into the 0..1 param (the
+    // KnobScale toStored-null fallback is toDisplay, so the split is
+    // load-bearing). Identity 0..1 so a resync never snaps.
+    c.toStored = [](double n) { return juce::jlimit(0.0, 1.0, n); };
+    c.fromStored = [](double d) { return juce::jlimit(0.0, 1.0, d); };
+    c.format = [text](double n) { return text(n) + "%"; };
+    c.editText = [text](double n) { return text(n).trimCharactersAtStart("+"); };
+    return c;
+  }();
+  return s;
+}
 // Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {

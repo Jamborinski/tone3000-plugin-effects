@@ -342,6 +342,13 @@ struct ChainItem {
   double vibratoTone = 0.5;         // 0..1 -> wet LP 2..20 kHz log (HIGH = brighter)
   double vibratoFeedback = 0.0;     // 0..1 -> loop gain 0..0.9 (capped)
   int vibratoMode = 0;              // 0..kNumModes-1 (Vibrato::kNumModes = 4 mode wave)
+  // Phaser (EffectKind::Phaser): the dedicated phaser block. All params
+  // normalised 0..1 (mirrors ChainBlock.h defaults).
+  double phaserRate = 0.5;          // 0..1 -> LFO Hz (two-segment log 0.05..0.5..5.0)
+  double phaserDepth = 0.55;        // 0..1 -> octave sweep width (per-mode floor)
+  double phaserFeedback = 0.5;      // 0..1 -> BIPOLAR loop gain +-0.9 (noon = 0)
+  double phaserTone = 0.6;          // 0..1 -> sweep ceiling (HIGH = brighter)
+  int phaserMode = 0;               // 0..kNumModes-1 (Phaser::kNumModes = 4 mode wave)
   // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima
   // ensemble-chorus port). All params normalised 0..1; the engine maps to
   // real units (mirrors ChainBlock.h defaults).

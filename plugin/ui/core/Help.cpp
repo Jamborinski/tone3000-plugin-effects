@@ -463,6 +463,15 @@ std::map<Key, String> buildTable() {
   t[Key::vibratoSpread] = knobDesktop("Spread", "The left/right LFO phase offset: 0 = both sides move together (dual-mono), 1 = fully opposite (180 degrees) for a wide ping-pong drift. The Modern mode keeps a 90-degree quadrature floor.");
   t[Key::vibratoTone] = knobDesktop("Tone", "The wet low-pass, 2-20 kHz on a log law. NOTE: high = BRIGHTER (the opposite direction of the chorus block's tone knob): 0 = dark and mellow, 1 = fully open.");
   t[Key::vibratoFeedback] = knobDesktop("Feedback", "Recirculates the modulated wet back into the delay line input: 0 = off, 1 = a hard-capped resonance (loop gain below unity, so it can never run away). Adds ring and bloom to the vibrato.");
+  // Phaser (the dedicated phase-shifter block; no brand names anywhere, Law 9).
+  t[Key::addEffectPhaser] =
+      U("Add Phaser: insert the dedicated phase-shifter block in this slot. Right-click to pick one of four modes (Classic, Deep, Modern, Drift) and tune rate, depth, feedback and tone.");
+  t[Key::effectPhaser] = U("Phaser setting: adjust the value for this phase-shifter block.");
+  t[Key::phaserMode] = knobDesktop("Mode", "The phaser mode wave: Classic (a smooth four-stage sweep under a gentle ceiling), Deep (a denser six-stage sweep with a deep lower floor and a darker ceiling), Modern (a fast, wide four-stage sweep with an extended bright ceiling), Drift (a six-stage sweep under a sample-and-hold random wander). Picking a mode NEVER moves any knob -- every mode keeps its character with your dials exactly where you put them, via always-on internal floors the knobs overlay.");
+  t[Key::phaserRate] = knobDesktop("Rate", "The LFO rate on a two-segment log law (0.05 to 0.5 to 5.0 Hz; noon = about 0.5 Hz, scaled per mode): slow = a wide cinematic sweep, fast = a tight whooshing phase.");
+  t[Key::phaserDepth] = knobDesktop("Depth", "How far each allpass stage sweeps around its centre frequency: 0 = a static notch, 1 = the full octave excursion. Each mode keeps an always-on depth floor so the phaser never fully dies.");
+  t[Key::phaserFeedback] = knobDesktop("Feedback", "Recirculates the modulated wet with a BIPOLAR gain: noon = the purest notches, up = resonance (the notches deepen and ring), down = peak/inversion (the notches flip to peaks). Hard-capped at +/-90%, so it can never run away.");
+  t[Key::phaserTone] = knobDesktop("Tone", "The sweep ceiling on a geometric law from 800 Hz: low = the notches stay in the low-mids, high = BRIGHTER (the sweep reaches higher). 0 = dark, 1 = fully open.");
   // June Chorus (the dual-voice studio chorus)
   t[Key::addEffectJuneChorus] =
       U("Add June Chorus: insert a dual-voice studio chorus in this slot. Right-click to switch each voice on/off and set its LFO rate.");

@@ -450,7 +450,7 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // this list against re-drift.
   // BBD Delay is NOT in the fully-wet list: the user-specified factory Mix is
   // 50% (dry + echo blend, wave-3 defaults), so it lands on the balanced 0.5.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb || kind == EffectKind::AmpTremolo) ? 1.0f : 0.5f;
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb || kind == EffectKind::AmpTremolo || kind == EffectKind::Phaser) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -2022,6 +2022,14 @@ double vibratoSpread = 0.0;
 double vibratoTone = 0.5;
 double vibratoFeedback = 0.0;
 int vibratoMode = 0;  // the mode axis (0..Vibrato::kNumModes-1)
+// Phaser (EffectKind::Phaser) -- the dedicated phaser block. All params
+// normalised 0..1; see ChainBlock.h's phaser fields for the laws.
+// Defaults MUST stay equal to the ChainBlock.h + Phaser.h defaults.
+double phaserRate = 0.5;
+double phaserDepth = 0.55;
+double phaserFeedback = 0.5;
+double phaserTone = 0.6;
+int phaserMode = 0;  // the mode axis (0..Phaser::kNumModes-1)
 
     // BbdChorus (EffectKind::BbdChorus) -- BBD bucket-brigade chorus (jpcima
     // ensemble-chorus port). All stored 0..1; the engine maps to real units.
@@ -2448,6 +2456,12 @@ int vibratoMode = 0;  // the mode axis (0..Vibrato::kNumModes-1)
   row.vibratoTone = block->vibratoTone;
   row.vibratoFeedback = block->vibratoFeedback;
   row.vibratoMode = block->vibratoMode;
+  // Phaser
+  row.phaserRate = block->phaserRate;
+  row.phaserDepth = block->phaserDepth;
+  row.phaserFeedback = block->phaserFeedback;
+  row.phaserTone = block->phaserTone;
+  row.phaserMode = block->phaserMode;
           row.bbdChorusMix = block->bbdChorusMix;
           row.bbdChorusDelay = block->bbdChorusDelay;
           row.bbdChorusRegen = block->bbdChorusRegen;
@@ -2960,6 +2974,12 @@ params->setProperty("studioChorusRate", row.studioChorusRate);
   params->setProperty("vibratoTone", row.vibratoTone);
   params->setProperty("vibratoFeedback", row.vibratoFeedback);
   params->setProperty("vibratoMode", row.vibratoMode);
+  // Phaser
+  params->setProperty("phaserRate", row.phaserRate);
+  params->setProperty("phaserDepth", row.phaserDepth);
+  params->setProperty("phaserFeedback", row.phaserFeedback);
+  params->setProperty("phaserTone", row.phaserTone);
+  params->setProperty("phaserMode", row.phaserMode);
         params->setProperty("bbdChorusMix", row.bbdChorusMix);
         params->setProperty("bbdChorusDelay", row.bbdChorusDelay);
         params->setProperty("bbdChorusRegen", row.bbdChorusRegen);
@@ -3677,6 +3697,9 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                               param == "vibratoTime" || param == "vibratoSpread" ||
                               param == "vibratoTone" || param == "vibratoFeedback" ||
                               param == "vibratoMode" ||
+                              param == "phaserRate" || param == "phaserDepth" ||
+                              param == "phaserFeedback" || param == "phaserTone" ||
+                              param == "phaserMode" ||
                              param == "uniModMode" || param == "uniModSpeedDiv2" ||
                              param == "uniModBig";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
@@ -3692,7 +3715,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioCompressorHighQuality" || param == "studioCompressorLatencyMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "bbdDelayTap2" || param == "bbdDelayTap3" || param == "bbdDelayTap1" || param == "springReverbMode" || param == "oceanReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "tapeEchoMode" || param == "tapeEchoPingPong" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusMode" || param == "bbdChorusMode" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackDelayMode" || param == "rackDelayPingPong" || param == "rackReverbMode" || param == "rackReverbVint" || param == "rackReverbFreeze" || param == "uniModMode" || param == "uniModSpeedDiv2" || param == "uniModBig" || param == "vibratoMode" || param == "imperatorClipMode" || param == "imperatorSupply" || param == "timotheosClip" || param == "timotheosSupply" || param == "echoBoostMode" || param == "echoBoostTrimLink" || param == "echoBoostOutputLoad" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioCompressorHighQuality" || param == "studioCompressorLatencyMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "bbdDelayTap2" || param == "bbdDelayTap3" || param == "bbdDelayTap1" || param == "springReverbMode" || param == "oceanReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "tapeEchoMode" || param == "tapeEchoPingPong" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusMode" || param == "bbdChorusMode" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackDelayMode" || param == "rackDelayPingPong" || param == "rackReverbMode" || param == "rackReverbVint" || param == "rackReverbFreeze" || param == "uniModMode" || param == "uniModSpeedDiv2" || param == "uniModBig" || param == "vibratoMode" || param == "phaserMode" || param == "imperatorClipMode" || param == "imperatorSupply" || param == "timotheosClip" || param == "timotheosSupply" || param == "echoBoostMode" || param == "echoBoostTrimLink" || param == "echoBoostOutputLoad" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -4471,6 +4494,26 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->vibratoMode = juce::jlimit(
         0, Vibrato::kNumModes - 1, static_cast<int>(value));
     block->vibrato.setParams(block->vibratoParams());
+  } else if (param == "phaserRate") {
+    block->phaserRate = juce::jlimit(0.0, 1.0, value);
+    block->phaser.setParams(block->phaserParams());
+  } else if (param == "phaserDepth") {
+    block->phaserDepth = juce::jlimit(0.0, 1.0, value);
+    block->phaser.setParams(block->phaserParams());
+  } else if (param == "phaserFeedback") {
+    block->phaserFeedback = juce::jlimit(0.0, 1.0, value);
+    block->phaser.setParams(block->phaserParams());
+  } else if (param == "phaserTone") {
+    block->phaserTone = juce::jlimit(0.0, 1.0, value);
+    block->phaser.setParams(block->phaserParams());
+  } else if (param == "phaserMode") {
+    // The mode axis: clamp to the enum range (the save contract) and push to
+    // the engine -- the engine's latch edge fires resetModeDynamics() on a
+    // live transition. ZERO ENTRY SEEDS: NO knob field is mirrored onto the
+    // mode; the mode's character comes from the engine's mode table.
+    block->phaserMode = juce::jlimit(
+        0, Phaser::kNumModes - 1, static_cast<int>(value));
+    block->phaser.setParams(block->phaserParams());
   } else if (param == "juneChorusC1Enable") {
     block->juneChorusC1Enable = value >= 0.5 ? 1.0 : 0.0;
     block->juneChorus.setParams(block->juneChorusParams());

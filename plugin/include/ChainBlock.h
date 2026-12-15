@@ -26,6 +26,7 @@
 #include "effects/chorus/StudioChorus.h"
 #include "effects/unimod/UniMod.h"
 #include "effects/vibrato/Vibrato.h"
+#include "effects/phaser/Phaser.h"
 #include "effects/imperator/Imperator.h"
 #include "effects/timotheos/Timotheos.h"
 #include "effects/echoboost/EchoBoost.h"
@@ -56,7 +57,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -87,6 +88,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::EchoBoost) return "echoBoost";
   if (kind == EffectKind::AmpTremolo) return "ampTremolo";
   if (kind == EffectKind::Vibrato) return "vibrato";
+  if (kind == EffectKind::Phaser) return "phaser";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -119,6 +121,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "echoBoost") return EffectKind::EchoBoost;
   if (s == "ampTremolo") return EffectKind::AmpTremolo;
   if (s == "vibrato") return EffectKind::Vibrato;
+  if (s == "phaser") return EffectKind::Phaser;
   return EffectKind::Delay;
 }
 
@@ -1162,6 +1165,23 @@ struct ChainBlock {
     return {vibratoRate, vibratoDepth, vibratoTime, vibratoSpread,
             vibratoTone, vibratoFeedback, vibratoMode};
   }
+  // Phaser (EffectKind::Phaser): the dedicated phaser block (see
+  // effects/phaser/Phaser.h). All params normalised 0..1; the rate face is a
+  // two-segment log law (0.05..0.5..5.0 Hz, x the mode rate scale), depth the
+  // octave sweep width (whole-term per-mode floor), feedback BIPOLAR (face
+  // 0..1 -> +-0.9 loop gain, noon 0.5 = 0 = purest notches), tone the sweep
+  // CEILING (HIGH = BRIGHTER, the geometric law from 800 Hz).
+  // ORDER MUST MATCH Phaser::Params (positional).
+  double phaserRate = 0.5;       // 0..1 -> LFO Hz (two-segment log 0.05..0.5..5.0)
+  double phaserDepth = 0.55;     // 0..1 -> octave sweep width (per-mode floor)
+  double phaserFeedback = 0.5;   // 0..1 -> BIPOLAR loop gain +-0.9 (noon = 0)
+  double phaserTone = 0.6;       // 0..1 -> sweep ceiling; HIGH = BRIGHTER
+  int phaserMode = 0;            // 0..Phaser::kNumModes-1 (appended LAST -- matches Phaser::Params order)
+  Phaser::Params phaserParams() const {
+    // ORDER MUST MATCH Phaser::Params exactly (positional): {rate, depth,
+    // feedback, tone, mode}.
+    return {phaserRate, phaserDepth, phaserFeedback, phaserTone, phaserMode};
+  }
   // Imperator (EffectKind::Imperator): single-channel dual-stage overdrive
   // (see effects/imperator/Imperator.h). All params normalised 0..1 except
   // the two 3-pos selects; volume stores the AUDIO-TAPER gain (not the knob
@@ -2099,6 +2119,7 @@ struct ChainBlock {
   StudioChorus studioChorus;
   UniMod uniMod;
   Vibrato vibrato;
+  Phaser phaser;
   Imperator imperator;
   Timotheos timotheos;
   EchoBoost echoBoost;
@@ -2144,6 +2165,7 @@ struct ChainBlock {
     chorus.setLane(lane);
     uniMod.setLane(lane);
     vibrato.setLane(lane);
+    phaser.setLane(lane);
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);

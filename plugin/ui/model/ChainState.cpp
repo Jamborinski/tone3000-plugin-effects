@@ -364,6 +364,13 @@ ChainItem parseItem(const juce::var& v) {
     item.vibratoMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Vibrato::kNumModes) - 1.0,
         num(v["params"], "vibratoMode", 0)));
+    item.phaserRate = juce::jlimit(0.0, 1.0, num(v["params"], "phaserRate", 0.5));
+    item.phaserDepth = juce::jlimit(0.0, 1.0, num(v["params"], "phaserDepth", 0.55));
+    item.phaserFeedback = juce::jlimit(0.0, 1.0, num(v["params"], "phaserFeedback", 0.5));
+    item.phaserTone = juce::jlimit(0.0, 1.0, num(v["params"], "phaserTone", 0.6));
+    item.phaserMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Phaser::kNumModes) - 1.0,
+        num(v["params"], "phaserMode", 0)));
     item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
     item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.12));
     item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));

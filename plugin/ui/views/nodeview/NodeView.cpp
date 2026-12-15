@@ -344,6 +344,15 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "clean, fast, undamped sine with a 90-degree quadrature spread floor -- a tight, wide spin",
       // Random:
       "stepped sample-and-hold warble, smoothed -- a glitchy, wandering pitch drift"};
+  static const char* ph[Phaser::kNumModes] = {
+      // Classic:
+      "smooth four-section sweep under a gentle ceiling -- the classic analog-style phaser",
+      // Deep:
+      "denser six-section sweep with a deep lower floor and a darker ceiling -- a thick, enveloping phase",
+      // Modern:
+      "fast, wide four-section sweep with an extended bright ceiling -- an aggressive whooshing phase",
+      // Drift:
+      "six-section sweep under a sample-and-hold random wander -- a slowly drifting, evolving phase"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -360,6 +369,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
   if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
   if (kind == "vibrato") return vi[juce::jlimit(0, Vibrato::kNumModes - 1, m)];
+  if (kind == "phaser") return ph[juce::jlimit(0, Phaser::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -1999,7 +2009,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapeSync().setVisible(false);
     // Preset bar (the 2026-12 mode wave): juneChorus carries its OWN branch
     // (the shared reveal branch never sees it), so reveal the four preset
-    // buttons here -- the same wiring the bbdDelay branch uses (the Factory/
+    // buttons here -- the same wiring the bbdDelay branch uses (the Default/
     // Ensemble/Warm factory presets live in presetFactoryTable; user presets
     // persist via t3k::presets::Store).
     st.presetB().setButtonText("Presets");
@@ -2041,7 +2051,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapeSync().setVisible(false);
     // Preset bar (the 2026-12 mode wave): bbdChorus carries its OWN branch (the
     // shared reveal branch never sees it), so reveal the four preset buttons
-    // here -- the same wiring the juneChorus branch uses (the Factory/Ensemble/
+    // here -- the same wiring the juneChorus branch uses (the Default/Ensemble/
     // Warm factory presets live in presetFactoryTable; user presets persist via
     // t3k::presets::Store).
     st.presetB().setButtonText("Presets");
@@ -2104,6 +2114,18 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // toggles in v1 (the six knobs ride the generic 2-rows-of-6 strip grid).
     modeLine = juce::String(Vibrato::modeName(
         juce::jlimit(0, Vibrato::kNumModes - 1, b.vibratoMode)));
+    st.tapA().setVisible(false);
+    st.tapB().setVisible(false);
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+  } else if (k == "phaser") {
+    // Phaser: the mode line carries the ACTIVE mode name (the mode button's
+    // family menu picks it -- modeTable's phaser entry); no header-slot
+    // toggles in v1 (the four knobs ride the generic strip grid).
+    modeLine = juce::String(Phaser::modeName(
+        juce::jlimit(0, Phaser::kNumModes - 1, b.phaserMode)));
     st.tapA().setVisible(false);
     st.tapB().setVisible(false);
     st.tapC().setVisible(false);
@@ -2348,7 +2370,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // Preset bar (the 2026-12 mode wave): bbdDelay carries its OWN branch
     // (the shared reveal branch never sees it), so reveal the four preset
     // buttons here -- the same wiring the tapeEcho branch uses (the
-    // Factory/Chip factory presets live in presetFactoryTable; user presets
+    // Default/Chip factory presets live in presetFactoryTable; user presets
     // persist via t3k::presets::Store).
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -2610,11 +2632,14 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
-             || k == "vibrato") {
+             || k == "vibrato" || k == "phaser" || k == "rackDelay") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
-    // the studioreverb one reuses the bar for USER presets (its factory table
-    // is empty -- no built-in presets are shipped with it); the rackreverb
-    // one carries the 5 factory presets (Tight/Short/Medium/Long/Huge); the
+    // the studioreverb one carries the Default row (the 2026-12-15
+    // default-preset law wave gave it a factory table -- before that its
+    // Presets button was a dead no-op: openPresetMenu early-returns on an
+    // empty factory table, so even the USER presets could not load) plus the
+    // user's saved presets; the rackreverb one carries the Default row +
+    // the 5 factory presets (Tight/Short/Medium/Long/Huge); the
     // springReverb one carries the 5 factory spring presets (mode pinned per
     // preset, RackReverb precedent); the oceanReverb one carries the 6
     // factory ocean presets (M6 re-cut: ONE per mode law --
@@ -2623,9 +2648,13 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // list from the original no-preset-UI fix; the final else no longer
     // squashes first-chain reveals, so either chain would do); the uniMod one
     // carries the 5 factory UniMod presets (the 2026-12-15 mode wave --
-    // Factory/Swirl/Ensemble/Throb/Grit); the vibrato one carries the 6
-    // factory vibrato presets (the 2026-12-15 wave -- Shimmer/Classic/Tape
-    // Wobble/Spin/Wide Drift/Random Warble).
+    // Default/Swirl/Ensemble/Throb/Grit); the vibrato one carries the 7
+    // vibrato rows (the 2026-12-15 wave + the default-preset-law Default
+    // row -- Shimmer/Classic/Tape Wobble/Spin/Wide Drift/Random Warble);
+    // the rackDelay one carries the Default row (the 2026-12-15
+    // default-preset law wave's reachability repair -- the row existed but
+    // the kind was missing from this list, so the bar never revealed and
+    // Save captured nothing: presetCapture had no rackDelay branch).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -4224,6 +4253,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "vibrato")
     return ModeTableEntry{Vibrato::kNumModes, "vibratoMode",
                           [](int m) { return juce::String(Vibrato::modeName(m)); }};
+  if (kind == "phaser")
+    return ModeTableEntry{Phaser::kNumModes, "phaserMode",
+                          [](int m) { return juce::String(Phaser::modeName(m)); }};
   // Amp Tremolo: Style is a mode (the face knob is gone); the names come from
   // KnobScale::ampTremoloStyle, and the selection rides the existing
   // ampTremoloStyle param through setBlockParam -- no re-seed needed (the
@@ -4461,6 +4493,30 @@ void NodeView::openModeMenu() {
         {"Character", {1, 6, 7, 8}, 4},
         {"Motion",    {2, 4},    2},
         {"Drive",     {3, 5},    2},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "phaser") {
+    // The 4 phaser modes as a 2-column family menu (the juneChorus family
+    // layout): Sweeps (Classic/Modern -- the smooth four-section sweeps),
+    // Characters (Deep/Drift -- the dense six-section characters). The
+    // category grouping is DISPLAY-ONLY: makeItem carries the true mode int,
+    // so the enum order and the save contract never move. The zero-seed wave
+    // means the plain setBlockParam is the whole action -- no knob is
+    // mirrored on a live mode switch.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[2] = {
+        {"Sweeps",     {0, 2}, 2},
+        {"Characters", {1, 3}, 2},
     };
     std::vector<ContextMenu::Column> cols;
     for (const auto& fam : families) {
@@ -4748,6 +4804,20 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"vibratoTone", b.vibratoTone},
         {"vibratoFeedback", b.vibratoFeedback},
     };
+  if (b.effectKind.toStdString() == "phaser")
+    return {
+        // Mode wave (2026-12-15): phaserMode FIRST so the recall order is
+        // safe -- the zero-seed law means no mode transition re-seeds any
+        // field, but the mode key still leads (the juneChorus/uniMod rule)
+        // and every field is captured explicitly AFTER it. Key order mirrors
+        // ChainBlock.h's phaserParams() packer (mode is LAST there, leads
+        // the capture).
+        {"phaserMode", (double)b.phaserMode},
+        {"phaserRate", b.phaserRate},
+        {"phaserDepth", b.phaserDepth},
+        {"phaserFeedback", b.phaserFeedback},
+        {"phaserTone", b.phaserTone},
+    };
   if (b.effectKind.toStdString() == "uniMod")
     return {
         // Mode wave (2026-12-15): uniModMode FIRST so the recall order is
@@ -4858,6 +4928,46 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         // -- the re-seed rule above); PP has no latch, order is free.
         {"tapeEchoPingPong", b.tapeEchoPingPong},
     };
+  if (b.effectKind.toStdString() == "rackDelay")
+    return {
+        // The 2026-12-15 default-preset law wave's reachability repair:
+        // rackDelay joins the preset-bar reveal list + this capture branch,
+        // so Save captures the full state again. Key-order law: BOTH latch
+        // keys lead -- rackDelayMode FIRST (its setter MIRRORS the
+        // vint/fidelity fields on a live transition, RackDelay::
+        // kModeEntersVintage) and rackDelayVint SECOND (its latch re-seeds
+        // rate48/bits/high; noise is NOT in the set -- the 2026-12 user
+        // ruling), so every field they can touch is captured explicitly
+        // AFTER them and the recall overwrites any re-seed. This is the
+        // rackReverb B7 order with the two latch keys SWAPPED: there the
+        // mode setter never touches vint (vint leads); here the mode setter
+        // mirrors vint itself, so vint must follow mode or the mirror would
+        // clobber the captured latch value. The remaining 21 keys are in
+        // ChainBlock packer order -- the same 23-key set as the Default row.
+        {"rackDelayMode", (double)b.rackDelayMode},
+        {"rackDelayVint", b.rackDelayVint},
+        {"rackDelayTime", b.rackDelayTime},
+        {"rackDelayLevel1", b.rackDelayLevel1},
+        {"rackDelayFeedback", b.rackDelayFeedback},
+        {"rackDelayDrive", b.rackDelayDrive},
+        {"rackDelayHigh", b.rackDelayHigh},
+        {"rackDelayDark", b.rackDelayDark},
+        {"rackDelayBits", b.rackDelayBits},
+        {"rackDelayWidth", b.rackDelayWidth},
+        {"rackDelayTime2", b.rackDelayTime2},
+        {"rackDelayLevel2", b.rackDelayLevel2},
+        {"rackDelayTap1", b.rackDelayTap1},
+        {"rackDelayTap2", b.rackDelayTap2},
+        {"rackDelayTime3", b.rackDelayTime3},
+        {"rackDelayLevel3", b.rackDelayLevel3},
+        {"rackDelayTap3", b.rackDelayTap3},
+        {"rackDelayTime2x", b.rackDelayTime2x},
+        {"rackDelayRate48", b.rackDelayRate48},
+        {"rackDelayModRate", b.rackDelayModRate},
+        {"rackDelayModDepth", b.rackDelayModDepth},
+        {"rackDelayNoise", b.rackDelayNoise},
+        {"rackDelayPingPong", b.rackDelayPingPong},
+    };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
       {"retroReverbMode", (double)b.retroReverbMode},
@@ -4879,10 +4989,13 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
 static std::vector<t3k::presets::Preset> presetFactoryTable(
     const std::string& kind) {
   if (kind == "rackreverb") {
-    // The 5 factory presets are all Hall (mode 5) at five size scales
-    // (Tight -> Huge). damp/diffuse/early/late stay at Hall's stock values;
-    // the character controls sit at their ChainBlock.h bit-identity defaults.
-    // Key order mirrors presetCapture's rackreverb branch.
+    // The 6 factory rows: Default (the EXACT fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law -- one click restores the fresh state)
+    // + the 5 Hall (mode 5) size scales (Tight -> Huge). damp/diffuse/
+    // early/late stay at Hall's stock values; the curated rows' character
+    // controls sit at their vint=1 vintage fidelity set (the ruling comment
+    // in the loop below). Key order mirrors presetCapture's rackreverb
+    // branch.
     struct HallPreset {
       const char* name;
       double size, decay, pre, dark, hp;
@@ -4895,10 +5008,51 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Huge",   0.75,   0.93,   0.60,   0.26667, 0.22},
     };
     std::vector<t3k::presets::Preset> out;
+    // Default row: the EXACT fresh-insert NSDMI (ChainBlock.h rackReverb
+    // fields, the mode-5 Hall preset values) -- all 18 captured keys,
+    // rackReverbVint FIRST (the audit-B7 capture order). The vint=0 latch
+    // re-seed (rate48 1.0 / bits 3.0 / noise 0.0 / hp 0.0) is overwritten by
+    // the row's explicit hp 0.15 + the NSDMI fidelity values that follow.
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"rackReverbVint", 0.0},
+          {"rackReverbMode", 5.0},
+          {"rackReverbDecay", 0.7571},
+          {"rackReverbDamp", 0.5},
+          {"rackReverbPre", 0.3125},
+          {"rackReverbDiffuse", 0.55},
+          {"rackReverbEarly", 0.22},
+          {"rackReverbLate", 0.2},
+          {"rackReverbSize", 0.3714},
+          {"rackReverbBits", 3.0},
+          {"rackReverbNoise", 0.0},
+          {"rackReverbDark", 0.16667},
+          {"rackReverbHp", 0.15},
+          {"rackReverbDrive", 0.0},
+          {"rackReverbWidth", 0.5},
+          {"rackReverbRate48", 1.0},
+          {"rackReverbModRate", 0.05},
+          {"rackReverbModDepth", 0.0},
+      };
+      out.push_back(std::move(pr));
+    }
     for (const auto& p : kHallPresets) {
       t3k::presets::Preset pr;
       pr.name = p.name;
       pr.values = {
+          // The Vint ruling (the 2026-12-15 wave made the rows DETERMINISTIC:
+          // they used to OMIT vint, so applying one left the block's vint at
+          // whatever it held): 1.0 uniformly. Rationale: every curated row's
+          // explicit fidelity set (rate48 0.0 = 24 kHz, bits 1.0 = 12-bit,
+          // noise 0.0 = dither off) IS the vint=1 latch re-seed set, so the
+          // latch STATE now agrees with the knobs the row loads; and the five
+          // rows are ONE Hall character at five size scales -- no per-row
+          // fidelity argument exists. vint stays FIRST (audit B7): its re-seed
+          // (incl. hp 0.125) is overwritten by each row's explicit hp/dark
+          // keys below, so the row lands exactly as written.
+          {"rackReverbVint", 1.0},
           {"rackReverbMode", 5.0},
           {"rackReverbDecay", p.decay},
           {"rackReverbDamp", 0.5},
@@ -4922,10 +5076,13 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "studioChorus") {
-    // One factory preset per mode, named by the mode. Each carries the mode
-    // int plus the eleven knobs; the values match StudioChorus::presetForMode
-    // (Delay is the mode's natural base, HPF = 0.0 = bypass for every mode).
-    // Key order mirrors presetCapture's studioChorus branch.
+    // One factory preset per mode, named by the mode -- the FIRST row is the
+    // exception ("Default" per the 2026-12-15 user-law amendment: the
+    // de-facto-default row is named Default; its values ARE the mode-0
+    // NSDMI). Each carries the mode int plus the eleven knobs; the values
+    // match StudioChorus::presetForMode (Delay is the mode's natural base,
+    // HPF = 0.0 = bypass for every mode). Key order mirrors presetCapture's
+    // studioChorus branch.
     struct ChorusPreset {
       const char* name;
       int mode;
@@ -4933,7 +5090,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double delay, hpf;
     };
     static const ChorusPreset kStudioChorusPresets[] = {
-        {"Standard", 0, 0.30, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.0},
+        {"Default",  0, 0.30, 0.50, 0.50, 0.70, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50, 0.0},
         {"Subtle",   1, 0.18, 0.22, 0.50, 0.60, 0.55, 0.55, 0.50, 0.50, 0.50, 0.00, 0.0},
         {"Deep",     2, 0.10, 0.85, 0.50, 0.75, 0.40, 0.45, 0.50, 0.50, 0.50, 0.63, 0.0},
         {"Vintage",  3, 0.35, 0.55, 0.55, 0.65, 0.25, 0.30, 0.50, 0.50, 0.50, 0.50, 0.0},
@@ -4967,14 +5124,14 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "rackDelay") {
-    // One "Factory" preset carrying the full default set (house rule: the
+    // One "Default" preset carrying the full default set (house rule: the
     // values match ChainBlock.h + RackDelay.h -- Time 1 270 ms, Time 2
     // 513 ms, Time 3 743 ms, feedback 0.30, mod depth 0.05, and the vint = 1
     // latch set 24k/12-bit/80 Hz). Key order mirrors the ChainBlock
     // rackDelayParams() packer order. Applying it drives every value through
     // setBlockParam, so the Vint latch's re-seed set lands consistently.
     t3k::presets::Preset pr;
-    pr.name = "Factory";
+    pr.name = "Default";
     pr.values = {
         {"rackDelayTime", 260.0 / 1490.0},
         {"rackDelayLevel1", 1.0},
@@ -5003,7 +5160,8 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return {std::move(pr)};
   }
   if (kind == "oceanReverb") {
-    // The 6 factory ocean presets: ONE per mode law (M6 re-cut -- the M0-M5
+    // The 7 factory ocean rows: Default (the exact fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law) + ONE per mode law (M6 re-cut -- the M0-M5
     // seeds all pinned mode 0; the mode key was captured from M0, presetCapture
     // parity). Application is pure recomputation (OceanReverb::setParams is
     // stateless per call, SpringReverb precedent). Seeds respect the
@@ -5039,6 +5197,30 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Harbor Room",   5, 0.72, 0.72, 0.42, 0.18, 0.66, 0.58, 0.35, 0.08, 0.85, 0.55},
     };
     std::vector<t3k::presets::Preset> out;
+    // Default row (the 2026-12-15 default-preset law): the EXACT fresh-insert
+    // NSDMI (ChainBlock.h oceanReverb fields) -- one click restores the fresh
+    // state; applying never writes to the store. EXCLUDED from the pairwise
+    // character-distinctness matrix (a defaults row is legitimately close to
+    // gentle character rows). Key order mirrors presetCapture's oceanReverb
+    // branch.
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"oceanReverbMode", 0.0},
+          {"oceanSize", 0.5},
+          {"oceanFeedback", 0.58},
+          {"oceanDamping", 0.3},
+          {"oceanLoCut", 0.1},
+          {"oceanPreDiffuse", 0.65},
+          {"oceanTankDiffuse", 0.53},
+          {"oceanModRate", 0.48},
+          {"oceanModDepth", 0.08},
+          {"oceanSpread", 0.5},
+          {"oceanBloom", 0.5},
+      };
+      out.push_back(std::move(pr));
+    }
     for (const auto& p : kOceanPresets) {
       t3k::presets::Preset pr;
       pr.name = p.name;
@@ -5060,7 +5242,8 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "springReverb") {
-    // The 5 factory spring presets: one per mode law (Tape / Classic / Lush)
+    // The 6 factory spring rows: Default (the exact fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law) + one per mode law (Tape / Classic / Lush)
     // plus two Standard-mode seeds. Each pins its mode -- the mode is a captured
     // param (RackReverb precedent), and the restore path is non-latching
     // (SpringReverb::setParams is stateless per call), so application is pure
@@ -5083,6 +5266,31 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Console Bed",  0, 0.70, 0.85, 0.70, 0.15, 0.15, 0.35, 0.35, 0.50, 0.18, 0.45, 0.25},
     };
     std::vector<t3k::presets::Preset> out;
+    // Default row (the 2026-12-15 default-preset law): the EXACT fresh-insert
+    // NSDMI (ChainBlock.h springReverb fields) -- one click restores the
+    // fresh state; applying never writes to the store. EXCLUDED from the
+    // pairwise character-distinctness matrix (a defaults row is legitimately
+    // close to gentle character rows). Key order mirrors presetCapture's
+    // springReverb branch.
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"springReverbMode", 0.0},
+          {"springSize", 0.5},
+          {"springResonance", 0.65},
+          {"springDamping", 0.4},
+          {"springCoupling", 0.2},
+          {"springSpread", 0.2},
+          {"springPitch", 0.5},
+          {"springCoils", 0.167},
+          {"springStages", 0.12},
+          {"springModRate", 0.0},
+          {"springWidth", 0.5},
+          {"springModDepth", 0.4},
+      };
+      out.push_back(std::move(pr));
+    }
     for (const auto& p : kSpringPresets) {
       t3k::presets::Preset pr;
       pr.name = p.name;
@@ -5105,7 +5313,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "ampTremolo") {
-    // The 5 factory ampTremolo presets: Factory = the engine defaults
+    // The 5 factory ampTremolo presets: Default = the engine defaults
     // (style 0 Optical, 4.0 Hz, depth 0.5, 0 dB -- the ChainBlock.h
     // bit-identity reference law), plus one character row per style and a
     // gentler Optical seed. Every row carries ALL 4 params with
@@ -5119,7 +5327,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double style, rateHz, depth, gainDb;
     };
     static const AmpTremPreset kAmpTremPresets[] = {
-        {"Factory",        0.0,  4.0, 0.50,  0.0},
+        {"Default",        0.0,  4.0, 0.50,  0.0},
         {"Slow Chop",      0.0,  1.5, 0.70,  0.0},
         {"Bias Grind",     1.0,  5.0, 0.85,  3.0},
         {"Harmonic Pulse", 2.0,  8.0, 0.60,  0.0},
@@ -5140,7 +5348,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "bbdDelay") {
-    // The 2 factory bbdDelay presets (the 2026-12 mode wave): Factory = the
+    // The 2 factory bbdDelay presets (the 2026-12 mode wave): Default = the
     // engine defaults (mode 0, extra taps off, T1 on -- the bit-identical
     // reference law), Chip = mode 1 + an EXPLICIT texture overlay (grain 0.6 /
     // dirt 0.2) + modDepth 0.4 -- the preset dials the grain on top of the
@@ -5154,7 +5362,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double mode, grain, dirt, modDepth;
     };
     static const BbdPreset kBbdPresets[] = {
-        {"Factory", 0.0, 0.0, 0.0, 0.5},
+        {"Default", 0.0, 0.0, 0.0, 0.5},
         {"Chip",    1.0, 0.6, 0.2, 0.4},
     };
     std::vector<t3k::presets::Preset> out;
@@ -5184,7 +5392,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "juneChorus") {
-    // The 3 factory juneChorus presets (the 2026-12 mode wave): Factory =
+    // The 3 factory juneChorus presets (the 2026-12 mode wave): Default =
     // the engine defaults (mode 0, the bit-identical reference law),
     // Ensemble = mode 1 + its character dials (depth up so the forced second
     // voice swells, Fb a touch for body), Warm = mode 6 + character dials
@@ -5198,7 +5406,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double mode, depth, feedback, c2Tone, width;
     };
     static const JunePreset kJunePresets[] = {
-        {"Factory",  0.0, 0.50, 0.00, 0.87, 0.5},
+        {"Default",  0.0, 0.50, 0.00, 0.87, 0.5},
         {"Ensemble", 1.0, 0.70, 0.15, 0.87, 0.6},
         {"Warm",     6.0, 0.55, 0.35, 0.87, 0.5},
     };
@@ -5227,7 +5435,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "uniMod") {
-    // The 5 factory uniMod presets (the 2026-12-15 mode wave): Factory =
+    // The 5 factory uniMod presets (the 2026-12-15 mode wave): Default =
     // the engine defaults (mode 0, the bit-identical reference law), then one
     // per standout new mode -- Swirl (mode 2: swirl up so the bias floor has
     // something to overlay, a touch of feedback for body), Ensemble (mode 3:
@@ -5245,7 +5453,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           spread, width;
     };
     static const UniModPreset kUniModPresets[] = {
-        {"Factory",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
+        {"Default",  0.0, 0.50, 0.65, 0.25, 0.50, 0.50, 0.50, 0.00, 0.50, 0.50},
         {"Swirl",    2.0, 0.55, 0.75, 0.60, 0.55, 0.50, 0.50, 0.15, 0.55, 0.60},
         {"Ensemble", 3.0, 0.50, 0.70, 0.35, 0.50, 0.55, 0.50, 0.20, 0.70, 0.75},
         {"Throb",    5.0, 0.45, 0.70, 0.30, 0.50, 0.50, 0.50, 0.30, 0.50, 0.50},
@@ -5274,8 +5482,9 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "vibrato") {
-    // The 6 factory vibrato presets (the 2026-12-15 wave): one per mode-law
-    // character -- Shimmer (mode 0, slow+shallow+gentle: the subtle guitar
+    // The 7 factory vibrato rows: Default (the exact fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law) + the 6 mode-wave characters: one per
+    // mode-law character -- Shimmer (mode 0, slow+shallow+gentle: the subtle guitar
     // shimmer), Classic (mode 0, ~6 Hz medium depth mono: the analog-style
     // pedal vibrato), Tape Wobble (mode 1, slow+dark+drifty: the warped
     // tape-style wobble), Spin (mode 2, pushed rate/depth clean: the fast
@@ -5297,6 +5506,26 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Random Warble", 3.0, 0.55, 0.65, 0.45, 0.50, 0.45, 0.15},
     };
     std::vector<t3k::presets::Preset> out;
+    // Default row (the 2026-12-15 default-preset law): the EXACT fresh-insert
+    // NSDMI (ChainBlock.h vibrato fields) -- one click restores the fresh
+    // state; applying never writes to the store. EXCLUDED from the pairwise
+    // character-distinctness matrix (a defaults row is legitimately close to
+    // gentle character rows). Key order mirrors presetCapture's vibrato
+    // branch.
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"vibratoMode", 0.0},
+          {"vibratoRate", 0.5},
+          {"vibratoDepth", 0.5},
+          {"vibratoTime", 0.4},
+          {"vibratoSpread", 0.0},
+          {"vibratoTone", 0.5},
+          {"vibratoFeedback", 0.0},
+      };
+      out.push_back(std::move(pr));
+    }
     for (const auto& p : kVibratoPresets) {
       t3k::presets::Preset pr;
       pr.name = p.name;
@@ -5313,8 +5542,64 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     }
     return out;
   }
+  if (kind == "phaser") {
+    // The 7 factory phaser rows: Default (the exact fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law) + the 6 mode-wave characters: one per
+    // mode-law character -- Shimmer (mode 0, slow+shallow+gentle: the subtle studio
+    // phaser), Slow Swirl (mode 0, slower+deeper: the enveloping sweep), Deep
+    // Notch (mode 1, deep+feedback: the dense ringing notch), Reso Peak
+    // (mode 1, feedback max-up: the resonant peak sweep), Fast Wide (mode 2,
+    // fast+very deep: the aggressive whooshing phase), Random Drift (mode 3,
+    // the wandering S&H phase). The zero-seed law means every preset carries
+    // ALL 5 phaser params with phaserMode FIRST (the juneChorus/uniMod rule);
+    // no mode ever moves a knob, so the captured dials ARE what runs.
+    struct PhaserPreset {
+      const char* name;
+      double mode, rate, depth, feedback, tone;
+    };
+    static const PhaserPreset kPhaserPresets[] = {
+        {"Shimmer",      0.0, 0.25, 0.35, 0.50, 0.50},
+        {"Slow Swirl",   0.0, 0.45, 0.60, 0.58, 0.55},
+        {"Deep Notch",   1.0, 0.40, 0.70, 0.68, 0.45},
+        {"Reso Peak",    1.0, 0.55, 0.50, 0.92, 0.60},
+        {"Fast Wide",    2.0, 0.70, 0.75, 0.62, 0.65},
+        {"Random Drift", 3.0, 0.50, 0.60, 0.56, 0.50},
+    };
+    std::vector<t3k::presets::Preset> out;
+    // Default row (the 2026-12-15 default-preset law): the EXACT fresh-insert
+    // NSDMI (ChainBlock.h phaser fields) -- one click restores the fresh
+    // state; applying never writes to the store. EXCLUDED from the pairwise
+    // character-distinctness matrix (a defaults row is legitimately close to
+    // gentle character rows). Key order mirrors presetCapture's phaser
+    // branch.
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"phaserMode", 0.0},
+          {"phaserRate", 0.5},
+          {"phaserDepth", 0.55},
+          {"phaserFeedback", 0.5},
+          {"phaserTone", 0.6},
+      };
+      out.push_back(std::move(pr));
+    }
+    for (const auto& p : kPhaserPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"phaserMode", p.mode},
+          {"phaserRate", p.rate},
+          {"phaserDepth", p.depth},
+          {"phaserFeedback", p.feedback},
+          {"phaserTone", p.tone},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
   if (kind == "bbdChorus") {
-    // The 3 factory bbdChorus presets (the 2026-12 mode wave): Factory = the
+    // The 3 factory bbdChorus presets (the 2026-12 mode wave): Default = the
     // engine defaults (mode 0, the bit-identical reference law), Ensemble =
     // mode 1 + character dials (depth up so the static spread swells, regen a
     // touch for body), Warm = mode 6 + character dials (regen up -- the mode's
@@ -5329,7 +5614,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double mode, depth, regen, lpfFreq;
     };
     static const BbdChorusPreset kBbdChorusPresets[] = {
-        {"Factory",  0.0, 0.50, 0.08, 0.40},
+        {"Default",  0.0, 0.50, 0.08, 0.40},
         {"Ensemble", 1.0, 0.70, 0.12, 0.40},
         {"Warm",     6.0, 0.50, 0.35, 0.40},
     };
@@ -5360,9 +5645,12 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "tapeEcho") {
-    // The 2 factory tapeEcho presets (the 2026-12 mode wave): Fresh = the
-    // clean-new-tape law (no wear, no bed, bright), Vintage = the worn
-    // transport (Old tape, hum bed, deep wow). Both carry ALL 27 tape params
+    // The 2 factory tapeEcho rows: Default = the EXACT fresh-insert NSDMI
+    // (the 2026-12-15 default-preset law -- the row was named "Fresh" and
+    // DIVERGED from the NSDMI on wow 0.15 vs 0.25 + treble 0.6 vs 0.5; both
+    // values re-cut to the NSDMI and the row renamed -- the clean-new-tape
+    // character IS the factory state), Vintage = the worn transport (Old
+    // tape, hum bed, deep wow). Both carry ALL 27 tape params
     // + tapeEchoMode 0 FIRST (the mode key leads because the setter can
     // re-seed on a live transition -- the ocean/spring precedent). Key order
     // mirrors presetCapture's tapeEcho branch (ChainBlock packer order).
@@ -5371,7 +5659,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       double age, noise, hum, wow, treble;
     };
     static const TapePreset kTapePresets[] = {
-        {"Fresh",   0.0, 0.0,  0.0, 0.15, 0.6},
+        {"Default", 0.0, 0.0,  0.0, 0.25, 0.5},
         {"Vintage", 2.0, 0.5,  1.0, 0.5,  0.35},
     };
     std::vector<t3k::presets::Preset> out;
@@ -5412,6 +5700,36 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
       out.push_back(std::move(pr));
     }
     return out;
+  }
+  if (kind == "studioreverb") {
+    // The 2026-12-15 default-preset law wave: studioreverb had NO factory
+    // branch, so openPresetMenu's empty-table early-return made its revealed
+    // Presets button a dead no-op -- even the user's SAVED presets could not
+    // load. This single "Default" row (the exact fresh-insert NSDMI, all 13
+    // captured keys) makes the button functional for the factory row + the
+    // user presets. modRate/modDepth call the SAME t3k::ui::srverbVoice0Mod*01()
+    // forwarders the ChainItem NSDMI seeds from (ChainState.h:472-473 /
+    // ChainState.cpp:18-19) -- a hardcoded literal would drift if the srverb
+    // factory table ever moves (the ChainState.h stale-literal warning).
+    // Key order mirrors presetCapture's studioreverb branch.
+    t3k::presets::Preset pr;
+    pr.name = "Default";
+    pr.values = {
+        {"studioReverbMode", 0.0},
+        {"studioReverbDecay", 0.5},
+        {"studioReverbPre", 0.2},
+        {"studioReverbSize", 0.5},
+        {"studioReverbDiffusion", 0.5},
+        {"studioReverbLoCut", 0.0},
+        {"studioReverbHiCut", 1.0},
+        {"studioReverbTone", 0.5},
+        {"studioReverbWidth", 0.5},
+        {"studioReverbModRate", srverbVoice0ModRate01()},
+        {"studioReverbModDepth", srverbVoice0ModDepth01()},
+        {"studioReverbDuck", 0.0},
+        {"studioReverbSpace", 1.0},
+    };
+    return {std::move(pr)};
   }
   if (kind != "retroreverb") return {};
   std::vector<t3k::presets::Preset> out;

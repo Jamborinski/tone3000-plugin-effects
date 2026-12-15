@@ -290,6 +290,23 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "vibratoFeedback", "Feedback", b.vibratoFeedback,
          help::Key::vibratoFeedback},
     };
+  if (k == "phaser")
+    return {
+        // 4-knob face (see Phaser.h): Rate rides the two-segment log Hz law
+        // (0.05..0.5..5.0, noon 0.5); Feedback rides the BIPOLAR face (noon =
+        // purest notches, up = resonance, down = peak/inversion); Depth + Tone
+        // are 0..1 fractions. Mode rides the node strip's mode line + family
+        // menu (no gallery toggle in v1). List order matches the strip-grid
+        // order; the funnel is keyed by param name, not position.
+        {&scales::phaserRate(), "phaserRate", "Rate", b.phaserRate,
+         help::Key::phaserRate},
+        {&scales::fraction01(), "phaserDepth", "Depth", b.phaserDepth,
+         help::Key::phaserDepth},
+        {&scales::phaserFeedback(), "phaserFeedback", "Feedback", b.phaserFeedback,
+         help::Key::phaserFeedback},
+        {&scales::fraction01(), "phaserTone", "Tone", b.phaserTone,
+         help::Key::phaserTone},
+    };
   if (k == "juneChorus")
     return {
         // Dual-voice studio chorus (see JuneChorus.h): per-voice rate/time/tone

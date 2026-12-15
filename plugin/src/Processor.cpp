@@ -892,6 +892,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.studioChorus.prepare(chainRate);
   block.uniMod.prepare(chainRate);
   block.vibrato.prepare(chainRate);
+  block.phaser.prepare(chainRate);
   block.juneChorus.prepare(chainRate);
   block.bbdChorus.prepare(chainRate);
   block.rackDelay.prepare(chainRate);
@@ -1935,6 +1936,8 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->uniMod.process(buffer);
       else if (block->effectKind == EffectKind::Vibrato)
         block->vibrato.process(buffer);
+      else if (block->effectKind == EffectKind::Phaser)
+        block->phaser.process(buffer);
       else if (block->effectKind == EffectKind::JuneChorus) {
         block->juneChorus.process(buffer);
         // Mode-wave level parity (the BbdDelay precedent): wrapper-side,

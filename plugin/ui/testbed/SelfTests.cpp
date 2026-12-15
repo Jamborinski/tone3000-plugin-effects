@@ -1385,7 +1385,7 @@ struct DragScrollerTests : juce::UnitTest {
       expect(items[0].label == "Paste");
       const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
                                             "Dynamics", "Drive", "Amp"};
-      const juce::String expectedLeaves[7][8] = {
+      const juce::String expectedLeaves[7][9] = {
           {"Wave", "Volume"},
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
@@ -1395,10 +1395,10 @@ struct DragScrollerTests : juce::UnitTest {
           // juneChorus/bbdChorus have no case and hit the final
           // `return "Cabinet";`) -- pinned as-is, not a typo here.
           {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "Studio Chorus",
-           "Uni-Mod", "Vibrato"},
+           "Uni-Mod", "Vibrato", "Phaser"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 8, 3, 4, 2};
+      const int expectedCount[7] = {2, 5, 7, 9, 3, 4, 2};
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1422,7 +1422,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 31);
+      expect(total == 32);
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1432,11 +1432,11 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 31 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 32 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 31 leaves (30 until
-      // vibrato landed 2026-12-15 -- OLD count was 30), each leaf a
+      // the gallery's AddTile menu: seven categories, 32 leaves (31 until
+      // phaser landed -- OLD count was 31), each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1463,7 +1463,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 31);
+      expect(total == 32);
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -6103,6 +6103,41 @@ struct GalleryViewTests : juce::UnitTest {
              "the vibrato strip must show the Save button");
       expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
              "the vibrato strip must show the Delete button");
+    }
+    {
+      beginTest("the phaser strip reveals the preset bar (PhaserStripShowsPresetBar)");
+      // Phaser joins the SECOND-chain preset-bar reveal list (NodeView.cpp:
+      // ... || k == "vibrato" || k == "phaser") -- this pin proves the bar shows
+      // for the new kind (no header toggles in v1, so there is no M1/M2/Clean
+      // clearance assertion here). The six factory characters come from
+      // presetFactoryTable("phaser").
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string phId = svc.chain.addEffect("phaser", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!phId.empty(), "phaser addEffect returned no id");
+      if (phId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* phCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Phaser")) phCell = ch;
+      expect(phCell != nullptr, "no Phaser cell in the node grid");
+      if (phCell == nullptr) return;
+      drive::click(live.root(), *phCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the phaser strip must show the Presets button (the six factory "
+             "characters come from presetFactoryTable(\"phaser\"))");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the phaser strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the phaser strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the phaser strip must show the Delete button");
     }
     {
       beginTest("the tapeEcho strip reveals the preset bar and wraps its five toggles to row 2 (TapeEchoStripShowsPresetBar)");
