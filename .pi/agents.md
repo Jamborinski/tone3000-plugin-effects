@@ -133,7 +133,7 @@
 ## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
-See .pi/lessons.md for 168 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+See .pi/lessons.md for 217 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
 
 ## Session lessons (2026-12-15 amp-tremolo wave)
 - **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
