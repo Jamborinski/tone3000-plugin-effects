@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
+generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T15:22:43.102Z
+    at: 2026-12-15T20:56:24.664Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -31,9 +31,9 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**29 EffectKinds**,
-`plugin/include/ChainBlock.h:58` — AmpTremolo appended 2026-12-15) with a
-native JUCE UI. Attributions for
+alongside a built-in effects suite (**30 EffectKinds**,
+`plugin/include/ChainBlock.h:59` — Vibrato appended 2026-12-15, after
+AmpTremolo the same day) with a native JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
 ## Navigate
@@ -57,7 +57,14 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   crossfade); its kind-registry entry lives on effects-map, its preset
   wiring and the preset-bar reveal law on presets-persistence +
   ui/node-view, NAM/IR local-load routing guards on nam-amp-tone, and its
-  testbed pins / gate coverage on ui-testbed. The NAM/amp
+  testbed pins / gate coverage on ui-testbed. **Vibrato questions start at
+  vibrato** (the four-mode dedicated pitch-vibrato system — Classic/Tape/
+  Modern/Random wet-only delay-line engine, capped 0.9 feedback, fixed-seed
+  PRNGs, no-trim level law); its kind-registry entry lives on effects-map,
+  its preset branch and the preset-bar reveal law on
+  presets-persistence + ui/node-view, and the mode-wave contract it rides
+  on effects-invariants. Note: UniMod's internal "Vibrato" mode (index 1)
+  is a different thing — that lives on uni-mod. The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
   and **amphead-tonestack** (closed-form circuit models, noon-relative
@@ -90,7 +97,8 @@ filters tight (never the unfiltered suite during active development).
 Suite layout note (2026-12-12 wave-3 split): TapeEcho tests live in
 `test/src/tape_echo_tests.cpp`, JuneChorus in
 `test/src/junechorus_tests.cpp` (`rack_delay_tests.cpp` keeps only the
-RackDelay family). CI excludes the BENCHMARK tier by name (the
+RackDelay family); Vibrato's 34-test battery lives in
+`test/src/vibrato_tests.cpp`. CI excludes the BENCHMARK tier by name (the
 `dsp-ci.yml` EXCL pattern — `script/test-dsp.sh` `BENCHMARK_TESTS` is the
 single source of truth), so bench ceilings never redden the PR gate.
 UI testbed: `xvfb-run` + `UiTestbed --selftest` / `TileShot --dump

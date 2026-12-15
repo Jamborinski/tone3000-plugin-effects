@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 29 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 30 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
+generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T15:22:43.102Z
+    at: 2026-12-15T20:56:24.664Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -17,8 +17,6 @@ sources:
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-55cca1862380beb1c0358b46
     resource: repo://plugin/include/effects/delay/Delay.h
-  - id: openwiki-source-de3c5ee2bd5f3612ee4c0dec
-    resource: repo://plugin/include/effects/imperator/Imperator.h
   - id: openwiki-source-a96c3e6a6062309e86c426ba
     resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
@@ -31,12 +29,16 @@ sources:
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
+  - id: openwiki-source-c303298e5a4754b23930cd1c
+    resource: repo://plugin/include/effects/vibrato/Vibrato.h
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
+  - id: openwiki-source-9ad861c6856912a251cba4e7
+    resource: repo://plugin/src/effects/vibrato/Vibrato.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
     resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-0490e4977561f96691e5608f
@@ -47,16 +49,18 @@ sources:
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
+  - id: openwiki-source-949fdcdad6535ec560064216
+    resource: repo://test/src/node_model_tests.cpp
 ---
 
 # Effects systems map
 
-The **29 EffectKinds**, their families, engine directories, and wiki
+The **30 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:58`:
+`plugin/include/ChainBlock.h:59`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
@@ -64,33 +68,37 @@ enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
   RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
-  AmpTremolo };
+  AmpTremolo, Vibrato };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. New kinds are APPENDED AT THE END: `AmpTremolo` (2026-12-15,
-kind string `"ampTremolo"` in both map directions) is the newest tail entry.
-Every kind has an engine directory under `plugin/include/effects/`
-(e.g. `studio_delay/`, `bbdchorus/`, `rackdelay/`, `tremolo/`,
-`overdrive/`, `amptremolo/` — header-only).
+never reorders. New kinds are APPENDED AT THE END: `Vibrato` (2026-12-15,
+kind string `"vibrato"` in both map directions, `ChainBlock.h:89`/`:121`)
+is the newest tail entry, after `AmpTremolo`. Every kind has an engine
+directory under `plugin/include/effects/` (e.g. `studio_delay/`,
+`bbdchorus/`, `rackdelay/`, `tremolo/`, `overdrive/`, `amptremolo/` —
+header-only; `vibrato/` — `Vibrato.h` + `VDenormals.hpp` with the
+implementation in `plugin/src/effects/vibrato/Vibrato.cpp`).
 
 **Dispatch law (the fallback trap):** the process dispatch in
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
 engine (`block->tremolo.process(buffer)`). Every kind — new ones
 included — needs an explicit `else if (block->effectKind == …)` branch
-BEFORE that fallback; `AmpTremolo` rides at `Processor.cpp:1977-1978`
-(between Volume and the fallback), with its `prepare` at `:869`. A new kind
-without an explicit branch silently renders through Tremolo.
+BEFORE that fallback; `Vibrato` rides at `Processor.cpp:1937` (its
+`prepare` at `:894`), `AmpTremolo` at `:1981` (prepare `:869`). A new
+kind without an explicit branch silently renders through Tremolo.
 
 **Add-menu law:** both add menus build from ONE shared table
 (`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
-Reverb, Modulation, Dynamics, Drive, Amp) holding 30 leaves: the 29
+Reverb, Modulation, Dynamics, Drive, Amp) holding 31 leaves: the 30
 EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
 `EffectKind`). A kind missing from every category is not addable; the
 UiTestbed inventory pins assert the counts per category
-(`{2, 5, 7, 7, 3, 4, 2}`, Modulation now 7 with Amp Tremolo reusing the
-Tremolo add-help key).
+(`{2, 5, 7, 8, 3, 4, 2}` at `SelfTests.cpp:1401`, Modulation now 8; the
+palette pin is 31 at `node_model_tests.cpp:81`). Vibrato has a dedicated
+`addEffectVibrato` help key; AmpTremolo still reuses the Tremolo add-help
+key (no dedicated copy yet).
 
 ## Delay family
 
@@ -111,6 +119,7 @@ Tremolo add-help key).
 | JuneChorus | `junechorus/` | [june-chorus](june-chorus.md) |
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
+| Vibrato | `vibrato/` (dedicated pitch vibrato — Classic/Tape/Modern/Random family menu, capped feedback) | [vibrato](vibrato.md) |
 | Tremolo | `tremolo/` | documented via this map + source (`effects/tremolo/`) |
 | AmpTremolo | `amptremolo/` (header-only; vintage tube-amp tremolo — Optical/Bias/Harmonic styles) | [amp-tremolo](amp-tremolo.md) |
 
@@ -144,9 +153,10 @@ Tremolo add-help key).
 All three expose `Clip` (Open/Soft/Hard) and `Supply` (9V/12V/18V) as
 `CycleToggle` strips in the gallery tile and node view. Timotheos clip is a
 **storage/display permutation**: display order Open/Soft/Hard maps to stored
-ints 1/2/0 through mirrored swap tables in `EffectTile.cpp` and
-`NodeView.cpp` (the mode line routes through the same tables), so the save
-contract and the clip-order fidelity pins never move. Timotheos `Supply`
+ints 1/2/0 through mirrored swap tables in `EffectTile.cpp`
+(`kTimotheosClipStored`/`kTimotheosClipCellOfStored`, `EffectTile.cpp:73-74`)
+and `NodeView.cpp` (the mode line routes through the same tables), so the
+save contract and the clip-order fidelity pins never move. Timotheos `Supply`
 scales the saturation rail window (`supplyRailSlope = 0.148`,
 `plugin/src/effects/timotheos/Timotheos.cpp`): peak amplitude rises
 monotonically 3.196 (9V) < 4.615 (12V) < 6.033 (18V) at Drive 4.0, and the

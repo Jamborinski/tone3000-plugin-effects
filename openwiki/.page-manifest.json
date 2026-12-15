@@ -37,11 +37,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "313a6650e519de3a72415ac1ac0bd2c36e52384e",
-      "sourceFingerprint": "sha256:93ceb9daba11064c3b24a6de31ccc5a3e75c125cb935cb8b78ca0f31ae5ee16a",
-      "pageVersion": "sha256:f47989881f84d6f63f7d4464f699b3d67f7e72b3edfbc711bc5a6c97fb5808a4",
+      "pageVersion": "sha256:986bb7854ab4f5cf552439d3e0df2db91d25838b3aaf7562d17b073d1937e22c",
       "completedBy": "pi",
-      "completedRunId": "6c381346-4448-4e22-97e1-2093d64c60f7"
+      "completedRunId": "ac3f87bf-3b66-4599-a7b2-3eb38fa43bb7",
+      "gitHead": "c04c9142dc3bf8783b2a7437421c78a5bce49947",
+      "sourceFingerprint": "sha256:d4314f7b266776ee1495ee3d6dfb2383ef4c9289aef93d5a72b69edfe5c31a0e"
     },
     "/openwiki/systems/amp-tremolo.md": {
       "gitHead": "313a6650e519de3a72415ac1ac0bd2c36e52384e",
@@ -100,11 +100,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/effects-map.md": {
-      "gitHead": "313a6650e519de3a72415ac1ac0bd2c36e52384e",
-      "sourceFingerprint": "sha256:93ceb9daba11064c3b24a6de31ccc5a3e75c125cb935cb8b78ca0f31ae5ee16a",
-      "pageVersion": "sha256:0d4c310f91a7e6c550d2207e36728d27f199759951513a88e6307d02ecdc7eff",
+      "pageVersion": "sha256:b2782cb3994484cd814fed1d607d28310c6c2e64699888c14d1c29c9fb6dc0dc",
       "completedBy": "pi",
-      "completedRunId": "6c381346-4448-4e22-97e1-2093d64c60f7"
+      "completedRunId": "ac3f87bf-3b66-4599-a7b2-3eb38fa43bb7",
+      "gitHead": "c04c9142dc3bf8783b2a7437421c78a5bce49947",
+      "sourceFingerprint": "sha256:d4314f7b266776ee1495ee3d6dfb2383ef4c9289aef93d5a72b69edfe5c31a0e"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
@@ -135,11 +135,11 @@
       "completedRunId": "b21dee14-41f9-419c-87ec-24399b320d13"
     },
     "/openwiki/systems/presets-persistence.md": {
-      "pageVersion": "sha256:722d4ff4fc3a8ec50404f0162216dadaadad50a45e64239d350f3330a4bda56e",
+      "pageVersion": "sha256:2026eaf3f76d2bb462aae60e37ae8c4203a1bc58a591f71e639a003f2e75226d",
       "completedBy": "pi",
-      "completedRunId": "880e469f-6b0e-459b-bd00-b8ae5a2fd1e7",
-      "gitHead": "9a4f17b3da121bf6507d75952be003a11ad1472b",
-      "sourceFingerprint": "sha256:5f72ca4f5110d4ed419952e40262eefc6cfd671f19ad620c8d8ce654363b3fb1"
+      "completedRunId": "ac3f87bf-3b66-4599-a7b2-3eb38fa43bb7",
+      "gitHead": "c04c9142dc3bf8783b2a7437421c78a5bce49947",
+      "sourceFingerprint": "sha256:d4314f7b266776ee1495ee3d6dfb2383ef4c9289aef93d5a72b69edfe5c31a0e"
     },
     "/openwiki/systems/rack-delay.md": {
       "gitHead": "e88b6ab093be828138327677ab41d9238470de03",
@@ -226,11 +226,18 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/uni-mod.md": {
+      "gitHead": "9a4f17b3da121bf6507d75952be003a11ad1472b",
+      "sourceFingerprint": "sha256:5f72ca4f5110d4ed419952e40262eefc6cfd671f19ad620c8d8ce654363b3fb1",
       "pageVersion": "sha256:7932ce1b9bfe7e054fc5849e0dea68035d6d2075d7a24b9c2d913a4d0f9a47f8",
       "completedBy": "pi",
-      "completedRunId": "880e469f-6b0e-459b-bd00-b8ae5a2fd1e7",
-      "gitHead": "9a4f17b3da121bf6507d75952be003a11ad1472b",
-      "sourceFingerprint": "sha256:5f72ca4f5110d4ed419952e40262eefc6cfd671f19ad620c8d8ce654363b3fb1"
+      "completedRunId": "880e469f-6b0e-459b-bd00-b8ae5a2fd1e7"
+    },
+    "/openwiki/systems/vibrato.md": {
+      "pageVersion": "sha256:832ff31c82a5da41ac6c5b6f852686e1e84320b790f317daf5f5b85dc9471c4c",
+      "completedBy": "pi",
+      "completedRunId": "ac3f87bf-3b66-4599-a7b2-3eb38fa43bb7",
+      "gitHead": "c04c9142dc3bf8783b2a7437421c78a5bce49947",
+      "sourceFingerprint": "sha256:d4314f7b266776ee1495ee3d6dfb2383ef4c9289aef93d5a72b69edfe5c31a0e"
     }
   }
 }
