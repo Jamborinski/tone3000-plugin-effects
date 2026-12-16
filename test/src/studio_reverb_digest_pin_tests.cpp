@@ -1,0 +1,235 @@
+// studio_reverb_digest_pin_tests.cpp — PIN-FIRST render-digest pins for all
+// 25 StudioReverb voices.
+//
+// Why these pins exist (re-record protocol, binding law 1): the
+// StudioReverb CPU-optimization campaign (WAVE 0 of the series that follows
+// the 2026-12-15/16 RackReverb + BudgetConvolver CPU series) may only touch
+// StudioReverb engine code through the pin-first -> re-record protocol: the
+// hashes below were recorded on the UNMODIFIED engine (pre-change, at the
+// pin-first commit of WAVE 0), and a later engine commit is PROVEN
+// digest-neutral when every row is unchanged, or re-recorded through the
+// sanctioned protocol with the old->new table + measured max-rel-delta +
+// isolation statement in the test comment and commit body (the exact law
+// conv_digest_pin_tests.cpp / rack_reverb_tests.cpp FreezeDefaultOffBitIdentity
+// established).
+//
+// House digest pattern (rack_reverb_tests.cpp FreezeDefaultOffBitIdentity +
+// conv_digest_pin_tests.cpp): FNV-1a 64-bit over the raw float bits of every
+// rendered sample, plus rms and last-sample echoes. Deterministic LCG drive
+// (conv_digest_pin makeDrive shape: xorshift-seeded LCG band noise, 0.1
+// amplitude, one stream per channel), block-128 feeds at 48 kHz, 2 s drive.
+//
+// Determinism attestation (the setDitherSeed question, answered for THIS
+// effect): StudioReverb has NO noise/dither parameter and NO setDitherSeed
+// seam — grep-verified: the whole studioreverb tree contains no
+// juce::Random / random_device / std::mt19937 / dither RNG. Every internal
+// generator is fixed-seed: DspUtils::RandomWalkLFO (xorshift32, default seed
+// 0xC0FFEE), FDNReverb LFOs (kFixedBaseSeed 0x5A3C9E71 + i*1847),
+// SectionReverbEngine (LCG rng_ = 1u, reseeded on reset), VelvetTail
+// (fixed field seeds). The ONE piece of process-shared state is the FDN
+// Householder ctor counter (FDNReverb.cpp kHouseholderSeedCounter, a static
+// atomic incremented per construction) — empirically verified NOT to reach
+// any voice's render (FreshInstanceStabilityAcrossConstructions below pins
+// that contract: renders are identical with intervening constructions), so
+// no seed seam is needed and the digests are reproducible in ANY test
+// order / filter context.
+//
+// Case matrix: all 25 voices at DEFAULT Params (only `mode` varies — the
+// NSDMI face), plus the house edge states mirroring the rack/conv pin
+// precedent: a 44.1 kHz render (rate path), a mono-feed render (the Haas
+// lane path), a Tight-space render (space 0 law), and a width=0 render
+// (mono stereo image). Recorded PRE-CHANGE at the WAVE 0 pin-first commit.
+
+#include <gtest/gtest.h>
+
+#include "StudioReverb.h"
+
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <vector>
+
+namespace {
+
+constexpr int kBlock = 128;  // the pinned feed block size
+
+// House digest (verbatim pattern from rack_reverb_tests.cpp).
+uint64_t fnvFloat(uint64_t h, float f) {
+  uint32_t bits = 0;
+  std::memcpy(&bits, &f, sizeof(bits));
+  for (int b = 0; b < 4; ++b) {
+    h ^= static_cast<uint8_t>(bits >> (8 * b));
+    h *= 1099511628211ull;
+  }
+  return h;
+}
+
+struct DigestResult {
+  uint64_t hash = 0;
+  double rms = 0.0;
+  float lastA = 0.0f, lastB = 0.0f;
+  int n = 0;
+  bool allFinite = true;
+};
+
+// Deterministic drive: LCG band noise (conv_digest_pin_tests.cpp makeDrive
+// shape), 0.1 amplitude, one stream per channel.
+std::vector<float> makeDrive(int len, int feedCh) {
+  std::vector<float> buf(static_cast<size_t>(len) *
+                         static_cast<size_t>(std::max(feedCh, 1)), 0.0f);
+  for (int c = 0; c < feedCh; ++c) {
+    unsigned x = 0x1234567u + 0x9E3779B9u * static_cast<unsigned>(c);
+    float* p = buf.data() + static_cast<size_t>(c) * len;
+    for (int i = 0; i < len; ++i) {
+      x = x * 1103515245u + 12345u;
+      p[i] = (((float)((x >> 9) & 0xffff) / 32768.0f) - 1.0f) * 0.1f;
+    }
+  }
+  return buf;
+}
+
+struct VoiceCase {
+  const char* name;
+  int mode;
+  double rate;
+  int feedCh;
+  void (*tweak)(StudioReverb::Params&);  // nullptr = defaults
+  uint64_t hash;  // recorded pre-change (pin-first commit); re-recorded
+                  // ONLY through the sanctioned protocol (see header).
+};
+
+DigestResult renderVoice(const VoiceCase& c) {
+  StudioReverb fx;
+  fx.prepare(c.rate);
+  StudioReverb::Params p;  // house defaults; only mode/tweak vary
+  p.mode = c.mode;
+  if (c.tweak != nullptr)
+    c.tweak(p);
+  fx.setParams(p);
+
+  const int driveLen = static_cast<int>(2.0 * c.rate + 0.5);  // 2 s of drive
+  const std::vector<float> drive = makeDrive(driveLen, c.feedCh);
+  juce::AudioBuffer<float> blk(c.feedCh, kBlock);
+  uint64_t h = 1469598103934665603ull;
+  double sumSq = 0.0;
+  DigestResult r;
+  r.n = driveLen;
+  for (int pos = 0; pos < driveLen; pos += kBlock) {
+    const int n = std::min(kBlock, driveLen - pos);
+    for (int ch = 0; ch < c.feedCh; ++ch)
+      std::memcpy(blk.getWritePointer(ch),
+                  drive.data() + static_cast<size_t>(ch) * driveLen + pos,
+                  sizeof(float) * static_cast<size_t>(n));
+    fx.process(blk);
+    for (int i = 0; i < n; ++i) {
+      const float a = blk.getSample(0, i);
+      const float b = (c.feedCh > 1) ? blk.getSample(1, i) : a;
+      if (!std::isfinite(a) || !std::isfinite(b)) r.allFinite = false;
+      sumSq += static_cast<double>(a) * a + static_cast<double>(b) * b;
+      h = fnvFloat(h, a);
+      if (c.feedCh > 1) h = fnvFloat(h, b);
+      r.lastA = a;
+      r.lastB = b;
+    }
+  }
+  r.hash = h;
+  r.rms = std::sqrt(sumSq /
+                    (static_cast<double>(c.feedCh) *
+                     static_cast<double>(driveLen)));
+  return r;
+}
+
+void checkCase(const VoiceCase& c) {
+  const DigestResult r = renderVoice(c);
+  std::cerr << "[studio-reverb-digest-pin] " << c.name << "  hash=0x"
+            << std::hex << r.hash << std::dec << "  rms=" << r.rms
+            << "  last=(" << r.lastA << ", " << r.lastB << ")" << std::endl;
+  EXPECT_TRUE(r.allFinite) << "non-finite output in " << c.name;
+  EXPECT_EQ(r.hash, c.hash) << "digest drift in " << c.name;
+}
+
+// Non-default tweaks (the house edge-state spirit: rate path, mono lane,
+// space law, stereo image).
+void tweakWidth0(StudioReverb::Params& p) { p.width = 0.0; }
+void tweakTight(StudioReverb::Params& p) { p.space = 0.0; }
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// Pins — the 25-voice default matrix. Hashes recorded PRE-CHANGE on the
+// unmodified engine at the WAVE 0 pin-first commit (FNV-1a 64 over the
+// drive-phase float bits, block-128 feeds, 2 s LCG-noise drive, defaults =
+// the Params NSDMI face with only `mode` varying).
+// ---------------------------------------------------------------------------
+TEST(StudioReverbDigestPin, VoiceRenderDigestsAtDefaults) {
+  const VoiceCase cases[] = {
+      // name, mode, rate, feedCh, tweak, hash
+      {"sr-voice00-plate", 0, 48000.0, 2, nullptr, 0x55222bb97a75494bull},
+      {"sr-voice01-vintageplate", 1, 48000.0, 2, nullptr, 0xef1ed0ea7dac3e7dull},
+      {"sr-voice02-darkplate", 2, 48000.0, 2, nullptr, 0xfea70baf1e7ff91dull},
+      {"sr-voice03-goldplate", 3, 48000.0, 2, nullptr, 0x833f0e3e8ea7a76eull},
+      {"sr-voice04-surf63spring", 4, 48000.0, 2, nullptr, 0xfcce625d71c402b7ull},
+      {"sr-voice05-brighthall", 5, 48000.0, 2, nullptr, 0xab70d2a37f1f3886ull},
+      {"sr-voice06-hall", 6, 48000.0, 2, nullptr, 0xa227020721df17eeull},
+      {"sr-voice07-cathedral", 7, 48000.0, 2, nullptr, 0xdaf12b07c27c87ffull},
+      {"sr-voice08-78digital", 8, 48000.0, 2, nullptr, 0x296d355da4a15a39ull},
+      {"sr-voice09-79chamber", 9, 48000.0, 2, nullptr, 0x1e2930c8b6fb194cull},
+      {"sr-voice10-largechamber", 10, 48000.0, 2, nullptr, 0x514d476421c56f86ull},
+      {"sr-voice11-smallroom", 11, 48000.0, 2, nullptr, 0x554ec9bb6fe9569aull},
+      {"sr-voice12-mediumroom", 12, 48000.0, 2, nullptr, 0x6423418d83d3300eull},
+      {"sr-voice13-liveroom", 13, 48000.0, 2, nullptr, 0xddd067cf7ebe0722ull},
+      {"sr-voice14-tiledroom", 14, 48000.0, 2, nullptr, 0x224bdb98d48a11ecull},
+      {"sr-voice15-ambience", 15, 48000.0, 2, nullptr, 0x315facdcc9c4e331ull},
+      {"sr-voice16-80sgated", 16, 48000.0, 2, nullptr, 0xa63c3ead51129b8bull},
+      {"sr-voice17-reversetaps", 17, 48000.0, 2, nullptr, 0x35bdaffe6a6356efull},
+      {"sr-voice18-blackhole", 18, 48000.0, 2, nullptr, 0xe3cff2a24a12f493ull},
+      {"sr-voice19-afterglow", 19, 48000.0, 2, nullptr, 0xf3b7c395a2e71d83ull},
+      // Voices 20/21 (Nonlinear Small/Medium) render BIT-IDENTICALLY at the
+      // default NSDMI knobs (the two factory rows converge at defaults) --
+      // recorded as-is; flagged in the WAVE 0 report, not a pin defect.
+      {"sr-voice20-nonlinear-small", 20, 48000.0, 2, nullptr, 0x4baec7d7708667afull},
+      {"sr-voice21-nonlinear-medium", 21, 48000.0, 2, nullptr, 0x4baec7d7708667afull},
+      {"sr-voice22-nonlinear-large", 22, 48000.0, 2, nullptr, 0x77bc82d93d59e3b0ull},
+      {"sr-voice23-nonlinear-huge", 23, 48000.0, 2, nullptr, 0x3340bf55c80a1fb7ull},
+      {"sr-voice24-reverseswell", 24, 48000.0, 2, nullptr, 0x0862678d802c2267ull},
+  };
+  static_assert(std::size(cases) == StudioReverb::kNumModes,
+                "the pin matrix must cover every StudioReverb voice");
+  for (const VoiceCase& c : cases) checkCase(c);
+}
+
+// House edge states (mirroring the rack/conv pin precedent — a few
+// non-default states per voice family, cheap renders).
+TEST(StudioReverbDigestPin, EdgeStateVariants) {
+  const VoiceCase cases[] = {
+      // name, mode, rate, feedCh, tweak, hash
+      {"sr-edge-44k1-mode0", 0, 44100.0, 2, nullptr, 0x6cae2041f5eb5cd6ull},
+      {"sr-edge-mono-feed-mode0", 0, 48000.0, 1, nullptr, 0x5feb18fcea681bd2ull},
+      {"sr-edge-tight-space-mode0", 0, 48000.0, 2, tweakTight, 0x0a6a263f7996537dull},
+      {"sr-edge-width0-mode5", 5, 48000.0, 2, tweakWidth0, 0x52bafd17989ad558ull},
+  };
+  for (const VoiceCase& c : cases) checkCase(c);
+}
+
+// Standing determinism guard: renders are identical across fresh instances
+// AND across intervening engine constructions (the FDN Householder ctor
+// counter is the only process-shared state; this pins that it never reaches
+// a voice's render, so the digests hold in any test order/filter context).
+TEST(StudioReverbDigestPin, FreshInstanceStabilityAcrossConstructions) {
+  for (const int mode : {0, 15, 24}) {  // AccurateHall, AccurateHall, ReverseRoom
+    const VoiceCase c{"stability", mode, 48000.0, 2, nullptr, 0x0ull};
+    const DigestResult r1 = renderVoice(c);
+    {
+      for (int k = 0; k < 5; ++k) StudioReverb dummy;  // advance ctor counters
+    }
+    const DigestResult r2 = renderVoice(c);
+    EXPECT_TRUE(r1.allFinite && r2.allFinite);
+    EXPECT_EQ(r1.hash, r2.hash)
+        << "mode " << mode
+        << " render depends on prior engine constructions (seed leak)";
+  }
+}

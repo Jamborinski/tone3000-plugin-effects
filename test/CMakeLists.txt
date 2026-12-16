@@ -91,6 +91,7 @@ target_sources(DspTests PRIVATE
     src/amptremolo_tests.cpp
     src/drive_block_wiring_tests.cpp
     src/studio_reverb_tests.cpp
+    src/studio_reverb_digest_pin_tests.cpp
     src/studio_reverb_sweep_tests.cpp
     src/studio_reverb_voice_mod_tests.cpp
     src/studio_reverb_state_restore_tests.cpp
