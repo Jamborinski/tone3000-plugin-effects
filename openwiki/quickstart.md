@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T20:56:24.664Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -31,9 +31,10 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**30 EffectKinds**,
-`plugin/include/ChainBlock.h:59` — Vibrato appended 2026-12-15, after
-AmpTremolo the same day) with a native JUCE UI. Attributions for
+alongside a built-in effects suite (**31 EffectKinds**,
+`plugin/include/ChainBlock.h:60` — Phaser appended 2026-12-15, after
+Vibrato the same day; earlier same-day growth: 28 with AmpTremolo, 25 with
+Imperator, Timotheos, and EchoBoost) with a native JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
 ## Navigate
@@ -50,10 +51,11 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   questions start at ocean-reverb** (the six-mode system — Hall/Tape/
   Gated/Shimmer/Surf/Swell (display names; enums kSpringBed/kTankBed and
   indices 4/5 unchanged) — on a 16-line Hadamard FDN wash;
-  one factory preset per mode). **Amp Tremolo
+  one factory preset per mode, plus the leading Default row). **Amp Tremolo
   questions start at amp-tremolo** (the three-style vintage tube-amp
-  tremolo system — Blackface optical / Tweed bias-vary / Brownface
-  harmonic; engine DSP, LFO laws, depth-0 pass-through, and style
+  tremolo system — Optical bulb/LDR / Bias-vary tanh / Harmonic dual-band
+  (the display names; the stored style ints keep the historical
+  Blackface/Tweed/Brownface annotations in engine comments); engine DSP, LFO laws, depth-0 pass-through, and style
   crossfade); its kind-registry entry lives on effects-map, its preset
   wiring and the preset-bar reveal law on presets-persistence +
   ui/node-view, NAM/IR local-load routing guards on nam-amp-tone, and its
@@ -63,7 +65,18 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   PRNGs, no-trim level law); its kind-registry entry lives on effects-map,
   its preset branch and the preset-bar reveal law on
   presets-persistence + ui/node-view, and the mode-wave contract it rides
-  on effects-invariants. Note: UniMod's internal "Vibrato" mode (index 1)
+  on effects-invariants. **Phaser questions start at phaser** (the
+  four-mode allpass-chain phaser system — Classic/Deep/Modern/Drift,
+  bipolar feedback with noon = purest notches, exponential log sweep,
+  control-rate coefficient rebuild + slew-limited glide (no τ in the loop
+  feed), stability envelope with measured proofs; wet-only, fresh inserts
+  100% wet); its kind-registry entry lives on effects-map, its Default+6
+  preset table on presets-persistence, and the mode-wave contract it rides
+  on effects-invariants. **Preset-selector questions** — including the
+  2026-12-15 Default-row law (every selector kind's first "Default" row ==
+  exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
+  rackDelay/studioreverb reachability repairs, and the rackReverb vint
+  determinism ruling — start at presets-persistence. Note: UniMod's internal "Vibrato" mode (index 1)
   is a different thing — that lives on uni-mod. The NAM/amp
   block has two dedicated pages: **nam-amp-tone** (capture loading,
   baked-latency & polarity compensation, load robustness, power-tone law)
@@ -98,7 +111,9 @@ Suite layout note (2026-12-12 wave-3 split): TapeEcho tests live in
 `test/src/tape_echo_tests.cpp`, JuneChorus in
 `test/src/junechorus_tests.cpp` (`rack_delay_tests.cpp` keeps only the
 RackDelay family); Vibrato's 34-test battery lives in
-`test/src/vibrato_tests.cpp`. CI excludes the BENCHMARK tier by name (the
+`test/src/vibrato_tests.cpp`; Phaser's 36-test battery (7 suites, +
+PhaserRateScale in effect_ui_scale_tests.cpp) lives in
+`test/src/phaser_tests.cpp`. CI excludes the BENCHMARK tier by name (the
 `dsp-ci.yml` EXCL pattern — `script/test-dsp.sh` `BENCHMARK_TESTS` is the
 single source of truth), so bench ceilings never redden the PR gate.
 UI testbed: `xvfb-run` + `UiTestbed --selftest` / `TileShot --dump

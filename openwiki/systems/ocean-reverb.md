@@ -1,12 +1,12 @@
 ---
 type: "Reference"
 title: "Ocean Reverb System"
-description: "The EffectKind::OceanReverb block: the SIX-mode axis (kHall..kTankBed frozen; display names Hall/Tape/Gated/Shimmer/Surf/Swell), the 16-line orthonormal Sylvester-Hadamard FDN core and the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law, squared damping law), the per-mode character laws measured after the character-fix wave (Tape wow/flutter + drive + HF ceiling, Gated audible tail cut, Shimmer monotonic-granular octave voices, Surf 5-line dispersed spring bed, Swell 4-line dispersed tank bed with slow swell), the digest-isolation discipline with its WAVE-ADDENDUM re-cut protocol, the audible-differentiation matrix, the FINAL wrapper-side trim table, the six factory presets, the Deep Blue 40 provenance, and the CPU/test contracts."
+description: "The EffectKind::OceanReverb block: the SIX-mode axis (kHall..kTankBed frozen; display names Hall/Tape/Gated/Shimmer/Surf/Swell), the 16-line orthonormal Sylvester-Hadamard FDN core and the audit-wave house laws (48 kHz scaling, loop-gain cap, M/S width landmark, bloom decorrelation, NaN recovery, same-rate re-prepare, baseDelay write law, squared damping law), the per-mode character laws measured after the character-fix wave (Tape wow/flutter + drive + HF ceiling, Gated audible tail cut, Shimmer monotonic-granular octave voices, Surf 5-line dispersed spring bed, Swell 4-line dispersed tank bed with slow swell), the digest-isolation discipline with its WAVE-ADDENDUM re-cut protocol, the audible-differentiation matrix, the FINAL wrapper-side trim table, the seven factory presets (leading Default row + six characters), the Deep Blue 40 provenance, and the CPU/test contracts."
 tags: [reverb, oceanreverb, dsp, fdn, modes, character-pass]
 openwiki_generated: true
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T18:43:16.058Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -32,7 +32,7 @@ sources:
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
     resource: repo://test/src/reverb_ceiling_p0_tests.cpp
-generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 ---
 
 # Ocean Reverb
@@ -108,8 +108,8 @@ The five state places carry the mode key with the block everywhere:
 clamp), `ProcessorState.cpp` (setProperty save / clamped getProperty
 load, missing key → 0), `ui/model/ChainState.{h,cpp}` (field + spring-
 clamp parse idiom). `presetCapture` writes `oceanReverbMode` as the
-**first** captured key (NodeView.cpp:4027), so the 11-key ocean capture
-set pins the mode.
+**first** captured key (ocean capture branch; anchors move with kind
+additions), so the 11-key ocean capture set pins the mode.
 
 **Mode isolation law (both hybrids + gate + shimmer):** an inactive
 mode's block is **hard-skipped** — not even a `×0.0f` multiply — so every
@@ -578,12 +578,12 @@ trim in the **WRAPPER, not the engine** — engine-side trim was a STOP
 condition because the engine's renders are digest-pinned (the isolation
 goldens above, never re-cut).
 
-Mechanism (ChainBlock.h:1530-1546 — `kOceanModeTrimDb` table,
+Mechanism (ChainBlock.h ocean trim section — `kOceanModeTrimDb` table,
 `kOceanTrimTauSec = 0.05`, `oceanModeTrimGain`, `processOceanModeTrim`;
-applied in Processor.cpp's dispatch loop :1891-1897 right after
+applied in Processor.cpp's dispatch loop right after
 `oceanReverb.process` — **post-engine / pre-post-EQ / pre-mix**, INSIDE
 the dispatch loop before downstream blocks and the mix stage; snapped in
-prepareChainBlock :787-792): the trim semantics follow
+prepareChainBlock): the trim semantics follow
 `StudioCompressor::kModeTrimDb` — named dB table, **50 ms** ramp constant,
 snap on prepare/reset, per-block retarget, at-rest hoisted constant
 multiply — but with two honest differences from StudioComp: **placement**
@@ -647,16 +647,25 @@ had been computed against the provisional −11.94 tank trim and went
 VACUOUS at the re-pin — the re-pin-sensitivity law (any trim re-pin must
 re-derive the glide gate's discrimination arithmetic) is its lesson.
 
-## Factory presets (six, one per mode)
+## Factory presets (seven: Default + six, one per mode)
 
-`presetFactoryTable("oceanReverb")` (NodeView.cpp:4214-4229, aa27bfcd):
-the five mode-0-pinned M0 seeds re-cut into **SIX presets, one per mode**,
-each pinning its mode via the `oceanReverbMode` key (display+apply only —
+`presetFactoryTable("oceanReverb")` (ocean preset branch; the Default row
+sits at ~NodeView.cpp:5277 — anchors move with kind additions; the six
+curated rows date from aa27bfcd): the five mode-0-pinned M0 seeds re-cut
+into **SIX presets, one per mode**, **plus the leading "Default" row added
+2026-12-15 per the Default-row law** (11 keys == the fresh-insert NSDMI
+exact: mode 0, size 0.50, feedback 0.58, damping 0.30, loCut 0.10,
+preDiffuse 0.65, tankDiffuse 0.53, modRate 0.48, modDepth 0.08, spread
+0.50, bloom 0.50 — one click returns the block to its exact fresh state;
+excluded from the pairwise character matrix, the same convention as
+vibrato/phaser), each pinning its mode via the `oceanReverbMode` key
+(display+apply only —
 `OceanReverb::setParams` is stateless per call, the RackReverb/spring
 precedent; non-latching):
 
 | preset | mode | size | fb | damp | loCut | preDiff | tankDiff | modRate | modDepth | spread | bloom |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| **Default** | 0 Hall | 0.50 | 0.58 | 0.30 | 0.10 | 0.65 | 0.53 | 0.48 | 0.08 | 0.50 | 0.50 |
 | Bright Wash | 0 Hall | 0.45 | 0.62 | 0.12 | 0.08 | 0.60 | 0.50 | 0.45 | 0.06 | 0.50 | 0.70 |
 | Analog Tide | 1 Tape | 0.60 | 0.66 | 0.55 | 0.15 | 0.70 | 0.58 | 0.30 | 0.10 | 0.45 | 0.35 |
 | Gated Sea | 2 Gated | 0.65 | 0.75 | 0.35 | 0.12 | 0.65 | 0.55 | 0.55 | 0.12 | 0.80 | 0.60 |
@@ -684,10 +693,12 @@ NO values changed (none contradicted a new law); preset NAMES unchanged
 rule — the BX15 incident: no internal research/measurement vocabulary, no
 mode-family names). Pinned by
 `ChainRoundTrip.OceanFactoryPresetSeedsApplyAndRender`
-(effect_ui_scale_tests.cpp): six seeds updated row-for-row against the
-NodeView table, each seed's mode asserted through the engine's Params,
-the 11-key capture set (oceanReverbMode first), every seed renders
-finite + audible.
+(effect_ui_scale_tests.cpp): SEVEN seeds (Default + six) mirrored
+row-for-row against the NodeView table (Default added 2026-12-15; the
+pairwise character matrix excludes index 0 with rationale — a defaults row
+is legitimately close to gentle characters), each seed's mode asserted
+through the engine's Params, the 11-key capture set (oceanReverbMode
+first), every seed renders finite + audible.
 
 ## Character probe & Deep Blue 40 bed provenance (Wave B)
 
@@ -728,8 +739,8 @@ core; the mode laws ride on top.)
   AND compact bounds branches** (unlike spring — whose combo never got a
   bounds branch, a latent gap — ocean ships with real bounds),
   setBlock() resync (uniMod precedent), compact icon exclusion.
-- **Preset bar**: six factory ocean presets (the table above);
-  `presetCapture` writes `oceanReverbMode` first.
+- **Preset bar**: seven factory ocean presets (the table above; Default
+  first); `presetCapture` writes `oceanReverbMode` first.
 - **Fresh-block re-arm**: landing a new Ocean block re-pushes `oceanSize`
   post-splice (ProcessorChain.cpp) — the documented fresh-block law.
 - **Testbed**: the selftest ocean block (SelfTests.cpp:5622 ff.) pins the

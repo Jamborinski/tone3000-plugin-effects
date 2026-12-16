@@ -2,10 +2,10 @@
 type: "Reference"
 title: "BBD Delay"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-14T20:02:00.338Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-14T20:02:00.338Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -228,8 +228,10 @@ default/copy/property-push + BOTH whitelists (`isEffectParam` AND
 `applyEntrySeed` onto block fields only on live transitions), ui/model/
 ChainState parse, NodeView UI. The stale BlockRow BBD defaults
 (time 0.5/fb 0.4/grain 1.0) were aligned to engine defaults
-(0.135/0.3/0.0) during the wave. Per-kind presets: Factory + Chip
-(`presetCapture`/`presetFactoryTable`, mode key FIRST).
+(0.135/0.3/0.0) during the wave. Per-kind presets: Default + Chip
+(renamed from "Factory" per the 2026-12-15 Default-row law — values
+unchanged, == the fresh-insert NSDMI; `presetCapture`/`presetFactoryTable`,
+mode key FIRST).
 
 ## UI
 
@@ -240,7 +242,8 @@ Mod · Spread · Grain · Dirt · Lvl2 · Lvl3 (`bbdDelayStripSpecs()` is the
 single build/resync source). Header toggles T1/T2/T3 beside the mode line
 ("modeName · tap summary", e.g. "Chip · T2+T3"); the mode button opens the
 4-column family menu (display-only categories) with per-mode blurbs
-(no third-party product names). Factory/Chip preset bar. 7 new help keys
+(no third-party product names). Default/Chip preset bar (first row renamed
+from "Factory" per the 2026-12-15 Default-row law). 7 new help keys
 (mode/Time2/Time3/Lvl2/Lvl3/T2/T3). The gallery face keeps its 8-knob
 layout (label renamed "Fb" → "Feedback"); a live testbed scenario
 `node-bbd-feedback-knob` pins the strip knob-drag → stored-param path.

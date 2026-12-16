@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d08b6dcb6ceaaab14916d37a6774fb4c494f3da6dcd762bd56afe7a1c4291d53",
+  "claims": [
+    {
+      "id": "claim_0e57a2641e024b0f8b0312bd75f96132",
+      "statement": "The Phaser engine is a serial allpass-chain phaser: per side, fc_s = clamp(center_s·2^(depthEff·depthOct·l), 160 Hz floor, tone-scaled ceiling) with a=(t−1)/(t+1), t=tan(π·fc_s/fs); s[n]=x[n]+fb·v[n−1] (1-sample-delayed recirculation, RAW pre-DC tap); v = S-section cascade (y=a·x+x1−a·y1); wet = kWetGain·0.5·(x+v) — full nulls at cascade phase π; June-law DC block (0.999−0.01·0.4) then isfinite?jlimit(−10,10):0; FTZ|DAZ scoped flush first statement of process; front-door non-finite INPUT guard (allpass latches NaN); 2-ch buffer = mono-chain (channel average drives both sides, side B LFO +0.25 cycles) and 1-ch = setLane; coefficients rebuild at control rate every kPhaserCoefRebuildDiv=64 samples per side and glide through a PURE slew limiter (±kPhaserMaxCoefStep=4e-3/sample, endpoint snap) with NO one-pole τ in the loop feed; wet-only output, latencySamples()==0, no engine bypass/Mix params.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L166-L214",
+          "version": "repo-lines-v1:sha256:6c6ea7b255ec1d006bfcad773137b80a4e7652f13fef790ea0eff92c8f900285:eyJzZWxlY3RlZExpbmVDb3VudCI6NDksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkYjM4NmQ0MTdiYmZmZTY0ZWJkZDc5YTM0ZWIzMGI3NTBkMTMxMGJhZTM3NTlmNmUyN2UxNjg4ZGEwODM4N2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwNGI5YWUwYWE5MjE3MGRiOTE2OGIwZTU2NGY5YjA3OWM5OWQ1N2U3ZGNmMDUwZTgzOWE0ZTdiZTY2MmU4ZjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzYjg1NWJlNDY0MDZkOTY2NGY0NmM2MzIzOGNmNzU5ZmIwYWQ0MTYyNGY2ZGExMWZjZGY4NjMzMzEyZDdhNDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4Y2JjMmFkZGM4MWEyOTZlOGQ4ODkxY2E5ZWNlNjNjMGVjNmU5NWNlZTA3OTgzN2ZiNDUzNDllNzgyYzc0MjUifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L93-L103",
+          "version": "repo-lines-v1:sha256:49b4e42d55a3f75b62786de4ad4baf0b222ad643fd3d5dc21f1f5697ed38d3ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkYmQ1MGRiMzU0ZDhkZWRiNWRlY2I2NmRlNjIwMDRiY2RkOGU1Yzc3ZTY4ZWEzYTdiNjE1YTE2MDk5YmYxNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyMjljYTc2MzBkYjU0YzQ0ZmI0NzhmYWJkNGE2ZTg5ZDUyMzUyNDI1ZDY5MWM2OTAzMTg3NjRmNWU3OWM3MTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRjYTg3MWIyZjdlYWY2Mzk5MzFjNmViYjY1NjUyZTFhMzVlN2UwY2IzN2E4OWI1NzE3M2Y0NDMyMWVmYWU2MDMifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L281-L291",
+          "version": "repo-lines-v1:sha256:47d98cc395da28745c9214d6fcebb84040f05ad180d9e02fcda9323982557479:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ZDdiNjVkZGE2MTAzNjQ0MjEwZDlhYjk1YmUzODdhZjdhZTg5ZGM3NTc5YzAwYmIxOTViNWE5ZGEyNzYwMjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY5YTBmYTEwY2ViYmQ0N2QzMTE0YjAxMzIwOTUyMDE0MGI0ZjdkNDc4YTVjYmUwN2Q1Y2VlYTZlNjRjZGI0N2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwODFjYjRjNjk1YjY2ZTNmOTRjYTY1ZGYyYWYxY2ZlY2ZlN2I1MWMyNjgyZmEyZTQ4ZmYzZjM2NzA2ZDJjYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU3MmUyZWYyMzg2NjIyM2ZlNzE5ZTE2NjUzZDA1MWQ1MDFjYTJmYTRkMWUwYzExNDFmN2MxZDRhYTM4OTA4ZGQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L322-L349",
+          "version": "repo-lines-v1:sha256:b2e063654aa658309db1c996b78e046604f00d63818ecea0e28f5c51c82b373a:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1MTA0NDEwZDBlOTBlM2RkZWQyM2M3ZTY4MWM2NDBiZjlkOGFjMDBjZGRlZmZlYzRiYzI3NWE0MmQxZThiYTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE3ZjYzYzIxY2RhMDU2MWYwMzE3OTY3OTk2ZWFkY2ExYjQ2Y2E2ZDE2YTI0YzEzYjIzMzIyNWIxNGI4Zjk0MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjJjYzEwMDRmMThiYjc0ZTcyZTExNDNlZWEyODA3NTYwN2ZlODQxNmNlZDM3YjE0Y2Q5ODQxM2E4MTMwZmYwZTcifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L379-L408",
+          "version": "repo-lines-v1:sha256:7cad42969794ae641e196ebec908dd390ae340c159329c149c14a28f07e6e6ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkYzdiMjY3NzMxNDA4YmIzNWU3NTU4NjFmOTM0YzA5NWZjZTBmZDllMjUwMzcyZWJjZTcyMjk1YTE0MjFiYjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1ZGJjNzlkZDlmYjQ2NzJkZDBmNzViNTUzOTUyN2Q4YmRlMTAzODJhOTMyNjNiZTM2ZjkyYWRmNzNhOWVlZTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg2YjBjMjBhMDlmNGQwNzQ4YzdhZmIzMWRmNjlkMWE0NGUyYTI4OWU5ZTExMTk3MTg4ZDFkMDViMjY2YmE4MjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0MWIwODhjNzRmYmIzZTFmNmY4NTU3NWRiYWU4MjFlNzEyNjQ2YWUxMzJlOWIwMzM4OWVmODlhZDhiMWZmMjAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7cd94a0a42d24b4cb7abe3d1479af099",
+      "statement": "The mode axis is a 4-value append-only save contract (kClassic=0/kDeep=1/kModern=2/kDrift=3, kNumModes=4, modeName jlimit-clamped, all load clamps symbolic) with per-mode constant tables (kModeSections {4,6,4,6}, rate scales {1.0,0.6,2.5,1.0}, fc ranges {200-2400,160-1600,160-6000,180-3600} Hz, stagger oct {1.2,0.9,1.6,1.2}, depth oct {±1.25,±1.00,±2.25,±1.75}, depth floors {0.35,0.50,0.45,0.45} — depthEff=max(user,floor) whole-term select). Mode-wave mechanics: lastMode_ latch AFTER the live-edge check → resetModeDynamics clears mode-gated state only (engagement ramps re-arm, Drift PRNG re-seeds with first hold drawn immediately); the LFO phase accumulator is CONTINUOUS across mode edges (the click-free mechanism); section-count swaps ramp over kPhaserSectionTauSec=6ms on the output-side contribution with epsilon snaps; setParamsFromState is the non-latching restore path; reset() hard-restarts phases/PRNG/memories and snaps smoothed values.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L226-L226",
+          "version": "repo-lines-v1:sha256:bc0af99f2f4895ba2e46a3013c5b759a5d9bccdd7abad2d902d89eda279a7929:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMwYWY5OWYyZjQ4OTViYTJlNDZhMzAxM2M1Yjc1OWE1ZDliY2NkZDdhYmFkMmQ5MDJkODllZGEyNzlhNzkyOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmMwYWY5OWYyZjQ4OTViYTJlNDZhMzAxM2M1Yjc1OWE1ZDliY2NkZDdhYmFkMmQ5MDJkODllZGEyNzlhNzkyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTI3YWFkMmY2OTEzMWMzMWYxOGVhOTgwNzI2MTVhMzYzZjViZTJjMmJiNzBjOTM5NmI2MTZmMjgwNDVlN2I2MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2E5ZGJiN2E0ZWMwNGRjNDJmYjU3ZDRlZGYxMjQyMzE2ZTVkY2M4Y2QyY2Y4ODg4MzYxZGM5NzEwNzAzOTE1ZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L74-L87",
+          "version": "repo-lines-v1:sha256:4ded6059062a184781ee3efd33e6762644cc36701b1b63f3b5e68c58851ba36e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIwMTAwOGE5ZDM3ODZkNDlkMzBiNjYyZjE2Yjg2YjM2MDU0MWEyYjJiZjFiOWIyOTliNzlhYWU2ZjZlYzlkNTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3MDc3ZGQ3MDk5MTRmMTU0NGQxZGY5YzBjZjIxMTMyMWU5N2E4ZGIzNThjMzcxMWRjNTY3NjY3NDAzYmJmOGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU5NWQwZWI3NDY0NTJjMzBhZjVkZThlYzMxZWI1N2JlMWFkMmMwNTgwZjVhNjQ5OTcxZDgyODNiNzU0MTc3N2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ4OTNkMGY1YzdmOTRmMjJhNjQzZTYzMDY0OGQyM2RiZmI4ZjhlY2QwYmRhOTJjMmZiZDZiZjcwNmI4OGQ3MWQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L158-L172",
+          "version": "repo-lines-v1:sha256:8317237be3f3e41e3ae9905e79b036b06e498437b2e34c0a9ee849f6a5fb224a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmMzk3MzEzYmVmMjBlNGNkODJmYjE4OGQwOTA0NzE5MzdjMjk3NDBlMjY5MTY4YTE4NjM2NGE2ZTg0ZTAwMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5NjI2YWEzMjJiYWRmY2VmNzAyMjkxY2U1ZTNmYzY4ODhlYjg5YWNkZGM3ZDdiZmRiMTg4NzgxOTE3NDAyMDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYxOTJlNzQxMjAwODAyZWIxNTBiNWY0YWZlN2MxNzUyYWYzNWEyNDY2NDY4OWNmOGU4MzI2MmNhOWNlZTkyNTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU1ZDY0YmQ3ZmVhNGM1ZjhjZTgwMzE5YzJjMDRhM2UxMDhmMTA0MDc3OTFiMjYyM2RjNWI1YzUwNDllY2FiZGYifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L296-L303",
+          "version": "repo-lines-v1:sha256:8eeb9f9e8ae06a83bdcb045e2751d9e3eac0c2c91bc52e68dd3350b66774869c:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjQ1ZjM0OGQzMDZhYjUzNzM1YjdhYjFjOWY3YjcxZDA1OGE0NTZiNjExZmIxYzcyMjRhYTM1MzNmZTQyZmE0YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODNhMGUxYWRhNzVkMGI4Nzg2MjI5ODAyOWIwZmIzZTQ4NGVlYjcwNmQ4NjEzMjE4ZTExYjU0YjlhZDUwN2YyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmE3Njc3Zjc1NTRlYWZiOWVmYzBkMDVmMTYyMjViODUxMmVmY2RjOWQ3MDE1ZDM5ZWZjOGMwN2Y5NjM4OWFmNCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L78-L125",
+          "version": "repo-lines-v1:sha256:1322d431a895b1a486ef309fa83b9513294bb6e2980d742b8568f64b6bdab46e:eyJzZWxlY3RlZExpbmVDb3VudCI6NDgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIyMTZiODM2MzZhYzM5N2IxYjY4ZjYyM2M5OWQxNTU1YjhiNjVjOWM0NGNhY2QzOTc0MDkyYzg1ZTk5YmEwNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNhNGFmZmUzOWI5ZjdlMWZmMTg2YjBlZmQ2MGM0MzQ0ZWI0Zjg1ZDdhNzM3MjM0YTUxZmRiYWY1MTNmNTNkNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdjMWE2M2JhNzUxMDU2YjM3YWYyMTg3MDAyY2FmNDUzNzVjY2ZhZjY1YTVjMTExNjRlMDkyY2NiZTk2MWNlM2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMzQ1MmYyNmE4NGE5MzczZDc1M2I4MjJhNWE2ZDBkNzhlZjFmNmYzYzNhMTgwMWJmMWFkOTgzZDczZjc1MDcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_96477479aefe44b6a93ebecb31532eaf",
+      "statement": "Phaser stability is proven, not just gated: every section allpass has |H|≡1 with pole −a, |a|<1 by construction plus a hard |a|≤0.99 clamp (never binding at ≤96 kHz with the 160 Hz fc floor); the feedback loop traverses fb·A·z⁻¹ ⇒ loop magnitude |fb| ≤ 0.9 < 1 at every parameter extreme ⇒ BIBO stable in all modes; DC loop gain = fb < 1 (no ratchet); the corrected output envelope is |wet| ≤ |x|max/(1−|fb|) = 5.0 at fb 0.9 with |x|max 0.5 (the earlier 5.5·|x| framing was algebraically unsound). Measured proofs: sustained-feedback-train peak 2.881 < 8.0 gate (≈4.4σ AR(1) pole-0.9), energy-growth slope −0.00092288/s over a 12s cleared-probe tail (Deep, fb max — ring decays to silence), 4-knob×4-mode grid peak −3.0 dBFS (0.7044) vs the 0.891 ceiling, worst per-sample Δa 0.004 = kPhaserMaxCoefStep exactly.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L44-L44",
+          "version": "repo-lines-v1:sha256:976a756f98b6e5cb3e22bf4810a221c67448a66a91dcb5abb568ef9887d2a1ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTc2YTc1NmY5OGI2ZTVjYjNlMjJiZjQ4MTBhMjIxYzY3NDQ4YTY2YTkxZGNiNWFiYjU2OGVmOTg4N2QyYTFlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTc2YTc1NmY5OGI2ZTVjYjNlMjJiZjQ4MTBhMjIxYzY3NDQ4YTY2YTkxZGNiNWFiYjU2OGVmOTg4N2QyYTFlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzZjMDRiOWUxNTZmMTljMTc5ZDNhMjVmOTdhYzAxZWUyMWZhYTNiMTFkZjcyYTZlZmM1ZGIzMGYxODkyYmUzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2RiYzU0NjA3NDhkZDZhYzlhOWRkZTIyYTFlYmNmNWNkYjcwMTU2NzAzY2RjY2E4ZTI2MGE4NDQwYzNjM2EyYSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/phaser/Phaser.cpp#L286-L291",
+          "version": "repo-lines-v1:sha256:99317d7134635eb31905b221370d214a07e95e7c43e242de3c0e1b3121d37fa4:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQxN2RhMzcwYzYyYzIzNWJkYTllMzMzODY5Y2YzNzE3MDBlYTU3NDlmZDIxNDk4ZjcyYWE2OWFhYjgwMTEwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjlhMGZhMTBjZWJiZDQ3ZDMxMTRiMDEzMjA5NTIwMTQwYjRmN2Q0NzhhNWNiZTA3ZDVjZWVhNmU2NGNkYjQ3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzcyMDQxMDViMzdhNDdjMDRhZmFhYjk4MTE4ZTllMTQzMzdhMjRlOWQyMDhhN2RkNGY3ZWRmNmE5YmVhZmRjMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTcyZTJlZjIzODY2MjIzZmU3MTllMTY2NTNkMDUxZDUwMWNhMmZhNGQxZTBjMTE0MWY3YzFkNGFhMzg5MDhkZCJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L1201-L1201",
+          "version": "repo-lines-v1:sha256:9a79e1bce6dcee4c315ef4c75bd676d047b1334f45309d2b057150484bacddba:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWE3OWUxYmNlNmRjZWU0YzMxNWVmNGM3NWJkNjc2ZDA0N2IxMzM0ZjQ1MzA5ZDJiMDU3MTUwNDg0YmFjZGRiYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWE3OWUxYmNlNmRjZWU0YzMxNWVmNGM3NWJkNjc2ZDA0N2IxMzM0ZjQ1MzA5ZDJiMDU3MTUwNDg0YmFjZGRiYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODUxOWFjMTFhZjMwNGU0ZjFmNjk3OTcyMjM0YWRiMDBhYWNiNDNlNGI3MWQwMDg2YjUyMjY4MzI0MjIyM2I5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmUzNWQ4NTExZjlmMzgxYjgzYjFmYjg4MjRhMWY4OWNkMWYwNTc4NzhiZWUwNjA4NzZkYzJhY2IyNTQ0M2I5ZiJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L1264-L1264",
+          "version": "repo-lines-v1:sha256:a637e8af31d9338881d20da9350c4f75eaf0c17d0d675bf7a03a87c37c705e30:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTYzN2U4YWYzMWQ5MzM4ODgxZDIwZGE5MzUwYzRmNzVlYWYwYzE3ZDBkNjc1YmY3YTAzYTg3YzM3YzcwNWUzMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTYzN2U4YWYzMWQ5MzM4ODgxZDIwZGE5MzUwYzRmNzVlYWYwYzE3ZDBkNjc1YmY3YTAzYTg3YzM3YzcwNWUzMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGFiMDliNzA5N2JhNjAzZGE5MjM3MDFkY2ViMGQ5Mjk0NjRjODhhOThkODAyYjAxZTRmZDI5MjRkNTIxOGEwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWVhZjFhZWZmMTgwYThlZDM4ODZlMzBhYmYzMzY2NDg2MjExNjAxMDczNDRlY2RiMWZkMDE2OTMxZGMzNTM2YSJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L1411-L1411",
+          "version": "repo-lines-v1:sha256:c9b0f96831cdf4fa17a148c3b4704dd9fc93276f11a919e1fe888bb71c6fff33:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzliMGY5NjgzMWNkZjRmYTE3YTE0OGMzYjQ3MDRkZDlmYzkzMjc2ZjExYTkxOWUxZmU4ODhiYjcxYzZmZmYzMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzliMGY5NjgzMWNkZjRmYTE3YTE0OGMzYjQ3MDRkZDlmYzkzMjc2ZjExYTkxOWUxZmU4ODhiYjcxYzZmZmYzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGVmODMyZGQ4MGUyYTY3ODlhMjljNTc2OThjY2U4ZjVjOWE3ZTdlNmZhODVkNmI0ZDI5NjdkNDdhMjkzMmVjMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDViMjRmNmNkMWYyMGMxZWZjNGY1NmNkNTY1YjRlOGY5ZTlmNTEyODllMGJmMTU3OTk5NzdjYjc1YTI1MTZmMyJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L957-L957",
+          "version": "repo-lines-v1:sha256:ebca054501fc43d9a114637dd9d8879e64e8240b0fcd28f7991c29d2a10ba242:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWJjYTA1NDUwMWZjNDNkOWExMTQ2MzdkZDlkODg3OWU2NGU4MjQwYjBmY2QyOGY3OTkxYzI5ZDJhMTBiYTI0MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWJjYTA1NDUwMWZjNDNkOWExMTQ2MzdkZDlkODg3OWU2NGU4MjQwYjBmY2QyOGY3OTkxYzI5ZDJhMTBiYTI0MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTNjYTczOGI0NmE1ODc0NmIyZTk2MWUxYjJjYzljNDIyMjcyOTY1NDcxZmUxODdkOGU3MzVlM2UyZjFjZDFiZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c564d3113ec04dd2ac426ff5f101c96d",
+      "statement": "The Phaser verification battery is 36 TESTs / 7 suites in test/src/phaser_tests.cpp (+ PhaserRateScale in effect_ui_scale_tests.cpp = 37 Phaser-related; full-gate context 1938 tests / 6 shards / 0 failures): golden digests Classic 0xF3BFC817 / Deep 0x5009E2C4 / Modern 0xB831F855 / Drift 0x5E130B9E pinned with churn isolation bit-identical; pairwise distinctness ≥0.05 on BOTH raised-dial and clean-canvas probes at 100% wet, bursts AND sustained (floors 0.6553/0.1043/0.0567, worst pair Deep-vs-Drift); click-free across ALL 12 ordered mode pairs (worst maxJump 0.0222 vs the 0.5 gate); level spread 1.82 dB ≤ 3 ⇒ NO trim table ships and the law is pinned by LevelLawAcrossAllFourModes; 5 guard tests EACH carry a negative control (feedback resonance 8.2×, Deep notch 6.1 dB deeper than Classic, Modern sweep width, Drift 15× aperiodic, static-body burst guard with dry-path control); the phase-effect metric-substitution law applies (click-index/6σ INFO-ONLY; amplitude-invariance / no-impulse / interior-jump laws pinned instead).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
+          "version": "repo-file-v1:sha256:452f733e4ba405862f4f368b7aab17c86200adbeb7808fb4c2154dfe7d4407e6"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L527-L527",
+          "version": "repo-lines-v1:sha256:e32a506db5df8cca5e40dc19eb9553efe0c7242c5ada55efba449dfbe4e64cc1:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMyYTUwNmRiNWRmOGNjYTVlNDBkYzE5ZWI5NTUzZWZlMGM3MjQyYzVhZGE1NWVmYmE0NDlkZmJlNGU2NGNjMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTMyYTUwNmRiNWRmOGNjYTVlNDBkYzE5ZWI5NTUzZWZlMGM3MjQyYzVhZGE1NWVmYmE0NDlkZmJlNGU2NGNjMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjQ0YWVhNDAzMDI2MDNlMjhmNzViYzcxYTVjNzk3ODIwMGZiNWFhOWVkZjEwNTk2ZmYzZGRkZGZiNjNkMjMwZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDU0ZDAyNjZmMDgwYjNlMTY0MTI4NTNlMDlmNGRlYzdiOTM4OTA0NzY1N2Q1ODlkMDlmNjc4MTQ4NDAxY2U4YSJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L591-L591",
+          "version": "repo-lines-v1:sha256:99f63e148c65a9560595853c1f8f5f73c40cf2ac79457532a11c43cf30c4e373:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNjNlMTQ4YzY1YTk1NjA1OTU4NTNjMWY4ZjVmNzNjNDBjZjJhYzc5NDU3NTMyYTExYzQzY2YzMGM0ZTM3MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNjNlMTQ4YzY1YTk1NjA1OTU4NTNjMWY4ZjVmNzNjNDBjZjJhYzc5NDU3NTMyYTExYzQzY2YzMGM0ZTM3MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmI1ODBlOTY0ZjgzYTQ3M2Y0M2Q0NDM4NDYyOTQ5ZDY4YjU2MDBmZGE3ODdmMTYzNzQ1ZDAwZGU4OWNiZjM2YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjRjNWNhNmIxYWExOTYxNWZmMWZiMzlhMjA4MDk0OWRhYjUyMWEzZmQ0MWRjZWExN2ZmMzVmOTdiNWNjYjM1ZCJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L652-L652",
+          "version": "repo-lines-v1:sha256:db668583da3296382efd7f1d1b61ba8d3b7eb8c96a98676724843cf59d899841:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2Njg1ODNkYTMyOTYzODJlZmQ3ZjFkMWI2MWJhOGQzYjdlYjhjOTZhOTg2NzY3MjQ4NDNjZjU5ZDg5OTg0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI2Njg1ODNkYTMyOTYzODJlZmQ3ZjFkMWI2MWJhOGQzYjdlYjhjOTZhOTg2NzY3MjQ4NDNjZjU5ZDg5OTg0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTllNzYzNTVjZjExOTk0ODBjM2Y5OTgzNmIxNDg2Yzg0MWQ4OTFmYWFkOTA0YzYwOGUwOTMwMjJkMzc1N2FlZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE4MzA5ZDIyZjMyNWRiZmFjNTE2ZDRjMTQxNzc4Mzc5NTU3N2Y1MTQyNDk3ZTQxM2E5MDkyMTMyYjA5ZTEyZSJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L757-L757",
+          "version": "repo-lines-v1:sha256:cde9790e4fd67529d566129b51528196549a4cbd17f487a26d55db1ae354847c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RlOTc5MGU0ZmQ2NzUyOWQ1NjYxMjliNTE1MjgxOTY1NDlhNGNiZDE3ZjQ4N2EyNmQ1NWRiMWFlMzU0ODQ3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2RlOTc5MGU0ZmQ2NzUyOWQ1NjYxMjliNTE1MjgxOTY1NDlhNGNiZDE3ZjQ4N2EyNmQ1NWRiMWFlMzU0ODQ3YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDkyZmY2NDU3MzQyM2ExNTJmODIzMzdlMjRlNjcyZmQzNDIzZTFjMWE0MzQ5MTBmNTM1Yjk2NGU1MWU5NzQ1NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTM0ODIzMmJmZDRhODNjYTcwMWRmY2I3NDQxOGNmODZlNzhmODZkNDJlZTQyNzdiZmExNTZlMDBjNjY1ZGRiOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_dd9736aaaf324edab1813b93ac500784",
+      "statement": "Phaser rides the full five-carrier wiring (ChainBlock.h enum appended after Vibrato at :60 + kind strings :91/:124 + param fields with defaults == engine NSDMI :1175-1179 + positional packer mode-LAST + engine member :2122; ProcessorChain BlockRow/copy/push/setter with symbolic mode clamp + BOTH whitelists — isEffectParam for the 4 continuous knobs, isDiscreteEffect for phaserMode ONLY + the fully-wet insert list making fresh inserts 100% wet per user ruling; Processor.cpp prepare arm + dispatch :1939 BEFORE the bare-else Tremolo fallback; ProcessorState save/load with symbolic clamps + non-latching setParamsFromState restore; ChainState clamped parses). UI: dedicated 7-key help block with StudioDelay-'Phase'-mode disambiguation; modulation blue (96,148,238) node color; 2-column family menu {\"Sweeps\":{Classic,Modern},{\"Characters\":{Deep,Drift}}}; preset-bar reveal joins the second-chain list; 7-row factory preset table led by the Default row (byte-exact NSDMI per the 2026-12-15 law) + 6 characters (Shimmer/Slow Swirl/Deep Notch/Reso Peak/Fast Wide/Random Drift), capture mode-key-first, store phaserPresets.json, verbatim test mirror with index 0 excluded from the pairwise character matrix.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1175-L1179",
+          "version": "repo-lines-v1:sha256:b6a0bc38677ec120f37356d8601c53326daf1b64d96412b7f6d0d17dc1864726:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2U3YWUyMWRkN2FiOTA1ODQ1Y2RjYjE2Y2I0MzUyY2I1NDJmNDUzOWQ1MjczM2VmZTFkZmU0YWJiOGVhMmFhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA3MTVlNWE4MTFjZjZiODAyYzIyODg3ZWNiMDUwZDRiZGIwYmFkMDUzYTk3OWNhZTVlNzE4NjA3NTY0ZTI0MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmU1NjRjNzVmOTMwNmI3MWJmNGU2ZDg2NmYyZWZkNGM4MGJjYzM2MDFhMDUzN2ZjOTI2ODYxZWJmYTc0YTA5ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTM3YjlmYjcyMDEyMWYyYmU2OWRhNDE2YzM3MmJlNjY4NjJkNDg0ODIyN2UzZjgzYTczYWNjOGUyMzRhYTI1YiJ9"
+        },
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L2122-L2122",
+          "version": "repo-lines-v1:sha256:0cd09a57dfdb3d8906be8da2606450efdc1b1430c074e7e85061ccbc312a2ee2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNkMDlhNTdkZmRiM2Q4OTA2YmU4ZGEyNjA2NDUwZWZkYzFiMTQzMGMwNzRlN2U4NTA2MWNjYmMzMTJhMmVlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNkMDlhNTdkZmRiM2Q4OTA2YmU4ZGEyNjA2NDUwZWZkYzFiMTQzMGMwNzRlN2U4NTA2MWNjYmMzMTJhMmVlMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzc4NzQ5YjM0MTE4MDdmMjI1OGRhYTgwMWZlOGViZDg2ODE0NzU1MmVjMTg3NmNjMzFiNDI0YmYxNjk3YjFjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM1YWRkYTI0OWNkYWUzMTY5NjQzNDRkNzljYmJjOTRiMzg5NTAyNGU1Yzg2ZWMyNTRjYmJhMDJmYjlmNDI1MSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L60-L60",
+          "version": "repo-lines-v1:sha256:9b450f4ce0c51b1e5d6f64f8fc2028a0691f4625329a5d379b56e2b3f4c35ac6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI0NTBmNGNlMGM1MWIxZTVkNmY2NGY4ZmMyMDI4YTA2OTFmNDYyNTMyOWE1ZDM3OWI1NmUyYjNmNGMzNWFjNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI0NTBmNGNlMGM1MWIxZTVkNmY2NGY4ZmMyMDI4YTA2OTFmNDYyNTMyOWE1ZDM3OWI1NmUyYjNmNGMzNWFjNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L1939-L1939",
+          "version": "repo-lines-v1:sha256:0de9db1ab6b26c6868e276aa183cf907f39ad17885ded2a6077b7379c72cf77d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRlOWRiMWFiNmIyNmM2ODY4ZTI3NmFhMTgzY2Y5MDdmMzlhZDE3ODg1ZGVkMmE2MDc3YjczNzljNzJjZjc3ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRlOWRiMWFiNmIyNmM2ODY4ZTI3NmFhMTgzY2Y5MDdmMzlhZDE3ODg1ZGVkMmE2MDc3YjczNzljNzJjZjc3ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTcwMGRkMzA3M2ZlZjE1ZjQ5MmQ1MWQyYmY3MmM5ODZiN2U1YWZiYTg2ZTM5YWFlOGVjNjI0ZDBkY2Q0NWI5OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjIzMWRlMmQxYzQxN2ZiODQ3ZWU2YjFhM2E3YjJkOTg5YTlkZTI1Y2ExYjUwMDIxYzJiZTRlZWMyNmQyMTNiOSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:586511e117e8bf68203776cded8c7836bb61c068a2d25f60ce8e6154804abd8a"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp#L987-L987",
+          "version": "repo-lines-v1:sha256:bc4d8ed7ddcdf2d866eee44e75c843f8fb076f93863cbc382429c623f5eb0278:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM0ZDhlZDdkZGNkZjJkODY2ZWVlNDRlNzVjODQzZjhmYjA3NmY5Mzg2M2NiYzM4MjQyOWM2MjNmNWViMDI3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmM0ZDhlZDdkZGNkZjJkODY2ZWVlNDRlNzVjODQzZjhmYjA3NmY5Mzg2M2NiYzM4MjQyOWM2MjNmNWViMDI3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODUxOWFjMTFhZjMwNGU0ZjFmNjk3OTcyMjM0YWRiMDBhYWNiNDNlNGI3MWQwMDg2YjUyMjY4MzI0MjIyM2I5NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjhjN2U1N2NhYTkzNjI4MDZkMGJhYWFjYzhhYTYyZGYzNjRmNGFkODBiNGQzMTRlYjU5OTYxMzY1NzQxNjhjOSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-15T23:48:46.680Z"
+  }
+}

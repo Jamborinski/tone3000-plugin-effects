@@ -2,10 +2,10 @@
 type: "Reference"
 title: "BBD Chorus"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T01:50:10.278Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -104,8 +104,10 @@ push closes the arming gap (SpringReverb/OceanReverb pattern).
 
 **UI:** mode line + display-only 4-column family menu (Standard {0} ·
 Ensemble {1,2,4} · Motion {3,5} · Character {6,7,8}); the Clean toggle keeps
-the tapA header slot; presets Factory/Ensemble/Warm carry the mode key
-FIRST (16 params); the node-cell border REFERENCES June Chorus's blue
+the tapA header slot; presets Default/Ensemble/Warm carry the mode key
+FIRST (16 params; the first row was renamed from "Factory" per the
+2026-12-15 Default-row law — values unchanged, == the fresh-insert NSDMI
+16/16); the node-cell border REFERENCES June Chorus's blue
 constant in `NodeModel.cpp` (cannot drift).
 
 **Distinctness:** pairwise nrmsd minima — raised-dial 0.2987, clean-canvas

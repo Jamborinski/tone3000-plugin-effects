@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:b1a471c17f8c78292af690702f163398e8d11c24396529bf07fc65d3722b6ecc",
+  "pageVersion": "sha256:8d480ca7b538102d5499766c591e74d86727cf184e9668c1002b1d955998d97e",
   "claims": [
     {
       "id": "claim_3552cec948db4f9fa0726fa4865b4db8",
@@ -8,11 +8,11 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:4d4f69917c0adffa100e4050c3716903fe9ff1b73d9cf1021fa4fcaf6df27a16"
+          "version": "repo-file-v1:sha256:6329e2ff1c369e71cc9d48d78647afed1771c93e629939d33974c31d75fe5ad3"
         },
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:7da68e81c46dac3219ec783ca47466e579bf131e2c974f506be1b0f1e8d6b9a3"
+          "version": "repo-file-v1:sha256:408833bee4e13aa8739c61fbbc419afc8b9f738d2546eb3b8d2b1070edbd5267"
         }
       ]
     },
@@ -22,7 +22,7 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:4d4f69917c0adffa100e4050c3716903fe9ff1b73d9cf1021fa4fcaf6df27a16"
+          "version": "repo-file-v1:sha256:6329e2ff1c369e71cc9d48d78647afed1771c93e629939d33974c31d75fe5ad3"
         }
       ]
     },
@@ -32,7 +32,7 @@
       "evidence": [
         {
           "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:4d4f69917c0adffa100e4050c3716903fe9ff1b73d9cf1021fa4fcaf6df27a16"
+          "version": "repo-file-v1:sha256:6329e2ff1c369e71cc9d48d78647afed1771c93e629939d33974c31d75fe5ad3"
         },
         {
           "resource": "repo://test/src/studio_delay_audit_probe.cpp",
@@ -46,7 +46,7 @@
       "evidence": [
         {
           "resource": "repo://test/CMakeLists.txt",
-          "version": "repo-file-v1:sha256:7da68e81c46dac3219ec783ca47466e579bf131e2c974f506be1b0f1e8d6b9a3"
+          "version": "repo-file-v1:sha256:408833bee4e13aa8739c61fbbc419afc8b9f738d2546eb3b8d2b1070edbd5267"
         }
       ]
     },
@@ -55,7 +55,7 @@
       "statement": "Machine rule: the -j12 parallelism cap is machine-wide (bare -j32 on heavy C++ has OOM-killed the machine cgroup); build scripts that hardcode parallelism from $(nproc) (=32 on this box) violate it — script/win-standalone.sh:28 defaults PAR to $(nproc) (overridable via T3K_BUILD_PARALLEL), so run such scripts under `taskset -c 0-11` (.pi/lessons.md; nproc respects affinity). Reference IR captures under research/ir-refs/ are gitignored local material (documented in .pi/skills/ir-mode-tuning/SKILL.md); the BATCH-REPORT documents describing them are tracked.",
       "evidence": [
         {
-          "resource": "repo://.pi/lessons.md#L76-L76",
+          "resource": "repo://.pi/lessons.md#L91-L91",
           "version": "repo-lines-v1:sha256:413e694ef72ffaf71ad6b3ed999651427d717ed55eef9036da8bd0eb9d699997:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEzZTY5NGVmNzJmZmFmNzFhZDZiM2VkOTk5NjUxNDI3ZDcxN2VkNTVlZWY5MDM2ZGE4YmQwZWI5ZDY5OTk5NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEzZTY5NGVmNzJmZmFmNzFhZDZiM2VkOTk5NjUxNDI3ZDcxN2VkNTVlZWY5MDM2ZGE4YmQwZWI5ZDY5OTk5NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGE1N2Q2ODg5ZGRlZGQyZWE1MzMzYWFiMzg1ZjFkYTNiNWNiMDY4YzY2MjAzMTJhOGE3MDU3ZTAzZmRiMDBiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjU1OTY4OTkzZjM4Y2I0YzhlNzdhZmNmZTgwMmRjODI2MWM2N2I3MGI2ODAxZDk0MWM5MmZkMDUxMDMyNzVkMSJ9"
         },
         {
@@ -80,63 +80,123 @@
     },
     {
       "id": "claim_d49b6f9fefc148149c04fd8b9856ffd5",
-      "statement": "The Amp Tremolo suite (2026-12-15) adds test/src/amptremolo_tests.cpp with 8 tests: FinitenessAcrossExtremes (3 styles × rate {0.5,12.0} Hz × depth {0.0,1.0} × extreme gain × 44.1k/96k, every sample of both channels std::isfinite), MidStreamStyleSwitchIsClickFree (delta bounded 3×input+0.05), TweedDcBlockHoldsMeanNearZero (mean 1e-4 vs 0.3 signal, ~47τ settling, non-vacuous silence guard maxAbs>0.02), FlatPassThroughAtDepthZero (1e-5 max error; documented Brownface settling window), StylesAreDistinctAtDefaults (no-op-engine catcher), LevelParityAtDefaults (≤3 dB cross-style), IdenticalStereoInputStaysMono (pins the 0.0f stereo phase offset), FactoryPresetSeedsApplyAndRender (5 factory rows duplicated verbatim through ChainBlock→packer→engine; finite+audible peak>1e-3; Factory==defaults; pairwise distinctness 0.10 nrmsd over 10 pairs). Companion pins: AmpTremoloGainScale.FullRangeAcrossTheKnobFace (effect_ui_scale_tests.cpp:1360 — range endpoints the liveness sweep cannot catch), T3K_SWEEP_KIND_TEST(AmpTremolo) mode-axis KindSpec (all_params_sweep_tests.cpp:128-133, :812), chain-load boot-restore pair (chain_load_param_restore_tests.cpp:196 params+gainDb round-trip, :297-362 style identity). Full-gate baseline: 1838 tests, 6 shards, 0 failures (2026-12-15).",
+      "statement": "The Amp Tremolo suite (2026-12-15) adds test/src/amptremolo_tests.cpp with 8 tests: FinitenessAcrossExtremes (3 styles × rate {0.5,12.0} Hz × depth {0.0,1.0} × extreme gain × 44.1k/96k, every sample of both channels std::isfinite), MidStreamStyleSwitchIsClickFree (delta bounded 3×input+0.05), TweedDcBlockHoldsMeanNearZero (mean 1e-4 vs 0.3 signal, ~47τ settling, non-vacuous silence guard maxAbs>0.02), FlatPassThroughAtDepthZero (1e-5 max error; documented Brownface settling window), StylesAreDistinctAtDefaults (no-op-engine catcher), LevelParityAtDefaults (≤3 dB cross-style), IdenticalStereoInputStaysMono (pins the 0.0f stereo phase offset), FactoryPresetSeedsApplyAndRender (5 preset rows duplicated verbatim through ChainBlock→packer→engine; finite+audible peak>1e-3; the DEFAULT row == fresh-ChainBlock defaults — row renamed 'Factory'→'Default' per the 2026-12-15 Default-row law, values byte-unchanged; pairwise distinctness 0.10 nrmsd over 10 pairs). Companion pins: AmpTremoloGainScale.FullRangeAcrossTheKnobFace (effect_ui_scale_tests.cpp), T3K_SWEEP_KIND_TEST(AmpTremolo) mode-axis KindSpec (all_params_sweep_tests.cpp), chain-load boot-restore pair (chain_load_param_restore_tests.cpp). Full-gate baseline: 1938 tests, 6 shards, 0 failures (2026-12-15, post Phaser wave; the earlier same-day 1838 snapshot predates it).",
       "evidence": [
         {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp#L128-L133",
-          "version": "repo-lines-v1:sha256:26c9a2bd615fbb590d4ce2acb5fa7c7904933269c7b7b033b2c8c0bc35bda2fe:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTRhYmVmY2U0NmFmYTBhMTAwODZjYWViZjRjMWFiMDgxNGMwNDg2ZjVmMTEzYThmYmM4ZmEyOGY3MmUyYzBlYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTZjMjIyYTZiZmQ0ZjU5MTE4MjM0ZjBjNjM3ZmUxZjZjNmIzZTQ5Njg3ZmVlNGI4YmMyZGVkZGMzODVmMTNjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDNkYzRmNzk2MGFiZDQwYWFjODllNTUxNjBiMTE3NTRmMTZjOWQ3NDM2ZjA4YjdjZGViNjAzZDczZmQ1ZjA1YSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjVjMWE4MDUzYWJiYmM2YmY0NDczMWJmZGQ4YmI4ODZmZjk1OWEzZGQ5NDVkYTRlNzc5ZTNjZDRmYWY4NzZjZiJ9"
-        },
-        {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp#L812-L812",
-          "version": "repo-lines-v1:sha256:eaa6da7ae099b7c369f9fb8d119f3136c264294502664fdd50d8c60f9363a48f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWFhNmRhN2FlMDk5YjdjMzY5ZjlmYjhkMTE5ZjMxMzZjMjY0Mjk0NTAyNjY0ZmRkNTBkOGM2MGY5MzYzYTQ4ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWFhNmRhN2FlMDk5YjdjMzY5ZjlmYjhkMTE5ZjMxMzZjMjY0Mjk0NTAyNjY0ZmRkNTBkOGM2MGY5MzYzYTQ4ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODIwYjVkMTRhNTg0ZTRmNjliMmJjZWFhNjg0YTcxZTkwZDkyMTRiNTBhNDY0ZWYzMmYwMWM3NmYzMjJkYzU1NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjEzMGFmZGNjZjFjMGYxNGE1MWE4ZTg0YzVlNjcyNmVjMGI0ZThlZjA4ZGFkM2I0OGFjNzE3ZmVhOWRkYWI5OSJ9"
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:a9a0ac04edc56b6f5c05860ca54753759e31a6ce3e871b3b4699e1cd8029a699"
         },
         {
           "resource": "repo://test/src/amptremolo_tests.cpp",
-          "version": "repo-file-v1:sha256:e12ff09047536dd23011909c61d42c8e64de9fc6789445b3b4c697e8f50e0086"
+          "version": "repo-file-v1:sha256:36be9eebb303451708566c6e859977bcdf6c13f094c5eb69589b805361c68f78"
         },
         {
-          "resource": "repo://test/src/chain_load_param_restore_tests.cpp#L196-L232",
-          "version": "repo-lines-v1:sha256:041f8cfd4bfb7e1fed26e30e2bea6f7dc23bdf5619bbc60f4ff9ef7861235941:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5MzRlYzRhZDhmNmRmYjExZDdiMDQ2MDkyMTk1M2ExYzYzMjAyNDZjMWEwZTNlMTY3YjI1YzZmZTMzZTEyNjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ5MWQ1NjE4ODNiYjhkOWYyMTI3YjFjODdhNGM3YTU3MTgzZDFiOTY1MjBlNzQ4MzBhYWI1YTZmOWIzZmQ0NzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhMzZhZjA5NWJmZTE0MzI2MTk3ODIzMjk0MTU0NmQ0MWQyMzgwNGEzODdhZDkzNmM5ZWUzNzc3ZDdlODNkNzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRkNGJhYjE0MWJkYjU4NDc3YzM4MWUyYWZiNzE4MDVkNjFjM2ZiMmM3MzA2NDM4NzQ1MWM2YzE5YTAzNTRlZDcifQ"
+          "resource": "repo://test/src/chain_load_param_restore_tests.cpp",
+          "version": "repo-file-v1:sha256:9de3686584875ff3baef29f444fb6f0f76e7b653e9bb6fddb5c594c6228fc02f"
         },
         {
-          "resource": "repo://test/src/chain_load_param_restore_tests.cpp#L297-L362",
-          "version": "repo-lines-v1:sha256:9174531a2b0355f23d58c1a20ecb29503b2900efa6f423e2e5a80049a465f901:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNTA5ZWRhNjUyMzY0M2EyOGNiMWI4OGQyOTg4OWY5OTc5Njc3NjJhN2M0YTEwNzgxMzg5MWM5MTk5MmI3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1YzFiNWUyZjM1MjlkODJhMDY5YmVjYWY1MzQ1MDE4N2ZmZjllYzg4ZGY2OWQ2ZTgzYzAzMWU0YjAwOTdkMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzMmUyMWQzYjI1YTJhZjRhZDQ5NGJiYjIxMWU4YTZkMTFjYjZhM2NmNGViZTY1MjcxZmJmZWUxZDdlMWU0ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTNiZjM3NTM1ZWY3NTVhOTkxOWJmYzU1YzRhNGNmNzQ2NDMyOTg4NWMwMjZmNzI5OGZjMzZjMmU0NmY2YjcifQ"
-        },
-        {
-          "resource": "repo://test/src/effect_ui_scale_tests.cpp#L1360-L1389",
-          "version": "repo-lines-v1:sha256:738d51ed5a9add68bbf2c2d1c35da56afd77bbc3e6a3cf253cbe8c59b0265835:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2OTJhNGZmM2I4NmQxODM4NmVmYjU5OWQ1ZTZkZjE3NmE5YmJiOGUyOWQxYzFjNGE4ZmQzZTliODI2NzgyM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYTNjN2FjNDRjZGVhZjIyZjhhOTQ5ZmMyZDFmOTdiNTExYTU1ZjM4Mzg5NjYzYjhkM2M1ZjdkMGJiYWM5MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
+          "version": "repo-file-v1:sha256:452f733e4ba405862f4f368b7aab17c86200adbeb7808fb4c2154dfe7d4407e6"
         }
       ]
     },
     {
       "id": "claim_17d75571b9c14eb1b01d592e7f7ab17a",
-      "statement": "Pin philosophy (enforced across the 2026-12-15 Amp Tremolo wave): a regression pin counts as evidence only after it has been observed FAILING against the broken state via a temporary revert cycle — a pin never seen failing is a tautology, not a guard. Session examples: the NAM species-guard pin reproduced the user's '.wav through the NAM block → speaker' bug (−135.7 dB rendered-vs-expected against a −60 dB threshold pre-guard, −31.6 dB post-guard); the gain-scale pin reproduced the squashed '+1 dB' readout pre-fix; the five preset-bar visibility pins (SelfTests.cpp:5823-5883 ampTremolo; siblings :5884/:5930/:5973/:6026) failed pre-squash-fix; the style-restore pin failed pre-prepare()-fix.",
+      "statement": "Pin philosophy (enforced across the 2026-12-15 waves): a regression pin counts as evidence only after it has been observed FAILING against the broken state via a temporary revert cycle — a pin never seen failing is a tautology, not a guard. Session examples: the NAM species-guard pin reproduced the user's '.wav through the NAM block → speaker' bug (−135.7 dB rendered-vs-expected against a −60 dB threshold pre-guard, −31.6 dB post-guard); the gain-scale pin reproduced the squashed '+1 dB' readout pre-fix; the preset-bar visibility pins (SelfTests.cpp now eight across the waves: ampTremolo :5924, bbdChorus :6031, vibrato :6074, phaser :6108, tapeEcho :6143, bbdDelay :6196, plus the ocean/june pins) failed pre-squash-fix; the style-restore pin failed pre-prepare()-fix.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L5823-L5883",
-          "version": "repo-lines-v1:sha256:96f1125b523700b014f9ab349fb39b6f468df5b5cb843f8078596271315a3aae:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM2NGE1ZWEzNDdhNzc2ODM0ZWIwMTE3YzNlNGYwODAxOGUwZWNkZGE2OTJhZWE4MjIwM2RmN2FhMWZlNDMzY2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5Y2E4OTFiZmY3YWMxZjdjZWFhZTQwZWYwNTEwNjZiZTllZmU0N2I0ZTQyODFlODZjMzE5YmUyYzU1ZWJjZTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjVlMzQ5NDE5ODZjOWUzMmNkNTQ4MzhjZGQwNGYwYzExODcxZDUwMDQ3OTgwODdhMzY4ZTMwNGU5NjZiZTcxMzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI4NWFlM2E5YTExZTY3NTZhMzEwZDI2NTcyODU0NTgyMDFkZTU4YTU4YmQ2NWI2OGIxZWM4OTY3OWE3NTZmZTcifQ"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L5924-L5924",
+          "version": "repo-lines-v1:sha256:c64a5ea347a776834eb0117c3e4f08018e0ecdda692aea82203df7aa1fe433cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY0YTVlYTM0N2E3NzY4MzRlYjAxMTdjM2U0ZjA4MDE4ZTBlY2RkYTY5MmFlYTgyMjAzZGY3YWExZmU0MzNjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzY0YTVlYTM0N2E3NzY4MzRlYjAxMTdjM2U0ZjA4MDE4ZTBlY2RkYTY5MmFlYTgyMjAzZGY3YWExZmU0MzNjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWUzNDk0MTk4NmM5ZTMyY2Q1NDgzOGNkZDA0ZjBjMTE4NzFkNTAwNDc5ODA4N2EzNjhlMzA0ZTk2NmJlNzEzMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTM3ZTZjNTc5YzJmMDBjNWM4MzBjNWQ5OWQ5MzYwNjA4MzRhZDg0YzE2ZmZiYTE0OGQ2ZGMzYzM3MGM3MmE5OCJ9"
         },
         {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L5884-L6026",
-          "version": "repo-lines-v1:sha256:f591a750f40f67242a8a65d0af78d06bc5e01afb7fa4a5336e76b83411d8e2a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJhMzJmMTk4NGQ5ZmQ2MzE2OTdmN2E3YjE5YWE5ZjFlOTkzYzlkMmRmNGQyNDMwZmFlY2RiNzgyNWM3ZmFhZjMwIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIyMGI0NzdkZTk0MzE5ODNjNjFiYzA0MmUyMmMxOWJhODg0NWIyY2FiN2YzMDUyZGMyZGRjMzU1N2NiYjcwMmE0IiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI1OWIzZDliOTE5ZjVmNDRiNmUzMDMxOTlkZDNiNWZlYTA3M2JiNmJhNmY2NGE1NDVhMTc0ZTIzNjVkMTg1Zjk0IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI2NzQ3MjBhZjYzNjg3ZjYwYWJkNTA1ZTk5OGMxZTY3N2E1MjgzZWJkMjc2MWYwOWQ2ZTQwZWEyNmQwOGYxNmE0In0"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6031-L6031",
+          "version": "repo-lines-v1:sha256:7c5fa54c8d50a2548d6c8613ea72109c275933e51d99d22afc55f790c54e11ca:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M1ZmE1NGM4ZDUwYTI1NDhkNmM4NjEzZWE3MjEwOWMyNzU5MzNlNTFkOTlkMjJhZmM1NWY3OTBjNTRlMTFjYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M1ZmE1NGM4ZDUwYTI1NDhkNmM4NjEzZWE3MjEwOWMyNzU5MzNlNTFkOTlkMjJhZmM1NWY3OTBjNTRlMTFjYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdhMThiMmYxZGU3ZDgzNGJhMGU3MTNhNjliZDk2ZThmZjY2YjlkNjRkMjhhMmYwYzg3YTBmZjRlZjgzODlmYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTk2MjM4MzJmYTQ2ZmIzOWY1NWJmNDU3ZTEyZWU2MjFlMWQ0MTFjZDA1NGJmYjY3OGM4YmY1OTNhMDZhMzlkNCJ9"
         },
         {
-          "resource": "repo://test/src/chain_load_param_restore_tests.cpp#L297-L362",
-          "version": "repo-lines-v1:sha256:9174531a2b0355f23d58c1a20ecb29503b2900efa6f423e2e5a80049a465f901:eyJzZWxlY3RlZExpbmVDb3VudCI6NjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxNTA5ZWRhNjUyMzY0M2EyOGNiMWI4OGQyOTg4OWY5OTc5Njc3NjJhN2M0YTEwNzgxMzg5MWM5MTk5MmI3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1YzFiNWUyZjM1MjlkODJhMDY5YmVjYWY1MzQ1MDE4N2ZmZjllYzg4ZGY2OWQ2ZTgzYzAzMWU0YjAwOTdkMTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIzMmUyMWQzYjI1YTJhZjRhZDQ5NGJiYjIxMWU4YTZkMTFjYjZhM2NmNGViZTY1MjcxZmJmZWUxZDdlMWU0ODAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlYTNiZjM3NTM1ZWY3NTVhOTkxOWJmYzU1YzRhNGNmNzQ2NDMyOTg4NWMwMjZmNzI5OGZjMzZjMmU0NmY2YjcifQ"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6074-L6074",
+          "version": "repo-lines-v1:sha256:c8afc2210143018e85141e0dce3c5dcf2faf17d8a7ed39f685c30092e07d6751:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhhZmMyMjEwMTQzMDE4ZTg1MTQxZTBkY2UzYzVkY2YyZmFmMTdkOGE3ZWQzOWY2ODVjMzAwOTJlMDdkNjc1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzhhZmMyMjEwMTQzMDE4ZTg1MTQxZTBkY2UzYzVkY2YyZmFmMTdkOGE3ZWQzOWY2ODVjMzAwOTJlMDdkNjc1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjIyYzU4YzBiMTUwMTY5MDM0MTU2ZDAyMDhjMTBlOTE1YmNhODM3NzZlNGM2NWNjZDMwM2I1YmYzY2VlYTk0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWRmY2Q4Yzk1MWI1Mjc5N2EzOTYxZDNkMGIxYzg1MmU2YzBkOWI5NTk5ODhkYWYwOTAzZjRhMzZlNjljNGIwYSJ9"
         },
         {
-          "resource": "repo://test/src/effect_ui_scale_tests.cpp#L1360-L1389",
-          "version": "repo-lines-v1:sha256:738d51ed5a9add68bbf2c2d1c35da56afd77bbc3e6a3cf253cbe8c59b0265835:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2OTJhNGZmM2I4NmQxODM4NmVmYjU5OWQ1ZTZkZjE3NmE5YmJiOGUyOWQxYzFjNGE4ZmQzZTliODI2NzgyM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNiYTNjN2FjNDRjZGVhZjIyZjhhOTQ5ZmMyZDFmOTdiNTExYTU1ZjM4Mzg5NjYzYjhkM2M1ZjdkMGJiYWM5MGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6108-L6108",
+          "version": "repo-lines-v1:sha256:8fe7c252f9059139e21e843329e7ce17fe3d1667c915a04006b376ee9550af58:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZlN2MyNTJmOTA1OTEzOWUyMWU4NDMzMjllN2NlMTdmZTNkMTY2N2M5MTVhMDQwMDZiMzc2ZWU5NTUwYWY1OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGZlN2MyNTJmOTA1OTEzOWUyMWU4NDMzMjllN2NlMTdmZTNkMTY2N2M5MTVhMDQwMDZiMzc2ZWU5NTUwYWY1OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzc1Mjk3MzNlNjk4ZTA4Y2ViMmExYmY4NDhkYzE2N2JmMTc4OGM1MWQ1M2JkY2U2ODMwMDcyZjNiOTNjNzY4ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2EwNjUwMDA5OGQ2ZjliYjMwYTA0NjBkNjMyYTBmMzQ0ZmUwMTMyMzRmOTQxYWU4NmY1OWY5OGJmM2UzMTEzYyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6143-L6143",
+          "version": "repo-lines-v1:sha256:785b54e98dfab807999cdb97a50debbcd13e89a80c363f71d5ab312320fe3c0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg1YjU0ZTk4ZGZhYjgwNzk5OWNkYjk3YTUwZGViYmNkMTNlODlhODBjMzYzZjcxZDVhYjMxMjMyMGZlM2MwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzg1YjU0ZTk4ZGZhYjgwNzk5OWNkYjk3YTUwZGViYmNkMTNlODlhODBjMzYzZjcxZDVhYjMxMjMyMGZlM2MwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzY1N2M5YTA1Mjc0ZTNlN2JmZjIyMDYwNGI3NzFmYjE5MzVkOTNmNGU1NDcwZDMyZTBhZTVkZWQ0MzYwYjliYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzIxYmJkODkwMzJiOTJiNmE5YWE5NDMwYjI0OTA0OTBlMDcxMDU1Njk3OTM4MjU1YjVkODRlM2E2MWNhM2E5ZiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6196-L6196",
+          "version": "repo-lines-v1:sha256:20b477de9431983c61bc042e22c19ba8845b2cab7f3052dc2ddc3557cbb702a4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBiNDc3ZGU5NDMxOTgzYzYxYmMwNDJlMjJjMTliYTg4NDViMmNhYjdmMzA1MmRjMmRkYzM1NTdjYmI3MDJhNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBiNDc3ZGU5NDMxOTgzYzYxYmMwNDJlMjJjMTliYTg4NDViMmNhYjdmMzA1MmRjMmRkYzM1NTdjYmI3MDJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGQ1YTk2YTBmOGNlZmU5MTM2OWRiYzIyMzRjYmRkODcwNDU3OThlNzU4YTRhYTgwNGUxYTkyZjVmOWZiOGE0NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjc0NzIwYWY2MzY4N2Y2MGFiZDUwNWU5OThjMWU2NzdhNTI4M2ViZDI3NjFmMDlkNmU0MGVhMjZkMDhmMTZhNCJ9"
         },
         {
           "resource": "repo://test/src/local_load_tests.cpp#L519-L650",
-          "version": "repo-lines-v1:sha256:af331bdb8feba0cf23edc939eeb5cc9ede65a5a3da2ee83c4a25ff7245f2f5af:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiI4ZWNhZjkwMzg5ZjBlMmIxODNiNjcyYzRkOWRkZjQ4NTI1YjQ2MmJjMzM4NzVjMmI5ZGI5ZjUwNDc2Zjg5NTE2IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMTRmZjlkMmM1ZGJiYzE4NzJlY2ZiY2E3MzRiNjJmOGQ1NDYwZTUyYTY1YTZhY2VjYTFjMTk3MjVjN2QzZTcwIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI5ZTM3NWEzY2IzYTJjYmUyZjlkZWQ5YzgyOTZhNmFiNjY4NDhjYzgyNmZkNzFmOTE5MjQ2YWNiMTdlMGJkNDU1IiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI5MGEyNmQzMmM4NmI4YzUzODkyZTVhMTM0NGZmYTk2MDY5OTI5YTFkNzBjMzk3ZDNhNzUwNzY2ZDVmNGQzMTMzIn0"
+          "version": "repo-lines-v1:sha256:4c85fb048480da6bb80070159d4c8a9b85f81941d5d8d0965f11b30d6d745691:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMyLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmMjkyNzU3Mjg4Njk2Zjk1YjMxYjgzM2I0ZTY5NDA5N2MxZjUwZWZhZGM3ZGU2OTIyOWFlZWQzODY1NWFkMTJmIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiI3ZjA1NTlhMjAxMmZiOTQwOTk1MWI5MjFiMWI3NzZiZjZlM2Y2MjE3NzEyOWVlMmQwMWZjZGEzNjJmOWZkZTYyIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI3M2Q1ZDQwNGY0ZGRlMTA5ZWIxZWQzMWU2NWJkYjdmZDcxNjVmOGIyN2E5NDI2OTA3ZmRmNDEyYjdlYzI0ODZmIn0"
+        }
+      ]
+    },
+    {
+      "id": "claim_f9e2c632996a4d7a8451565df3665c79",
+      "statement": "The Phaser suite (2026-12-15) adds test/src/phaser_tests.cpp with 36 TESTs / 7 suites — PhaserTest 4 (wet non-silent+finite, latencySamples()==0, depth-floor sweep alive at depth 0, rate liveness, and the phase-effect metric substitution: click-index/6σ INFO-ONLY while amplitude-invariance / no-impulse / interior==full-jump-RMS laws are pinned), PhaserSweepTest 4 per-knob liveness gates, PhaserModeTest 8 (golden digests Classic 0xF3BFC817 / Deep 0x5009E2C4 / Modern 0xB831F855 / Drift 0x5E130B9E + churn isolation bit-identical; pairwise distinctness ≥0.05 on raised AND clean probes at 100% wet bursts+sustained, floors 0.6553/0.1043/0.0567; bounded/finite incl ±max bipolar feedback; clamp+name pins; mode change never seeds knobs; click-free across all 12 ordered pairs with worst maxJump 0.0222 vs the 0.5 gate; restore-never-fires-edge via digest inequality), PhaserChainTest 7 (real TONE3000Processor: fresh defaults incl. fully-wet mix==1.0 pin, every knob live, 4-knob×4-mode grid peak −3.0 dBFS vs the 0.891 ceiling, 7 factory rows verbatim @100% wet pairwise ≥0.10 with Default excluded and min 0.2600, Store round-trip 7 rows, real save/restore), PhaserStabilityTest 7 (44.1/48/96 kHz × blocks 32–2048 × 3 lane shapes at ±max fb, energy-slope harness with cleared probe buffers −0.00092288/s, sustained train peak 2.881 < 8.0, non-finite input guard with post-garbage liveness, silence-in/out, cold-start determinism, worst per-sample Δa 0.004 = the kPhaserMaxCoefStep cap), PhaserGuardTest 5 each with a negative control (feedback-positive resonance 8.2×, Deep notch 6.1 dB deeper than Classic, Modern sweep width, Drift 15× aperiodic, static-body burst guard with dry-path control), PhaserLevelTest 1 (measured spread 1.82 dB ≤ 3 dB ⇒ no trim table ships, law pinned).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:a9a0ac04edc56b6f5c05860ca54753759e31a6ce3e871b3b4699e1cd8029a699"
+        },
+        {
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
+          "version": "repo-file-v1:sha256:452f733e4ba405862f4f368b7aab17c86200adbeb7808fb4c2154dfe7d4407e6"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp",
+          "version": "repo-file-v1:sha256:64a330481a9a6757496b451f14daa2055762d107f7f42b125e857168ebfef17d"
+        }
+      ]
+    },
+    {
+      "id": "claim_c4c09194076c47beb99b860ed1f8f704",
+      "statement": "script/test-dsp.sh selects the test binary via `find ${BUILD_DIR}/test -type f ( -name DspTests -o -name DspTests.exe ) | head -1` (:401) — a stale orphan artefact directory (e.g. RelWithDebInfo/ left by an old configure no CMake preset uses) can sort first and shadow the current Release binary, producing a fully green run that validates nothing (observed 2026-12-15: a 1925-test binary from 10:15 with zero Phaser tests shadowed the 1938-test Release build). Always verify the binary's test count and mtime before trusting a suite result; delete orphan artefact directories when found.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh#L401-L401",
+          "version": "repo-lines-v1:sha256:f3fbee7d53843fe9f41f0d0075f15bf81e60644cdcb3cbb39d39028abf4d34e3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNmYmVlN2Q1Mzg0M2ZlOWY0MWYwZDAwNzVmMTViZjgxZTYwNjQ0Y2RjYjNjYmIzOWQzOTAyOGFiZjRkMzRlMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNmYmVlN2Q1Mzg0M2ZlOWY0MWYwZDAwNzVmMTViZjgxZTYwNjQ0Y2RjYjNjYmIzOWQzOTAyOGFiZjRkMzRlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjhjZDdmOTU3M2Q3N2EzMzU2ZTBlOTYwM2U0MmE5YWM0Zjk2OWVhMTE1ZjJkYWYwYTU4ZTQ3OTAwOWYxNzE2NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjk0ZDE4MjVjY2IyM2U4NGZmNDUxNzhiYTY1ZTM0N2I1ZjRmYmVkOWRiMWE1MWJkNmU5ZDdiZTA3MGVlODEyOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_bc267db7fc7c4a47bf2ae9d3a467efd8",
+      "statement": "The preset-row law test convention (2026-12-15 Default-row law): every kind with a preset selector carries a first factory row named 'Default' byte-exactly equal to the fresh-insert ChainBlock NSDMI; because the row table is a file-static in plugin/ui/views/nodeview/NodeView.cpp (UI code excluded from DspTests), each suite holds a PRIVATE VERBATIM COPY kept in sync by convention comments — the Default row must equal the packer defaults in-test (amptremolo_tests.cpp:377 'Default row must equal the engine defaults at style 0'; uni_mod_tests.cpp:2406 FactoryPresetRowsRender asserts the same), and kinds whose Default row arrived via the law wave exclude index 0 from the pairwise character matrix with a rationale comment (a defaults row is legitimately close to gentle character rows) — vibrato/phaser round-trips assert 7 rows.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/amptremolo_tests.cpp#L377-L377",
+          "version": "repo-lines-v1:sha256:33d9f64e4af4b85856494ef892d85e771bd3bfd15febb1e4dce14c0b5c9390b0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNkOWY2NGU0YWY0Yjg1ODU2NDk0ZWY4OTJkODVlNzcxYmQzYmZkMTVmZWJiMWU0ZGNlMTRjMGI1YzkzOTBiMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNkOWY2NGU0YWY0Yjg1ODU2NDk0ZWY4OTJkODVlNzcxYmQzYmZkMTVmZWJiMWU0ZGNlMTRjMGI1YzkzOTBiMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWEyYmJlNTVjZjkyZDZlZDlmOGU2ZjBmMDZiYzMxNTAyNDhjOWM1ZjE1NDdiMDhiNTRkOGIzMDQzYmI4MGZlNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDQyNjFmNzlkYWM4N2I0MWFmNzM2ZjMxOTFjNTRjMjA1NTVmZjc0MjU1ZTc1NDk2NzkyOWRkMmQ1NWM2OTk5MiJ9"
+        },
+        {
+          "resource": "repo://test/src/phaser_tests.cpp",
+          "version": "repo-file-v1:sha256:64a330481a9a6757496b451f14daa2055762d107f7f42b125e857168ebfef17d"
+        },
+        {
+          "resource": "repo://test/src/uni_mod_tests.cpp#L2406-L2406",
+          "version": "repo-lines-v1:sha256:a85531ffff596576c18abdb2177b67e93a71eb1b4afcbab4cf5f1d17478aed07:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTg1NTMxZmZmZjU5NjU3NmMxOGFiZGIyMTc3YjY3ZTkzYTcxZWIxYjRhZmNiYWI0Y2Y1ZjFkMTc0NzhhZWQwNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTg1NTMxZmZmZjU5NjU3NmMxOGFiZGIyMTc3YjY3ZTkzYTcxZWIxYjRhZmNiYWI0Y2Y1ZjFkMTc0NzhhZWQwNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmFkY2Y1NjkyMWE3NzA2YTFmYWU0ODE5MzI1OTdhOWYzY2Q4MjViOTZiN2I0NDI3NWU3NDhlMzI3OGVkMDE2NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTU1MGU0ODc3OTY0M2U0OTI5OWZhN2IzMzBlZDI2OTYwYjZjZjRmYzMzYjMwZmEwYWJhZDJjYjJhZGIxNGEwOSJ9"
+        },
+        {
+          "resource": "repo://test/src/vibrato_tests.cpp",
+          "version": "repo-file-v1:sha256:d8c0b40925a34ca9e5077810d40da008ff5cce58f8e7d19dfaebd26452ac5ed1"
+        }
+      ]
+    },
+    {
+      "id": "claim_926832b0a9c94dafa244cc4c6023e0f9",
+      "statement": "The script/test-dsp.sh SHARD_PLAN unit lists can lag the suite (observed ~370 stale units plus 6 removed entries on 2026-12-15, none Phaser-related); the runner auto-repacks shards on coverage drift so all tests still execute — stale plan entries are recorded debt for a follow-up wave, not a gate failure.",
+      "evidence": [
+        {
+          "resource": "repo://script/test-dsp.sh",
+          "version": "repo-file-v1:sha256:6329e2ff1c369e71cc9d48d78647afed1771c93e629939d33974c31d75fe5ad3"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-15T15:22:43.102Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

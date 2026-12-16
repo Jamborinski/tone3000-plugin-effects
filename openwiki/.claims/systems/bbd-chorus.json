@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ed7dab0f437c448c80e42b67a41a9ff09171a35befe74c8c0b173e7076b04b56",
+  "pageVersion": "sha256:15c1557ae1c613b069338e14aacd5dd21a2d30cd91f4240e3761f3d269ea5eec",
   "claims": [
     {
       "id": "claim_b75c9068edcb48bead634b9a9ca9ef0c",
@@ -36,7 +36,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:fe69bbb2adb551ec56924b7e3c39ace533484708e18eb5aa982f79c812a063ef"
+          "version": "repo-file-v1:sha256:8ed34af159306f1084af3503e402144daa30d9af78323c63661b3f43bb4f3980"
         },
         {
           "resource": "repo://plugin/include/effects/bbdchorus/BbdChorus.h",
@@ -60,11 +60,11 @@
     },
     {
       "id": "claim_83c11760a3c44aa1a842983ea4b54a38",
-      "statement": "test/src/bbd_chorus_tests.cpp keeps the 25 BbdChorusTest-family tests (no-clipping-at-defaults, every-knob-liveness, off-state render-compare) and adds the 17-test BbdChorusModeTest battery + AA liveness guards (2026-12-14): golden digest RE-CUT 0x17427f84 → 0x7a240ca0 (deliberate, factory lpfFreq 0.3→0.4 documented in-test), churn self-consistency, pairwise distinctness (raised min 0.2987 / clean-canvas min 0.0565; known mono-probe note: Standard-vs-Wide 0.0481 on an L==R canvas — Wide is a stereo character), bounded/finite at regen-max in all modes, clamp+name pins, zero-seed latch, click-free, trim-surgical + ±3 dB parity, Warm/Damped character guards with measured signatures (Warm h3 127× Standard; Damped HF ratio 0.2125, no ZOH steps), and AA audibility (ratio 4.286× at factory defaults; carrier + UiTestbed strip-drag liveness scenarios). Suite context: default tier 1822 green; sweep KindSpec BbdChorus with intModeAxis 9.",
+      "statement": "test/src/bbd_chorus_tests.cpp keeps the 25 BbdChorusTest-family tests (no-clipping-at-defaults, every-knob-liveness, off-state render-compare) and adds the 17-test BbdChorusModeTest battery + AA liveness guards (2026-12-14): golden digest RE-CUT 0x17427f84 → 0x7a240ca0 (deliberate, factory lpfFreq 0.3→0.4 documented in-test), churn self-consistency, pairwise distinctness (raised min 0.2987 / clean-canvas min 0.0565; known mono-probe note: Standard-vs-Wide 0.0481 on an L==R canvas — Wide is a stereo character), bounded/finite at regen-max in all modes, clamp+name pins, zero-seed latch, click-free, trim-surgical + ±3 dB parity, Warm/Damped character guards with measured signatures (Warm h3 127× Standard; Damped HF ratio 0.2125, no ZOH steps), and AA audibility (ratio 4.286× at factory defaults; carrier + UiTestbed strip-drag liveness scenarios). Suite context: 42 TESTs total in the file; the default-tier count has moved with the waves (1822 green at the 2026-12-14 mode wave; 1938 at the 2026-12-15 post-Phaser full gate); sweep KindSpec BbdChorus with intModeAxis 9 (all_params_sweep_tests.cpp:198, T3K_SWEEP_KIND_TEST at :869).",
       "evidence": [
         {
           "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:a30a8106820285d6e307ba0f6e9e5339c1b758a6a663d15a98d67eb021ece89d"
+          "version": "repo-file-v1:sha256:a9a0ac04edc56b6f5c05860ca54753759e31a6ce3e871b3b4699e1cd8029a699"
         },
         {
           "resource": "repo://test/src/bbd_chorus_tests.cpp",
@@ -75,6 +75,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-15T01:50:10.278Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

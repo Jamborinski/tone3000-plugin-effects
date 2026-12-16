@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:832ff31c82a5da41ac6c5b6f852686e1e84320b790f317daf5f5b85dc9471c4c",
+  "pageVersion": "sha256:93fdd4806dd9f1913a0e27e14d4ffe06f77c8cd02b42122d9e0a52a938868717",
   "claims": [
     {
       "id": "claim_67ac59d281154c109a2726c98fa405af",
@@ -55,7 +55,7 @@
           "version": "repo-lines-v1:sha256:f17bc9eba4b7afb662ca6b06c99facf1bfab75f0e5fcfba473e874081e65e96a:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTA0OWQ5YWYyMTZiMzc3OWQ2ODE4OTQzODAwMTIyYzJhZmM5Y2M3MTVmZjA0ZDhlY2NjYjUxMzQxN2RjN2MwYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTFhZGVhNjgzMDE0ZjExOTkyOTYwM2IyYmMyY2I1MDIzMmMxMDFjNjgzYWVhN2I1ZjM4OWJhNDM4NjZjNzY3ZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzk4ZGI5ODUwNDgyY2MwMTE5NzhjZDAzYzhiNWMxNWZiZDhmNDMyNjY2Yzc0ODExOWVhZjRlZWVhMTc1MjQ0MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTk5ODhmNzhkNTFmOGE5OWVjZWZlODhhZjQ0NWU3MzIxYjIzNWE2ODg5NDdiNTgwMmQzOWI1NTMzMGEwNjhkNCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1038-L1038",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1044-L1044",
           "version": "repo-lines-v1:sha256:33a8507afcd9f6f586439b9d579ebd3931ca07c247dabf94b87e7af0a3fa33ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNhODUwN2FmY2Q5ZjZmNTg2NDM5YjlkNTc5ZWJkMzkzMWNhMDdjMjQ3ZGFiZjk0Yjg3ZTdhZjBhM2ZhMzNlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNhODUwN2FmY2Q5ZjZmNTg2NDM5YjlkNTc5ZWJkMzkzMWNhMDdjMjQ3ZGFiZjk0Yjg3ZTdhZjBhM2ZhMzNlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2EzYzM2NmRmZWY0MTRmYzc0MWQ4ODA4YzY1MTEyNDVlMDBjMTVlNjlmZmM2ZjU5MDBkZTA1MDA2NThlMTgyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzMxZWM4OGVhMWM1ZjgwMWE5YjMzMzNkNGQzYThlOWI5ZDFlNTlhNTFmNmExZTVlN2ExMGU2M2ZhNTgzZjViMyJ9"
         },
         {
@@ -63,7 +63,7 @@
           "version": "repo-lines-v1:sha256:7947935c0c62d0cf2acf9c550a7af793c578a05956847d42e0368a36e5ee7ace:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3MjRiZmI4NWRiMTI3OWI0MGZhODRlMGY0MTQwYWYyMTQ4NzNmMjJkM2QwMzZmYzNkOWYwYmFhMDBlZmEwNDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4Yjg3YTUyODNiMTRmNDU0YzRiODk4NmFhMDMyYzZlODYxZmVjMTcxN2NmYjRiZTRiNmE3YTA0Yzc0YTdjNDgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU4ZTE4NDBkMThkNDkxZWU2Y2I0MjQ5YzlhNDE0MWE0NzMzYmUxYzMxZTk0OWNiZWZlYTFjNjljN2IzN2FhOTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlMTNiOWNiMTFlNDU3ZjNhOGUyZDU0MTM1MmU1NTg1MGNmZDAyM2RmOGZmNjkyNjJmOTk3NDFkNzU4MDI4ZjkifQ"
         },
         {
-          "resource": "repo://test/src/vibrato_tests.cpp#L1627-L1657",
+          "resource": "repo://test/src/vibrato_tests.cpp#L1634-L1664",
           "version": "repo-lines-v1:sha256:5cb309671b2f54dc51b6d065d03717ccd1dc14edc4db7b9c6c18ad19141135c2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg1OTJhODhmYWEwOWE0ODcxMTg1MzRiZTg1MGRlZjg3MjdkYTg2Mzk5ODY5ZjBiZDY5NGZiZjE1YWEzMmY2NDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3NmIwYThiNmJkODJmMTE3NThkNmU3NzM2MzdkYTFmZThkM2EzZjgzYzAzODIxY2NjYjI3MDk2YzQ2NGZlODAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ5MmZmNjQ1NzM0MjNhMTUyZjgyMzM3ZTI0ZTY3MmZkMzQyM2UxYzFhNDM0OTEwZjUzNWI5NjRlNTFlOTc0NTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMGIzNmFhNzRhNTliY2Y0YTg4MTg1ODM3ZjY1OGFmYWYzNjQ2ZWZmMmJiMTZjMzkyOGQwZTkzMzVlOTQ1ZDIifQ"
         },
         {
@@ -74,33 +74,25 @@
     },
     {
       "id": "claim_5b7a5ff08c604fc289334f64e49836cc",
-      "statement": "Vibrato ships six brand-free factory presets (Shimmer, Classic, Tape Wobble, Spin, Wide Drift, Random Warble) in kVibratoPresets (NodeView.cpp:5291-5298) — every row carries ALL 7 params with vibratoMode FIRST in real units, capture mirrors the order (:4735-4751), and the preset-bar reveal rides the second-chain list (|| k == \"vibrato\", :2613); user presets persist to vibratoPresets.json via t3k::presets::Store. Tests: 34 TEST() across 7 suites in test/src/vibrato_tests.cpp (preset rows applied through the real setBlockParam path at 100% wet, pairwise minimum 1.1477 vs the 0.10 gate, PresetStore round-trip) plus the synthesized sweep row T3K_SWEEP_KIND_TEST(Vibrato) at all_params_sweep_tests.cpp:863 with intModeAxis modeCount=4; VibratoState save/load clamps read Vibrato::kNumModes symbolically (ProcessorState.cpp:1038).",
+      "statement": "Vibrato ships SEVEN brand-free factory presets — Default first (the 2026-12-15 Default-row law: rate 0.5/depth 0.5/time 0.4/spread 0/tone 0.5/feedback 0/mode 0 == fresh-insert NSDMI exact; excluded from the pairwise character matrix with an in-test rationale) — then the six characters (Shimmer, Classic, Tape Wobble, Spin, Wide Drift, Random Warble) in kVibratoPresets (NodeView.cpp — anchors move with kind additions, locate by symbol): every row carries ALL 7 params with vibratoMode FIRST in real units, capture mirrors the order, and the preset-bar reveal rides the second-chain list (which now also carries phaser + rackDelay); user presets persist to vibratoPresets.json via t3k::presets::Store. Tests: 34 TEST() across 7 suites in test/src/vibrato_tests.cpp (the 7-row verbatim mirror applied through the real setBlockParam path at 100% wet, character pairwise minimum 1.1477 vs the 0.10 gate, PresetStoreRoundTrip asserting 7 rows) plus the synthesized sweep row T3K_SWEEP_KIND_TEST(Vibrato) with intModeAxis modeCount=4; VibratoState save/load clamps read Vibrato::kNumModes symbolically.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2613-L2613",
-          "version": "repo-lines-v1:sha256:e82a9d509b1b5a1e10c3c8799fad5ca7d4d37fe81ea6e9d5e828b45493d1f380:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgyYTlkNTA5YjFiNWExZTEwYzNjODc5OWZhZDVjYTdkNGQzN2ZlODFlYTZlOWQ1ZTgyOGI0NTQ5M2QxZjM4MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgyYTlkNTA5YjFiNWExZTEwYzNjODc5OWZhZDVjYTdkNGQzN2ZlODFlYTZlOWQ1ZTgyOGI0NTQ5M2QxZjM4MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmFkNGJiMzlmNDdlOWQzMDAwYThmYTA3ZjRjMjlkYjJiMTMzYTliYmIwYzkyNjcyMTdiOGQwNTI5MjQyZDRmNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTY1MTg2NWEzYjc3OGQ3NmFhZWE3NWYxYTRjYTY0NzZjZThkYzQxMGE5NjJjZTA3MmViZDg4NTI5ZDUxMTljMiJ9"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
+          "version": "repo-file-v1:sha256:586511e117e8bf68203776cded8c7836bb61c068a2d25f60ce8e6154804abd8a"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L4735-L4751",
-          "version": "repo-lines-v1:sha256:91804e1e46ae6e656053316503b58a8a336108395a9a019a2295c06542b561e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBkODZhMzVlZWQyOGY4MTg3OWQzNTY2NDBkNDk5N2Y4MzI1ZjQyODEwM2U5YmM1N2RhNDM2NmMxMzg3MTYwNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRlNmIwMDcwNzE3MjA0ODcxMmFiZjYyZDI0ZTJmZTlmMjk3MTkxNDhjYWZjZTAzMmQ4MmVkMjBiOTQ5YWE0ZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1NDg0YjA2NDlkZTdlZjkyYzQyOGU1NmEwNWVmYzI5NzRmNTdkOTdmOGY5MTQ3MWRkZDZmZjZkNGZkZjU2MTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFlOTgwMGU3ZmQ1YjJlOWExNWFmM2IxNTJkNTMyYTFhZWI5ZmU5MDFhMzc5ZDE3ZjNkMGQwNDNmYTZkNjI3MWYifQ"
+          "resource": "repo://test/src/all_params_sweep_tests.cpp",
+          "version": "repo-file-v1:sha256:a9a0ac04edc56b6f5c05860ca54753759e31a6ce3e871b3b4699e1cd8029a699"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5276-L5310",
-          "version": "repo-lines-v1:sha256:d8649f7d42a292c57ce4a9e743553ba32dc5bd5d3b696b81e4c02e8f649823de:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI1YTRmMTFkMmQ3ZGIzYjFkMWZhNmVmMWI4MWRhNGM0MTQwOTliOWNlMzNhNGNhZWI3YTg4ZWRiOTI4OWUxZTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0MTdmZGRjZjFjMTVmYzg4NWMwNDViMTI2MjdjNDY3ZDg2MzI4YzNmZWIxYWJjMjk2ZjBjYjhhZDkxZTE0ZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBkMDkzODZkYmUzZjIyNWRmYzUwNTRlZTBkMjY0MWZmNTdlYTk3MGQ5YjQ1MTBiNzk5YWI2ZjEyZWI1NjIzNDMifQ"
-        },
-        {
-          "resource": "repo://test/src/all_params_sweep_tests.cpp#L863-L863",
-          "version": "repo-lines-v1:sha256:391467447d24fa04dce023e97504dd7a1eb5213a3dd96ecc9b475f5861420990:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkxNDY3NDQ3ZDI0ZmEwNGRjZTAyM2U5NzUwNGRkN2ExZWI1MjEzYTNkZDk2ZWNjOWI0NzVmNTg2MTQyMDk5MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzkxNDY3NDQ3ZDI0ZmEwNGRjZTAyM2U5NzUwNGRkN2ExZWI1MjEzYTNkZDk2ZWNjOWI0NzVmNTg2MTQyMDk5MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTMzZjI1NWRiODU3YWU2ZDNjY2FhM2E4ZTc3YjFjYjZlZGVlYzNmODhhZTNiZDkyYzM5ODc4OWI0OWQxZDU0ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTA5YTQxNTBhY2E1MjVmMWQyMTE0MzFmZGNjYTRhOWU2NGI4OTMwZjJkNzBlZGU2NmNjYWE2ZTNmNzM0MmY3MyJ9"
-        },
-        {
-          "resource": "repo://test/src/vibrato_tests.cpp#L1247-L1349",
-          "version": "repo-lines-v1:sha256:f40be838ea97115a69f6167ca734a6f32186591f1852eaa8223a1cf5c37fa477:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAzLCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJmMTgzMzQwODQwZjFjOWE5NDdjMTk2MGM5OWJjZmRlYmM3NTU2MzFlZGY3OGNhOGY3N2M3MmU4NTM2Y2Q1MTFhIiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiIwMWJhNDcxOWM4MGI2ZmU5MTFiMDkxYTdjMDUxMjRiNjRlZWVjZTk2NGUwOWMwNThlZjhmOTgwNWRhY2E1NDZiIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJmYjU4MGU5NjRmODNhNDczZjQzZDQ0Mzg0NjI5NDlkNjhiNTYwMGZkYTc4N2YxNjM3NDVkMDBkZTg5Y2JmMzZhIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0MTliZmY3OGRlNWJiYjljNGIxZGYxMWIzMTgzMjg5MjExMWQ4ODUxZDI4ZDc2NWZlYmMyOGQxMWY5MzM4MmIzIn0"
+          "resource": "repo://test/src/vibrato_tests.cpp",
+          "version": "repo-file-v1:sha256:d8c0b40925a34ca9e5077810d40da008ff5cce58f8e7d19dfaebd26452ac5ed1"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-15T20:56:24.664Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

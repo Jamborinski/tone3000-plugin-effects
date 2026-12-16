@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:78e2210bf820824e0871c253567ef2941a0368629995309bbe7852bfe3672308",
+  "pageVersion": "sha256:b3a1e3ffdd814ab725668df739727a9b36a651a0354dafeac18836892c9ef7db",
   "claims": [
     {
       "id": "claim_a5b73be05bce4dee8bced34b2f14bf60",
@@ -47,7 +47,7 @@
           "version": "repo-lines-v1:sha256:d4f365d3de2a6fad06b8c734dedad5f0ae229a37450fcc17e7885b528bc852b3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRmMzY1ZDNkZTJhNmZhZDA2YjhjNzM0ZGVkYWQ1ZjBhZTIyOWEzNzQ1MGZjYzE3ZTc4ODViNTI4YmM4NTJiMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDRmMzY1ZDNkZTJhNmZhZDA2YjhjNzM0ZGVkYWQ1ZjBhZTIyOWEzNzQ1MGZjYzE3ZTc4ODViNTI4YmM4NTJiMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjAxZDQ0ZGY1NGEwYzY0NjQ0MTM0M2NkYzBmMmM0NjRjYjlhMzc2MWNkN2Q0NGU2MzE0MjEwNTgwZDgzOWZhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzhlMTg1ZGNjMmYxYWZmZTE1MzNkNDY5YWRmODk4NjU4OTllZGI0MWJiYmFjOWMxNDM4N2JjN2EzMmNjNTIzNCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L645-L651",
+          "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L683-L689",
           "version": "repo-lines-v1:sha256:992210a86925e9f91c1841d5414716e0cafb997c0b0f7520c3ffa0aa9b6d7dbd:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDM1MTZlZmVhMWZjZjFjMjAxNTg3N2Q1ZTM3NDBlYWYyZDMyODczNmE2ODY5OTA1OWUwOTYxYWFhYTU0YjhiZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWI2YTY5MzlmMjJjNTIxNTc0ZjFlNTc2MWFmYTllNWY0NjhjNGU1YzZkOGIzZWI4Nzc0ZDliZmQ1MDU1MWI2YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTU0YjgzZGEwYTM2MGRiOGViNmRmMmNlMzBkMDJkYjdhMWMwYzE0NDg0NGM4ZTc2MDFjMWFhZWRhYmNjZTE2MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDA3YTRlMWY0NjBjOGUxNzE3ZmU4OWU1ZjQ1YTNlN2I2ZWU4MmNlODU3MTE1MjVlZGYxYmIxNTg1ODA1ZGIxNiJ9"
         },
         {
@@ -58,19 +58,19 @@
     },
     {
       "id": "claim_0135f036e6e841288c3598c2e89a7cbb",
-      "statement": "oceanBloom is an INDEPENDENT decorrelation amount scaling the even/odd line parity panning (panDir = ±1 per lane, gain = 0.5 ± bloom·0.5·panDir, OceanReverb.cpp:800-809) and is NOT multiplied with spread (the old spread·bloom product made the default output mono and left spread inert); defaults 0.5/0.5 agree across all five sources of truth (OceanReverb.h NSDMI, ChainBlock.h:1445-1459, ProcessorChain.cpp, ProcessorState.cpp, ChainState.cpp); pinned by BloomIsLiveDecorrelation (test:486).",
+      "statement": "oceanBloom is an INDEPENDENT decorrelation amount scaling the even/odd line parity panning (panDir = ±1 per lane, gain = 0.5 ± bloom·0.5·panDir, OceanReverb.cpp:800-809) and is NOT multiplied with spread (the old spread·bloom product made the default output mono and left spread inert); defaults 0.5/0.5 agree across all five sources of truth (OceanReverb.h NSDMI, ChainBlock.h:1873-1888 ocean field block, ProcessorChain.cpp, ProcessorState.cpp, ChainState.cpp); pinned by BloomIsLiveDecorrelation (test:486).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1445-L1459",
-          "version": "repo-lines-v1:sha256:6b4c8a0fdf0b09d9ca53a0e8294fccf34bb2d7e51f1d748448e4a6ac0c1d9dd6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZWYyOTZkMjliZDEzNTM4MmM5Mzk1OTA1ZDAyZmM2NGZjYTQyY2ZjMzMyYWFiMWNlMWVhNWUwYmU4MWU0ZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczZjlhZGJkNzVjYTQ5MjRlOGYxMWNkMzVjZTU4ZDVjNmFkZTFhZDFhMmI1NmY5OGE5ODY5Y2ZkNjZjZDk5ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzMWU4OGExYWE0NTdiZTY0YzVkYzk4N2I4ZjcyMGNjYTcxNDI0ZGQ4MDIwZjY4YWFmMjZjYzk1ZTk5NGQyNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxZDFiYzMxOTBhYjZjYWUwM2MzMTNmN2VjMTVmYWExMjk3NmVhMGQ3YTQ2YWRmZGU3ZWE3MGI4NTI1NjFlZGIifQ"
+          "resource": "repo://plugin/include/ChainBlock.h#L1873-L1888",
+          "version": "repo-lines-v1:sha256:2e256a138f1f13b63b8a8be285923c9e354d6939512d78c9343e1c61ce8e95c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNhZWYyOTZkMjliZDEzNTM4MmM5Mzk1OTA1ZDAyZmM2NGZjYTQyY2ZjMzMyYWFiMWNlMWVhNWUwYmU4MWU0ZGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ1ODE5YjY0Yjg1YWZhMGM2MTkxMjAxYjYzMmM0NTAwZWFkMTAwMDUxODViNDQ1OWMwZTQ3ZWM3MzYxYzY3NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzMWU4OGExYWE0NTdiZTY0YzVkYzk4N2I4ZjcyMGNjYTcxNDI0ZGQ4MDIwZjY4YWFmMjZjYzk1ZTk5NGQyNWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlYzFiZDQxMjRiZTQ4ZTQyM2MwOTFkMzI2OThiYmFkYTczMDIwYTRkYWM2Mjg2ODFmNTVkYjY2ZGRiNGU3MmIifQ"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:863e0fe089afed6b96fc41afd41aaff5d37f9fb2d2d27eedcb530abf16ebcd1a"
+          "version": "repo-file-v1:sha256:03a278428003b12e61808a9ea91dcb0f83e836ea52e11868ae23d16db6088df5"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:655f2afe8bd3bc7bae7c13c8167c0efaba006e1a7a08234b9c9189e47053308e"
+          "version": "repo-file-v1:sha256:a4a38ac1113f79d7ddb2c60eeddf3aa04b666ba116dd642d7ef120a3415fac18"
         },
         {
           "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp#L1265-L1274",
@@ -152,11 +152,11 @@
     },
     {
       "id": "claim_5ebcabee549d47f791011b17767b32ca",
-      "statement": "Ocean ships a 6-mode axis (hall/tape/gated/shimmer/spring-bed/tank-bed) selected by b.oceanReverbMode; as of the character wave (commit 258c840b) modes 4/5 display as Surf and Swell via the single OceanReverb::modeName() table (OceanReverb.cpp:471) — display-only rename, enum values and persisted indices unchanged. Gates: ModeDisplayRenameIsDisplayOnly and ModeClampAndNames (test/src/ocean_reverb_effect_tests.cpp:979). Wrapper trim table FINAL (258c840b, zeroed-table sustained protocol, confirmed to 0.01 dB): {0.00, +2.68, 0.00, +0.74, -2.90, +0.03} dB at ChainBlock.h:1530-1546; factory preset table unchanged (NodeView.cpp:4214-4229).",
+      "statement": "Ocean ships a 6-mode axis (hall/tape/gated/shimmer/spring-bed/tank-bed) selected by b.oceanReverbMode; as of the character wave (commit 258c840b) modes 4/5 display as Surf and Swell via the single OceanReverb::modeName() table (OceanReverb.cpp:471) — display-only rename, enum values and persisted indices unchanged. Gates: ModeDisplayRenameIsDisplayOnly and ModeClampAndNames (test/src/ocean_reverb_effect_tests.cpp:979). Wrapper trim table FINAL (258c840b, zeroed-table sustained protocol, confirmed to 0.01 dB): {0.00, +2.68, 0.00, +0.74, -2.90, +0.03} dB at the ChainBlock.h ocean trim section (kOceanModeTrimDb; values unchanged by later waves). Factory preset table now carries SEVEN rows as of 2026-12-15: the leading 'Default' (11 keys == fresh-insert NSDMI exact, added per the Default-row law; ~NodeView.cpp:5277) plus the six curated characters (Bright Wash/Analog Tide/Gated Sea/Shimmer Drift/Spring Tide/Harbor Room) — anchors move with kind additions; locate by symbol.",
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:a22616461522150673e923e7bf40c524fd135f0d52ef75857961149c8313bb08"
+          "version": "repo-file-v1:sha256:8ed34af159306f1084af3503e402144daa30d9af78323c63661b3f43bb4f3980"
         },
         {
           "resource": "repo://plugin/src/effects/oceanreverb/OceanReverb.cpp",
@@ -164,7 +164,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:12cf84106f42a14ec9237689ea5568e0b9a17ca557f6f0a7af49904fd60223c5"
+          "version": "repo-file-v1:sha256:586511e117e8bf68203776cded8c7836bb61c068a2d25f60ce8e6154804abd8a"
         },
         {
           "resource": "repo://test/src/ocean_reverb_effect_tests.cpp",
@@ -229,6 +229,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-13T18:43:16.058Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

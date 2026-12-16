@@ -2,10 +2,10 @@
 type: "Reference"
 title: "June Chorus"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-14T21:58:30.558Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T01:50:10.278Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -61,9 +61,11 @@ character placed on the read hits the first signal, not just recirculation.
 
 ## Mode wave (2026-12-14)
 
-`enum Mode` (`JuneChorus.h:64-83`) is an **append-only save contract** —
+`enum Mode` (`JuneChorus.h`) is an **append-only save contract** —
 ints are never renumbered (no mode machinery ever existed in this engine,
-so every index was free; verified by git history). `kNumModes = 9`,
+so every index was free; verified by git history; REVISED IN PLACE on
+2026-12-14: index 6 Grit→**Warm**, 7 LoFi→**Dark** — shipped presets
+carrying 6/7 adopt the new characters, user-accepted). `kNumModes = 9`,
 display-only `modeName()` with `juce::jlimit` clamping, and `jlimit`
 clamps on every load path:
 
@@ -75,8 +77,8 @@ clamps on every load path:
 | 3 | Warped | Deterministic two-LFO irrational beat walk (`kWarpedBeatRatio`), bounded ±`kWarpMaxSamples` = 420 smp, one-pole `kWarpedTauSec`, L/R-opposed, depth floor |
 | 4 | Doubler | **Static double-track**: forced voice 2 (in-phase law), 14-sample constant spread (`kDoublerSpreadSamples`, `JuneChorus.cpp:306`), gain imbalance 0.7; NO rate floor (tuning r1: the ≥4 Hz floor on a 7–20 ms delay WAS audio-rate vibrato — user ground truth) |
 | 5 | Throb | **Wet-bus output pump**: downward-only envelope at 2.75 Hz, depth 0.75 (swing 0.25..1.0) applied post-M/S to the whole wet (`JuneChorus.cpp:520-534`), engine-side normalization `kThrobMakeup = 1/(1−depth/2)` (`JuneChorus.h:228`) so AM character is level-neutral |
-| 6 | Grit | Feedback-write saturation in unit-gain form `softClipUnit(x, kGritWriteDrive=2.0)` (`JuneChorus.cpp:103-104`), feedback floor `kGritFbFloor`, coarse wet output stage (fold + quantise + makeup) so the FIRST signal is audibly coarse |
-| 7 | LoFi | ZOH sample-and-hold on the read path (`kLoFiZohDiv` = 2 → 24 kHz at 48 kHz), ~8-bit read quantiser (`kLoFiQuantScale`), tone knob rides a dark ceiling `min(user, kLoFiToneCeil)` |
+| 6 | Warm | Creamy warm saturation on the feedback write in unit-gain form (`softClipUnit(x, kWarmWriteDrive = 2.0)`, `JuneChorus.h:240`), mode-internal feedback floor `kWarmFbFloor = 0.3` (`:244`, pre-0.6 cap), and a gentle one-pole warmth wet stage `kWarmLpfHz = 6000` (`:245` — the BbdDelay warm-stage anchor); replaced the old Grit character in place per the 2026-12-14 ruling |
+| 7 | Dark | Dark tone floor `max(userTone, kDarkToneFloor = 0.95)` (`JuneChorus.h:254` — per-voice fc ~1.4 kHz, darker than the 0.87 default's ~2.2 kHz) plus a gentle per-voice feedback damping one-pole `kDarkDampHz = 4000` (`:255`) on the feedback tap — vintage aged/dark; replaced the old LoFi character in place per the same ruling |
 | 8 | Sub | **Static body first, slow swell as overlay**: forced voice 2 in-phase + 12-sample constant spread (`kSubSpreadSamples`, `JuneChorus.cpp:308`) for immediate beating, plus rate ×`kSubRateScale` (0.5) and depth floor (tuning r1: half-rate motion alone is invisible in short bursts) |
 
 **Zero-seed ruling**: unlike the delay waves, NO mode transition ever
@@ -86,18 +88,21 @@ moves a user knob — character rides mode-internal always-on floors
 latch mechanics remain: latch updated AFTER the live-edge check
 (`JuneChorus.cpp:215-218`), `reset()` re-syncs (`:160`),
 `setParamsFromState()` pre-syncs it so a restore never fires the edge
-(`:192`); the live edge calls `resetModeDynamics()` for mode-gated state
-(warp walk, ZOH counter, throb phase). Mode constants glide with 5 ms
+(`:192`); the live edge calls `resetModeDynamics()` for the new mode's
+mode-gated state. Mode constants glide with 5 ms
 ramps; every stage hard-skips at settled endpoints so mode 0 is exact.
 
-**Level parity**: `kJuneChorusModeTrimDb[9]` (`ChainBlock.h:1232`) is
+**Level parity**: `kJuneChorusModeTrimDb[9]` (`ChainBlock.h:1277`) is
 surgical — every entry exactly 0.0f or ≤ −3 dB, measured at factory dials:
-Standard 0 · Ensemble 0 · **Wide −4.0** · Warped 0 · Doubler 0 · Throb 0
-(raw −3.97 fixed engine-side via `kThrobMakeup`, never by a positive
-trim) · Grit 0 · **LoFi −5.25** · **Sub −3.0** (forced-V2 body).
-`kJuneChorusTrimTauSec = 0.05` (`:1255`); the applier (`:1271`) runs
-post-engine/pre-mix in `Processor.cpp` (snap-on-prepare `:820-823`,
-application `:1931`).
+Standard 0 · Ensemble 0 (raw +2.98, inside ±3) · **Wide −4.0** (raw +3.91)
+· Warped 0 · Doubler 0 (raw +1.69, inside ±3) · Throb 0 (raw −3.97 fixed
+engine-side via `kThrobMakeup`, never by a positive trim) · Warm 0.0 ·
+Dark 0.0 (re-measured −2.10 / −2.00 dB at the 2026-12-14 Grit→Warm /
+LoFi→Dark replacement — both inside ±3 ⇒ no trim; the old LoFi −5.25
+entry died with the mode) · **Sub −3.0** (forced-V2 body).
+`kJuneChorusTrimTauSec = 0.05`; the LinearSmoothedValue applier
+(`ChainBlock.h:1321`) runs post-engine/pre-mix in `Processor.cpp`
+(snap-on-prepare).
 
 **Invariants pinned by tests**: mode-0 golden digest **`0xff692303`**
 (factory dials, seed 0x5EED1234) and churn digest **`0x7c6619d2`**
@@ -134,25 +139,31 @@ voice rates; and `mode` (int 0..8) is **appended LAST** to `Params`
 `ChainBlock.h` must match. Voice 1 enable is `chorus1Enable` (0/1).
 
 `juneChorusMode` rides all five carriers: `ChainBlock.h` field + packer
-(mode LAST) → `ProcessorState.cpp` save `:439` / load `:1007` with
-`jlimit(0, kNumModes-1)` + factory fallback 0 → `ProcessorChain.cpp` row
-default `:1994` / copy `:2405` / ValueTree `:2904` / `setBlockParam` with
-clamp / **both whitelists** (`isEffectParam` `:3600` AND
-`isDiscreteEffect` `:3626`) → `ChainState.h/.cpp` clamped parse → NodeView.
+(mode LAST) → `ProcessorState.cpp` save/load with `jlimit(0, kNumModes-1)`
++ factory fallback 0 → `ProcessorChain.cpp` row default / block↔row copy /
+ValueTree push / `setBlockParam` with clamp / **both whitelists**
+(`isEffectParam` AND `isDiscreteEffect` — a param missing from either is
+silently dropped) → `ChainState.h/.cpp` clamped parse → NodeView. (Line
+anchors from the June wave moved with later kind additions — locate by
+symbol.)
 
 ## UI & threading
 
-Node strip **7×2** (14 knobs, `juneChorusStrip` branch, `NodeView.cpp:3510`,
-`:3656`) with the two voice-enable toggles — now labelled **Voice 1 /
+Node strip **7×2** (14 knobs, `juneChorusStrip` branch) with the two
+voice-enable toggles — now labelled **Voice 1 /
 Voice 2** (the 2026-12-14 help rename freed the word "mode" for the new
 axis) — riding the shared tapA_/tapB_ TextButtons. The strip's mode line
 shows `modeName(mode)` + voice summary and opens the display-only family
-menu (`ModeTableEntry`, `NodeView.cpp:4087`): Standard {0} ·
-Ensemble {1,2} · Motion {3,4,8} · Character {5,6,7}, with blurbs; no
-third-party product names anywhere. Presets: the June factory table ships
-**Factory / Ensemble / Grit** with `juneChorusMode` FIRST (the bbdDelay
-rule, `NodeView.cpp:4885-4901`), and `presetCapture` records the same key
-order (`:4503-4508`). Icon `research/icons/juneChorus.svg` (registered as
+menu (`ModeTableEntry` `NodeView.cpp:4244`; menu branch `:4532`):
+Standard {0} · Ensemble {1,2} · Motion {3,4,8} · Character {5,6,7}, with
+blurbs; no third-party product names anywhere. Presets: the June factory
+table ships **Default / Ensemble / Warm** with `juneChorusMode` FIRST
+(the bbdDelay rule, `NodeView.cpp:5405-5415` — all rows == fresh-insert
+NSDMI for the Default entry, factory tone 0.87; the first row was renamed
+from "Factory" per the 2026-12-15 Default-row law, and the third row has
+been "Warm" since the 2026-12-14 Grit→Warm re-tune — an earlier revision
+of this page listed "Grit", which is not a current row name), and
+`presetCapture` records the same key order. Icon `research/icons/juneChorus.svg` (registered as
 `kJuneChorus` / `kJuneChorusNode` in AudioIcons.h). Threading like
 TapeEcho/BbdDelay: `prepare()` from `prepareToPlay` sizes the delay lines;
 `setParams()` on the message thread under `chainMutex` precomputes LFO
@@ -162,11 +173,12 @@ allocation.
 ## Tests
 
 The JuneChorus tests live in **`test/src/junechorus_tests.cpp`** —
-**43 TESTs**: the original 24 (`JuneChorusTest` ×4, `JuneChorusPerVoiceTest`
+**44 TESTs**: the original 24 (`JuneChorusTest` ×4, `JuneChorusPerVoiceTest`
 ×3, `JuneChorusWidthTest` ×4, `JuneChorusSweepTest` ×9,
 `JuneChorusStabilityTest` ×1, `JuneChorusLevelTest` ×3, split out of
 `rack_delay_tests.cpp` in the 2026-12-12 wave-3 suite split) plus the
-19-test `JuneChorusModeTest` battery from the mode wave: golden digest +
+20-test `JuneChorusModeTest` battery (19 from the mode wave + 1 net from
+the 2026-12-14 Warm/Dark guard replacement): golden digest +
 churn isolation, pairwise distinctness on BOTH raised-dial and clean-canvas
 probes (nrmsd ≥ 0.05), bounded/finite at fb-max in all modes, clamp + name
 pins, the no-seed pin (no knob field changes on any live transition),
@@ -175,12 +187,14 @@ snaps read position at 440 Hz by design), trim surgical + ±3 dB parity,
 `FeedbackIsLiveThroughCarrier` (real `TONE3000Processor` + `setBlockParam`
 path), and the audition-domain perceptual guards measured in the user's
 regime (100% mix, short bursts, feedback pushed): Warped pitch-motion
-(≥5× sustained / burst cents), Grit first-output THD + carrier ring/sustain
-liveness, Throb within-burst AM depth (≥0.20, ≥3× std — tuning r1 moved
+(≥5× sustained / burst cents), Warm/Dark character guards
+(`WarmCharacterGuards`, `DarkCharacterGuards` — the 2026-12-14
+Grit→Warm / LoFi→Dark replacement), Throb within-burst AM depth (≥0.20, ≥3× std — tuning r1 moved
 the pump to the wet bus after "sounds the same as Standard"), Ensemble
 mono-sum ratio + best-lag spread, Doubler double-tracked-not-vibrato
 (cents calm ≤2× std + burst thickness ≥1.15), Sub burst thickness ≥1.15 +
 motion-rate band 0.25..0.75×. The all-params sweep carries a JuneChorus
 `KindSpec` row with `intModeAxis` + companion rows pairing the M2-gated
-knobs with `juneChorusC2Enable = 1.0` (`all_params_sweep_tests.cpp:175`,
-test macro `:807`).
+knobs with `juneChorusC2Enable = 1.0` (`all_params_sweep_tests.cpp`
+KindSpec + `T3K_SWEEP_KIND_TEST(JuneChorus)`; green in the 1938-test
+full gate, post-Phaser 2026-12-15).

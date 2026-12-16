@@ -5,12 +5,14 @@ description: "The AmpTremolo effect block: three vintage tremolo mechanisms (Opt
 tags: [effects, tremolo, amp, dsp, lfo, presets]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T15:22:43.102Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-6f913a0b436598a64ba8b5e5
     resource: repo://plugin/include/effects/amptremolo/AmpTremolo.h
+  - id: openwiki-source-662a719979ab4536c76a7da5
+    resource: repo://plugin/ui/core/AudioIcon.h
   - id: openwiki-source-67d1c6a3791e9dfb646b1a31
     resource: repo://plugin/ui/core/CustomIcons.h
   - id: openwiki-source-7fb62e48416333f990bd3d93
@@ -21,7 +23,7 @@ sources:
     resource: repo://test/src/amptremolo_tests.cpp
   - id: openwiki-source-34942db957942a87aa1908e9
     resource: repo://test/src/chain_load_param_restore_tests.cpp
-generated: { by: "pi", at: "2026-12-15T15:22:43.102Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 ---
 
 # Amp Tremolo — vintage tube-amp tremolo effect
@@ -146,9 +148,11 @@ the param-chain-wiring page for the full law and its boot-restore pin.
   (BBD-Chorus pattern), selecting through the existing
   `setBlockParam("ampTremoloStyle", …)` dispatch with NO re-seed (the engine
   crossfades style switches itself). The strip also carries the preset bar
-  (five factory rows at `plugin/ui/views/nodeview/NodeView.cpp:5024-5030`:
-  Factory 0/4.0 Hz/0.50/0 dB, Slow Chop 0/1.5/0.70/0, Bias Grind 1/5.0/0.85/
-  +3, Harmonic Pulse 2/8.0/0.60/0, Clean Trem 0/4.0/0.30/−6) — the generic
+  (five rows at `plugin/ui/views/nodeview/NodeView.cpp:5315-5340`: Default
+  0/4.0 Hz/0.50/0 dB — renamed from "Factory" per the 2026-12-15
+  Default-row law, values unchanged and == the fresh-insert defaults;
+  Slow Chop 0/1.5/0.70/0, Bias Grind 1/5.0/0.85/+3, Harmonic Pulse
+  2/8.0/0.60/0, Clean Trem 0/4.0/0.30/−6) — the generic
   preset system's rules (zero-seed rows, style key first, user presets in
   `<appdata>/ampTremoloPresets.json`) live on the presets-persistence page.
 - **Gallery tile:** three knobs — row 1 `Mix | Rate | Depth | Gain`, row 2
@@ -184,7 +188,11 @@ finite), `MidStreamStyleSwitchIsClickFree`, `TweedDcBlockHoldsMeanNearZero`
 `FlatPassThroughAtDepthZero` (1e-5; Harmonic settling window),
 `StylesAreDistinctAtDefaults` (no-op-engine catcher), `LevelParityAtDefaults`
 (≤3 dB), `IdenticalStereoInputStaysMono`, and
-`FactoryPresetSeedsApplyAndRender` (the preset law test). Companions:
+`FactoryPresetSeedsApplyAndRender` (the preset law test — its private row
+copy was renamed in lockstep with the 2026-12-15 Default-row law: the row
+string is now "Default" while the test function name stays, and the
+in-test assertion "Default row must equal the engine defaults at style 0"
+(`amptremolo_tests.cpp:377`) still passes). Companions:
 `AmpTremoloGainScale.FullRangeAcrossTheKnobFace`
 (`test/src/effect_ui_scale_tests.cpp`), `T3K_SWEEP_KIND_TEST(AmpTremolo)`
 (mode-axis KindSpec), and the chain-load boot-restore pair (params +

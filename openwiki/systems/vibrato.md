@@ -18,8 +18,8 @@ sources:
     resource: repo://test/src/vibrato_tests.cpp
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T20:56:24.664Z
-generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
+    at: 2026-12-15T23:48:46.680Z
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 ---
 
 # Vibrato modulation effect
@@ -166,28 +166,32 @@ carries all 7, `isDiscreteEffect` carries only the mode, :3679/:3695);
 `Vibrato::kNumModes` SYMBOLICALLY); `ChainState.cpp` clamped parse
 (:364-366); `Processor.cpp` engine dispatch (:1937) + prepare arm (:894).
 Registration: kind enum + "vibrato" strings, Modulation add-menu category
-(31 leaves, pins at `SelfTests.cpp:1401`), icon SVGs
-(`research/icons/vibrato.svg` + node/) + AudioIcons, palette 31
-(`node_model_tests.cpp:81`), a dedicated `addEffectVibrato` Help key (no
-Tremolo-key reuse — that debt stays only on ampTremolo), every param/mode
-documented in Help.cpp.
+(now 32 leaves after the phaser wave; pins at `SelfTests.cpp:1401`), icon SVGs
+(`research/icons/vibrato.svg` + node/) + AudioIcons, palette 32
+(`node_model_tests.cpp:83`, old pins recorded in comment), a dedicated
+`addEffectVibrato` Help key (no Tremolo-key reuse — that debt stays only on
+ampTremolo), every param/mode documented in Help.cpp.
 
 **UI:** `refreshModeLine` branch (NodeView.cpp:2101) with the family menu
 for mode selection (`modeTable`'s vibrato entry, `ModeTableEntry` over
 `kNumModes`), blurbs table at :362, and the preset-bar reveal riding the
-second-chain list (`|| k == "vibrato"`, :2613). No header-slot toggles in
+second-chain list (`|| k == "vibrato"` — the list now also carries phaser +
+rackDelay; locate by symbol). No header-slot toggles in
 v1, so no clearance assertions; the strip carries the six knobs + the mode
 line. UiTestbed pin `VibratoStripShowsPresetBar` (SelfTests.cpp:6074).
 
 ## Factory presets
 
-Six brand-free rows (Law 9 — no gear names anywhere), all 7 params with
-`vibratoMode` FIRST (the zero-seed law), real-unit values in engine
-clamps. Table `kVibratoPresets` (NodeView.cpp:5291-5298; keys
-:5304-5310; capture branch :4735-4751; branch :5276):
+Seven rows — **Default** first (the 2026-12-15 Default-row law: values
+byte-exact to the fresh-insert NSDMI, one click = exact fresh state), then
+six brand-free characters (Law 9 — no gear names anywhere) — all 7 params
+with `vibratoMode` FIRST (the zero-seed law), real-unit values in engine
+clamps. Table `kVibratoPresets` (NodeView.cpp — anchors move with kind
+additions; locate by symbol):
 
 | Preset | mode | rate | depth | time | spread | tone | feedback |
 |---|---|---|---|---|---|---|---|
+| **Default** | 0 | 0.50 | 0.50 | 0.40 | 0 | 0.50 | 0 |
 | Shimmer | 0 | 0.25 | 0.30 | 0.30 | 0.40 | 0.50 | 0 |
 | Classic | 0 | 0.62 | 0.50 | 0.40 | 0 | 0.55 | 0 |
 | Tape Wobble | 1 | 0.35 | 0.55 | 0.45 | 0.20 | 0.30 | 0.10 |
@@ -217,8 +221,10 @@ substitution), VibratoSweepTest (6 knob sweep-liveness gates),
 VibratoModeTest (golden digests, churn, pairwise distinctness, bounded,
 clamp+names, zero-seed, click-free, restore-no-edge), VibratoChainTest (real
 chain: fresh-block defaults, per-knob carrier liveness, zero-seed through
-the real chain, knob-grid ceiling, factory presets at 100% wet,
-PresetStore round-trip, save/restore cycle), VibratoGuardTest (5
+the real chain, knob-grid ceiling, factory presets at 100% wet (the 7-row
+verbatim mirror — Default first; the pairwise character matrix excludes
+index 0 with rationale; `PresetStoreRoundTrip` asserts 7 rows),
+save/restore cycle), VibratoGuardTest (5
 burst-domain perceptual guards), VibratoStabilityTest (sample-rate × block
 × lane grid, silence-in/out, cold-start determinism), VibratoLevelTest (1).
 Plus the synthesized sweep row `T3K_SWEEP_KIND_TEST(Vibrato)`

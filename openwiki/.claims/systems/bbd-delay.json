@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ed79974bee286ebac013cb7616198f94dc6d083db9d6ff1dd081f74e07b0ad69",
+  "pageVersion": "sha256:9df2fafd13c8724623d52c7f4d3f1c6b185b48dc89c224a8a48ecb82ebcfe32f",
   "claims": [
     {
       "id": "claim_c7a2372d79954155b28572a021a0dec3",
@@ -80,11 +80,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:04f6bc664a161218077dff1be180d25236da31f16e6078c1ebea958a046da9d1"
+          "version": "repo-file-v1:sha256:8ed34af159306f1084af3503e402144daa30d9af78323c63661b3f43bb4f3980"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:c7f37c000d10711f02aca3e2c8a55d1727c24f1a81b192eb78344f871305d0d3"
+          "version": "repo-file-v1:sha256:03a278428003b12e61808a9ea91dcb0f83e836ea52e11868ae23d16db6088df5"
         },
         {
           "resource": "repo://plugin/src/effects/bbd_delay/BbdDelay.cpp",
@@ -136,19 +136,19 @@
     },
     {
       "id": "claim_75f67895386f4938937a3e1478a3fbc0",
-      "statement": "The node strip is a 2-row face: bbdDelayBand = kh+26 height term, kMaxKnobs 15, explicit-cell 8+7 layout (row 1 Mix/In/Out/Time/Time2/Time3/Feedback/Tone, row 2 ModRate/Mod/Spread/Grain/Dirt/Lvl2/Lvl3) from bbdDelayStripSpecs(); header T1/T2/T3 toggles beside a live mode line ('modeName · tap summary'); 4-column family menu with display-only categories and per-mode blurbs (no third-party product names); Factory/Chip presets with the mode key first; 7 new help keys; 'Fb' renamed 'Feedback' on strip and gallery face; gallery face otherwise unchanged.",
+      "statement": "The node strip is a 2-row face: bbdDelayBand = kh+26 height term, kMaxKnobs 15, explicit-cell 8+7 layout (row 1 Mix/In/Out/Time/Time2/Time3/Feedback/Tone, row 2 ModRate/Mod/Spread/Grain/Dirt/Lvl2/Lvl3) from bbdDelayStripSpecs(); header T1/T2/T3 toggles beside a live mode line ('modeName · tap summary'); 4-column family menu with display-only categories and per-mode blurbs (no third-party product names); Default/Chip presets with the mode key first (first row renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged and == the fresh-insert NSDMI); 7 new help keys; 'Fb' renamed 'Feedback' on strip and gallery face; gallery face otherwise unchanged.",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/Help.cpp",
-          "version": "repo-file-v1:sha256:0e2e0cc0fc926f89decebb3b3870ff3ecd37d9131d3413bf1ddfc2bed430d736"
+          "version": "repo-file-v1:sha256:702a04922766fc0d2b441183b77febfeaf7cf170b3b2045ff97f81bffbbd14b7"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp",
-          "version": "repo-file-v1:sha256:c956f64458d30d60add64d5b35c6571145ea44b98a6ec9bd48018afbf0dacfa9"
+          "version": "repo-file-v1:sha256:fbcf3d13a87ea65dcd87908f337855917c825e916b0fc317b34b74e052748ddd"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:1ba4ee2e37c1eefeff2b59659c5393f45abb4321b34a63010156f50a9da34e71"
+          "version": "repo-file-v1:sha256:586511e117e8bf68203776cded8c7836bb61c068a2d25f60ce8e6154804abd8a"
         }
       ]
     },
@@ -158,15 +158,15 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:04f6bc664a161218077dff1be180d25236da31f16e6078c1ebea958a046da9d1"
+          "version": "repo-file-v1:sha256:8ed34af159306f1084af3503e402144daa30d9af78323c63661b3f43bb4f3980"
         },
         {
           "resource": "repo://plugin/src/Processor.cpp",
-          "version": "repo-file-v1:sha256:51c4285ba9012e170a37d79e0697343f3491bbd7db55a6462726e39ecea17b71"
+          "version": "repo-file-v1:sha256:b539d525b7c4a7a26c45092fba07b11f7f74b2e7418adcea7170343047145aa7"
         },
         {
           "resource": "repo://test/src/all_params_sweep_tests.cpp",
-          "version": "repo-file-v1:sha256:00869299635b95be6043b7040d73f21ca10985311a268d0f8c4b1c7b9c3c5e9b"
+          "version": "repo-file-v1:sha256:a9a0ac04edc56b6f5c05860ca54753759e31a6ce3e871b3b4699e1cd8029a699"
         },
         {
           "resource": "repo://test/src/bbd_delay_tests.cpp",
@@ -177,6 +177,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-14T20:02:00.338Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

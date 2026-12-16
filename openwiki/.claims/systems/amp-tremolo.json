@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:0c43d60c48bfc136b3aa23b0ae7bb2aac408fc9250acc13af9147b8877853371",
+  "pageVersion": "sha256:51d91b1580c5d0334e84064dea14285935293bedf0bdf6917ac4eebd2f3d7999",
   "claims": [
     {
       "id": "claim_0c590b44f24043789ead0b3d7f50691c",
@@ -18,7 +18,7 @@
     },
     {
       "id": "claim_e224f92fb89e4eff8e0d46ab0e14939c",
-      "statement": "ONE phase-coherent LFO drives all styles (the Harmonic style uses the inverted copy of the same wave — never two free-running oscillators): a single phase accumulator advances once per sample, phase state is tracked per channel for setLane, and the stereo phase offset is 0.0f by design (authentic mono amp behavior), pinned by IdenticalStereoInputStaysMono. The wave is a smooth C¹ asymmetric warp of a sine (kOscAsym=0.25; warp expression 0.5·(s·(1+kOscAsym·s)+(1−kOscAsym)) at AmpTremolo.h:246) normalized to exactly [0,1] with no hard clipping — the vintage 'mildly distorted sinusoidal' character.",
+      "statement": "ONE phase-coherent LFO drives all styles (the Harmonic style uses the inverted copy of the same wave — never two free-running oscillators): a single phase accumulator advances once per sample, phase state is tracked per channel for setLane, and the stereo phase offset is 0.0f by design (authentic mono amp behavior), pinned by IdenticalStereoInputStaysMono. The wave is a smooth C¹ asymmetric warp of a sine (kOscAsym=0.25 at AmpTremolo.h:84; warp expression 0.5·(s·(1+kOscAsym·s)+(1−kOscAsym)) at AmpTremolo.h:246) normalized to exactly [0,1] with no hard clipping — the vintage 'mildly distorted sinusoidal' character.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/amptremolo/AmpTremolo.h#L240-L250",
@@ -29,8 +29,8 @@
           "version": "repo-lines-v1:sha256:dac76cf7d0d3c9bf408530b294cb20d59ae2315087357aa31bc9d5695a5a1599:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGFjNzZjZjdkMGQzYzliZjQwODUzMGIyOTRjYjIwZDU5YWUyMzE1MDg3MzU3YWEzMWJjOWQ1Njk1YTVhMTU5OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGFjNzZjZjdkMGQzYzliZjQwODUzMGIyOTRjYjIwZDU5YWUyMzE1MDg3MzU3YWEzMWJjOWQ1Njk1YTVhMTU5OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMDEyNWQwMTJjMGRlYWJhNWMwMTIxNjk4OWU3NGUxZGU0ZGY1YTdmNzM1MjRlNGRhOGVlMzY3MDYxOGY3ZmMwMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDE4NzgwNjc2YTUxMTQ0MWJhNzgyM2IzNTI5NTM3OGMzZDUzMTk5YTg2NTUxYzI0YjdjNmRiZjQ0MDgwMjI5ZCJ9"
         },
         {
-          "resource": "repo://test/src/amptremolo_tests.cpp#L344-L378",
-          "version": "repo-lines-v1:sha256:0747abafb7ab7cee6744698682333ae7250220eecbc3babc0bc301de4773d89b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyMGQxNzFmYmVmYjY0OTBlODZkZTNkZDMyZGQxYjQyMzQ0ODhkNmE4N2QxZDhhMzU2YTg1ZjI3MmRhZjFhODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZWY2ZmQ1MTBiMWY5MjA4ZDY1ZmQyMGY0YTQ4Mjk4OGZkNmM0N2JiOGI0NTRmMjdkMWI3YmY2YzE1Mzk0ZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY0YTE4MWM3ZWRmMDBmNzkyMWZmNjZhYjFkN2EyNDgzMGViNDQ4NmNiNzg0NjllNTFjZjgyZDlkYWNlNGJhZjEifQ"
+          "resource": "repo://test/src/amptremolo_tests.cpp#L344-L377",
+          "version": "repo-lines-v1:sha256:ac46a06b90558d063d866c4edba6e40f9eedb3f888c326745d066a7a653e8918:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMyMGQxNzFmYmVmYjY0OTBlODZkZTNkZDMyZGQxYjQyMzQ0ODhkNmE4N2QxZDhhMzU2YTg1ZjI3MmRhZjFhODciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzZDlmNjRlNGFmNGI4NTg1NjQ5NGVmODkyZDg1ZTc3MWJkM2JmZDE1ZmViYjFlNGRjZTE0YzBiNWM5MzkwYjAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFlZWY2ZmQ1MTBiMWY5MjA4ZDY1ZmQyMGY0YTQ4Mjk4OGZkNmM0N2JiOGI0NTRmMjdkMWI3YmY2YzE1Mzk0ZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0MjYxZjc5ZGFjODdiNDFhZjczNmYzMTkxYzU0YzIwNTU1ZmY3NDI1NWU3NTQ5Njc5MjlkZDJkNTVjNjk5OTIifQ"
         }
       ]
     },
@@ -67,7 +67,7 @@
       "statement": "Persistence law: stored style values are 0/1/2 forever (positional ampTremoloParams() funnel {style, rateHz, depth, outputGainDb} at ChainBlock.h:1674-1678, order-matching AmpTremolo::Params :159-164); the 2026-12-15 rename Blackface/Tweed/Brownface → Optical/Bias/Harmonic is DISPLAY-ONLY through KnobScale::ampTremoloStyle() (single names source for the mode line and menu), engine comments keep the historical names linked as annotations, and saved states are unaffected — ChainLoadParamRestoreTest.AmpTremoloStyleRestoresOnBoot (:297-362) pins that a restored non-default style survives boot (it failed −135.7 dB against the prepare()-wipe bug, passes −31.6 dB after).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1670-L1678",
+          "resource": "repo://plugin/include/ChainBlock.h#L1712-L1720",
           "version": "repo-lines-v1:sha256:dc96d9e1314cf1127de75acc4061d300a126349830e5780f4e6bb5d953bcaf5c:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTdmNjVmODRlNTIyY2FiYzc5MzFhYmQ3ZWJkYmZkNzU0ZDI5NmJkMWVhMzEzZGYxN2Q4YzE0MzQ4MmU5NGVlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjdlNTc4OGQ1ZDlkNzNkMjRhODFkYmMwYTVhNzRiZmE4MmM5YzNiM2FmOTllNTJhZjc5NmU5MGI0NjhhOGEzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDM2MmE0NDA3YmQ1Mjg5NWI1YzAzMzYzODlhYzk4MTYyMGUxZDZkNTI1MDBiOTBmNGEwY2YxMWVlMmJmN2FjMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWNlMzM5MDFkYzYyMmJjYjJiZWNmYzUxYTA4MDljYzE4ZTM4NDI5YWQyZTNkZDMwODRiNTdiYjE2ZDk0ZmVlMSJ9"
         },
         {
@@ -82,25 +82,29 @@
     },
     {
       "id": "claim_4c9673b133b44a678e7c82e35aa51d15",
-      "statement": "UI surfaces: Style rides the generic node-strip mode selector (mode line + single-column menu via the shared modeTable/openModeMenu, selection through the existing setBlockParam('ampTremoloStyle') dispatch with NO re-seed — the engine crossfades style switches); the gallery tile carries three knobs (row1 Mix|Rate|Depth|Gain, row2 In|—|—|Out, numParams_=3); Mix defaults to 100% via the fully-wet kind list; the block has its own kFxAmpTremolo icon (CustomIcons.h:74-76 — combo-cab silhouette with three uneven pulse bars) wired at all four sites (AudioIcon.h gallery/node/nodeKindGlyph + NodeView kindSvg); five factory preset rows (NodeView.cpp:5024-5030 — Factory 0/4.0 Hz/0.50/0 dB, Slow Chop 0/1.5/0.70/0, Bias Grind 1/5.0/0.85/+3, Harmonic Pulse 2/8.0/0.60/0, Clean Trem 0/4.0/0.30/−6) follow the zero-seed law (all 4 keys per row, style key first, real units).",
+      "statement": "UI surfaces: Style rides the generic node-strip mode selector (mode line + single-column menu via the shared modeTable/openModeMenu, selection through the existing setBlockParam('ampTremoloStyle') dispatch with NO re-seed — the engine crossfades style switches); the gallery tile carries three knobs (row1 Mix|Rate|Depth|Gain, row2 In|—|—|Out, numParams_=3 — EffectTile.cpp:3281 '3-knob face' comment); Mix defaults to 100% via the fully-wet kind list; the block has its own kFxAmpTremolo icon (CustomIcons.h:74 — combo-cab silhouette with three uneven pulse bars) wired at all four sites (AudioIcon.h :82/:156/:209 gallery/node/nodeKindGlyph + NodeView kindSvg); five preset rows (NodeView.cpp:5315-5340 — Default 0/4.0 Hz/0.50/0 dB renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged and == the fresh-insert defaults; Slow Chop 0/1.5/0.70/0, Bias Grind 1/5.0/0.85/+3, Harmonic Pulse 2/8.0/0.60/0, Clean Trem 0/4.0/0.30/−6) follow the zero-seed law (all 4 keys per row, style key first, real units).",
       "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AudioIcon.h#L82-L82",
+          "version": "repo-lines-v1:sha256:1573311d2f39fa8231c85955d102fe7d3afe3bd1a8780c15ad737effe54b0eef:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU3MzMxMWQyZjM5ZmE4MjMxYzg1OTU1ZDEwMmZlN2QzYWZlM2JkMWE4NzgwYzE1YWQ3MzdlZmZlNTRiMGVlZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTU3MzMxMWQyZjM5ZmE4MjMxYzg1OTU1ZDEwMmZlN2QzYWZlM2JkMWE4NzgwYzE1YWQ3MzdlZmZlNTRiMGVlZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWI5OWIyMDI4M2UxNmMyZDE1OTIzZmE0NTk1MGM0YmQ2N2I1MzQ4MjNmNTczOWI3NWFkMTk0YWUxOGE3MDY0NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDVkODhkZmJmYjBlNGYzOThhMTNmNGU0M2Q4ZjM1YTRkMThlZDNmMjg3YThkN2IzMmVlNDQyNzVmNzZjNTQ5NCJ9"
+        },
         {
           "resource": "repo://plugin/ui/core/CustomIcons.h#L74-L76",
           "version": "repo-lines-v1:sha256:f4a48d7e264b7a9ac275a12654bb10012fcaa671b1c4578733f22a00cdc960ba:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTY1MTA4NWE1NjA0NThkNzQ4Zjc2ODFjY2EzMmQ5N2Y0YTI3ZDYzMWYyNmVjM2ZkNWRhODRhODhhYjdlYTBiMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2QyYmQwNGI1MGRlM2QzNDEzNTE5NTYwNjI5OGI4OTFkMzM0YmEzOTk3NGYxZmIxOGU5YjRkZDBiMjkyN2Q4OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTI4NTg5YzY4MWQ5NTdiNDE0MGRhNzM3ODJmNmE3NjNmOTlkMDc0OGY4NDI1YmEwMjQzZDE5ZGU0NzkyMDA4YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ2NmFjNWYyNGU2ODU5YzRhMGY5MGY5ZWZjMjAxNzRhODgyZGM2MzM1ZGQyMGIwMjM4MzBhMDNiZmJhNjM5NCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L325-L336",
-          "version": "repo-lines-v1:sha256:e73f8b88775ea96003210906c549ab20e17e579edd3623c2beb2e743df61c1a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAzOTVlZTExMGZmMjQzNjJiYWZhMDg2ZmNkNjJhOWYwNTFmZmJiNGRiZmMwYWRkZTMzNDhhMDU5NjdjMWM3MTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImYwZjMxZjRjYTAxMmY1MzExM2NiZjhiMGRkNzkyMDdlYjAzZTYwZTc4NzRhNjU1ODRiMzQwMzFiMjYyYTQ0NTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZiMTFmODViNTQxN2NhNjg1OWNlZGFmM2Y0NGNiMWFiZWYxOGI2YTM3MTIzOWM3NWVhMjYzM2NhMGI5N2MwYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyNjAzZWY0NDg0ZGIzYjBhODQ2OTA5ZTMxZjM4YWYwYTg3ODhiMzU4MzBkNzYyN2RhOTY0MTIwOTQ4MzkyM2IifQ"
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L3281-L3325",
+          "version": "repo-lines-v1:sha256:d17f10dc14be7f9bc112eb8365eaffac574cbb713a2e071c75bec0db5ad6b9cd:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5M2JmZmQ2NzNlZWYxYjlhZDVhMGM2Y2Q0NWU3YzExYzRmYWRkOGIxNzQxMDU2ZDUwYTA4NzJjNGZlYWU1NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxYTQ2Y2M5Nzc1MDBjYjEzYTQ3MjdhN2FhZjFmYTc0MzBlNGNhZmJhOTc4MWFhOGU5MTVjMjIyZGViYjRiOWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxYmYzZTExODMwNDQzYTc0OTE2ZDJhYjgyZWUwZDU1ZmFiOTUyOWI0NzA2MDFiZGYxMjkxOTBkOWRhMjQ4MDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZlZjc5OGExOGFhNDNiZDkyYmMyODhlOGNjYjA5MmZlYzNkMDU1MWY4MTg4Yzg2NGEzMTA4ODI1MDQ4ZmFiYTMifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5024-L5037",
-          "version": "repo-lines-v1:sha256:1cdcf2f85e29f955dcd8cb9ac3ac4fde5036a25dcf0f2f7cfc9f12db8022f82f:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjN2MwMmM5ZTMzZjVmNzQ2MDBhOTY3MDc3MGRhZTMzODYxNDUxZDg3MDU0M2I2YzIxZTUwY2RiZGFiZWRiZWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlYjllNzZkYWEwZTVhODYwYjAzNGI2YWI2N2NmMWZmOTA1MDM3OGRkYjU1MmViNzA3ZTkxMGIzMjI1YTM0ZDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFhNTViODc1YmQxYmIxM2Q0ZTI4YjNiMDg4NDFjODg1ZGM3NjI4ZmQzNDgxMGI5MDQ2Nzc1ZjI3NGMyZmEzMGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM2YzE2YWNmNzk4NmM4MDZjZGIyYjRiY2E3NmI5YjNkMTYwZWNkNzVjYTJlNzA1Mzc1ZWE2MjBkNzAyMDMyZTUifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5315-L5340",
+          "version": "repo-lines-v1:sha256:ec7e9131dee2827d0c71858e3b567d094932a560270d315ea72c246b064b26fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNGZkMWY4MGExY2NiYzViOTM1MWVkMWQ3Mjc0YzBjNmY5MjZiNzg0MmU5NDUyNWMzMmFjYjliNWVhNzM0MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkZTljYTRmYjlmZjNhZjljNmQ2NDJlODVlMGI1ODQ5NGZlZDAyMmM5NGM5ZjUzNjUwZDM2NWNkYjdlODQ4MzYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4MWU5Yzk5NGUxNTBmNWU5YzY1YjE2YTU4MGUwMTdjZDRjYTRkODA3Y2I1NWU3MGZhYTQwY2NkZDgyZGViMDAifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-15T15:22:43.102Z"
+    "at": "2026-12-15T23:48:46.680Z"
   }
 }

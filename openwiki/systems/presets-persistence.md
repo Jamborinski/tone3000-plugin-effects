@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Presets & persistence"
-description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod and vibrato branches, the preset-bar reveal law, and the parked brand-metadata state."
+description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato and phaser branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T20:56:24.664Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -41,10 +41,16 @@ sources:
     resource: repo://test/src/amptremolo_tests.cpp
   - id: openwiki-source-09037f2fb6effc007cf36946
     resource: repo://test/src/factory_preset_tests.cpp
+  - id: openwiki-source-9ba8f568287a9cb8a62e409d
+    resource: repo://test/src/phaser_tests.cpp
   - id: openwiki-source-95d19d59abc2626104f1ad90
     resource: repo://test/src/state_size_tests.cpp
+  - id: openwiki-source-4edc431062e4a4f432089914
+    resource: repo://test/src/tape_echo_tests.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
+  - id: openwiki-source-8e06f567590781715d3e8bcc
+    resource: repo://test/src/vibrato_tests.cpp
 ---
 
 # Presets & persistence
@@ -181,6 +187,60 @@ and factory seeds (`NodeView.cpp:5410`) all unchanged — settable via saved
 states; the default stays 0 everywhere. The engine law and all PP tests
 stay intact underneath for the re-enable decision.
 
+## The Default-row law (2026-12-15, user-ruled)
+
+**Every kind with a preset selector carries a FIRST factory row named
+"Default" whose values byte-exactly equal the fresh-insert ChainBlock
+NSDMI** — one click returns the block to its exact fresh state. Applying
+presets never writes to the store (only save/rename/delete do); the row is
+a pure launcher entry like any other. Verified inventory: **15 selector-
+carrying kinds, all Default-backed, zero naming exceptions** — rackreverb,
+studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay,
+juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb,
+studioChorus.
+
+**The renames** (values unchanged unless noted; NSDMI re-verified per kind):
+"Factory" → "Default" for rackDelay, ampTremolo, bbdDelay, juneChorus,
+uniMod, bbdChorus; studioChorus "Standard" → "Default" (the de-facto
+default row — the mode-0 row that already equalled NSDMI); tapeEcho
+"Fresh" → "Default" WITH a value re-cut — the one kind whose default-named
+row diverged from NSDMI (wow 0.15→0.25, treble 0.6→0.5; measured
+Default-vs-Vintage pairwise 1.55224, no retune needed).
+
+**Rows added by the wave**: vibrato, phaser (Default + six characters,
+round-trips assert 7 rows), oceanReverb (Default 11 keys + six curated),
+springReverb (Default 12 keys + five), rackReverb (Default 18 keys + five
+curated), studioreverb (a single Default row, 13 keys, built with the same
+`srverbVoice0Mod*01()` forwarders the NSDMI seeds from — this REPAIRED the
+dead no-op Presets button: `openPresetMenu` early-returns on an empty
+factory table, so studioreverb's saved user presets were previously
+unloadable from the UI).
+
+**Reachability repairs**: rackDelay already had an exact-match row but the
+bar was never revealed and no capture branch existed (Save captured
+nothing) — it joined the second-chain reveal list and gained a 23-key
+capture branch with `rackDelayMode` + `rackDelayVint` leading (the mode
+setter mirrors vint on live transitions, `RackDelay::kModeEntersVintage`;
+noise is NOT in the vint re-seed set).
+
+**The rackReverb vint ruling (the determinism fix)**: the Default row
+carries `rackReverbVint = 0.0` (the fresh-insert hi-fi value); all five
+curated rows gained `rackReverbVint = 1.0` — their explicit fidelity set
+IS the vint re-seed set. Previously ALL rows OMITTED the vint key, so
+applying a factory row left vint at whatever the block happened to hold —
+latent nondeterminism, now fixed. **General law: every factory/apply key
+set must include the latch/re-seed keys**, never rely on block state.
+
+**Test conventions**: the row table is a file-static in NodeView.cpp (UI
+code excluded from DspTests), so each suite holds a PRIVATE VERBATIM COPY
+kept in sync by convention comments — the Default row must equal the
+packer defaults in-test (e.g. `amptremolo_tests.cpp:377` "Default row must
+equal the engine defaults at style 0"), and kinds whose Default row
+arrived via the law wave EXCLUDE index 0 from the pairwise character
+matrix with an in-test rationale (a defaults row is legitimately close to
+gentle character rows). Known gaps (recorded, not created — scope
+decision): no factory-table tests exist for rackreverb or studioreverb.
+
 ## Per-kind UI presets — the tapeEcho branch
 
 A second, independent preset layer sits under the chain-level `.t3kpreset`
@@ -189,14 +249,18 @@ system: the per-effect-kind UI preset system (`t3k::presets` —
 JSON persistence, one file per kind at `<appdata>/<kind>Presets.json`, no
 versioning/schema). TapeEcho joined it in the mode wave:
 
-- **Factory table** (`presetFactoryTable`, `plugin/ui/views/nodeview/NodeView.cpp:4879`):
-  the tapeEcho branch (`:5362`) ships two presets — **Fresh** (clean new
-  tape: age 0, noise 0, hum 0, wow 0.15, treble 0.6) and **Vintage** (worn
-  transport: age 2, noise 0.5, hum 1, wow 0.5, treble 0.35) — each carrying
+- **Factory table** (`presetFactoryTable`, NodeView.cpp — anchors move
+  with kind additions, locate by symbol): the tapeEcho branch ships two
+  presets — **Default** (clean new tape: age 0, noise 0, hum 0, wow 0.25,
+  treble 0.5 — renamed from "Fresh" in the 2026-12-15 Default-row wave;
+  the ONLY kind whose default-named row diverged from NSDMI, so the values
+  were re-cut to the fresh-insert law: wow 0.15→0.25, treble 0.6→0.5;
+  measured Default-vs-Vintage 1.55224) and **Vintage** (worn transport:
+  age 2, noise 0.5, hum 1, wow 0.5, treble 0.35) — each carrying
   ALL tape params with `tapeEchoMode` FIRST (the mode key leads because the
   ProcessorChain mode setter can re-seed on a live transition — the
-  ocean/spring precedent) and `tapeEchoPingPong` LAST (`:5410`; PP has no
-  latch, so its order is free).
+  ocean/spring precedent) and `tapeEchoPingPong` LAST (PP has no latch, so
+  its order is free).
 - **Capture** (`presetCapture`, `NodeView.cpp:4609`): the tapeEcho branch
   (`:4821`) captures the same key order — mode FIRST (rackReverbVint-first
   rule: every field is captured AFTER the latch key so recall overwrites
@@ -220,12 +284,14 @@ versioning/schema). TapeEcho joined it in the mode wave:
 Amp Tremolo joined the per-kind preset layer with the full wave
 (BBD-Chorus pattern):
 
-- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4879`): the
-  ampTremolo branch (`:5107`) ships five rows — `kAmpTremPresets`
-  (`:5121-5127`): **Factory** (0 Optical / 4.0 Hz / 0.50 / 0 dB — the
-  engine-default reference law), **Slow Chop** (0 / 1.5 / 0.70 / 0),
-  **Bias Grind** (1 / 5.0 / 0.85 / +3), **Harmonic Pulse** (2 / 8.0 /
-  0.60 / 0), **Clean Trem** (0 / 4.0 / 0.30 / −6). Every row carries ALL
+- **Factory table** (`presetFactoryTable` — anchors move with kind
+  additions, locate by symbol): the ampTremolo branch ships five rows —
+  `kAmpTremPresets` (branch ~`:5316`, rows `:5330-5334`): **Default**
+  (0 Optical / 4.0 Hz / 0.50 / 0 dB — the engine-default reference law;
+  renamed from "Factory" in the 2026-12-15 law wave, values unchanged),
+  **Slow Chop** (0 / 1.5 / 0.70 / 0), **Bias Grind** (1 / 5.0 / 0.85 / +3),
+  **Harmonic Pulse** (2 / 8.0 / 0.60 / 0), **Clean Trem** (0 / 4.0 / 0.30 /
+  −6). Every row carries ALL
   4 params with `ampTremoloStyle` FIRST (the zero-seed law — never rely on
   defaults), values in REAL units (Hz / dB) inside the engine clamps, and
   product-language SHORT names (the ocean rule — the 156px menu column
@@ -238,28 +304,31 @@ Amp Tremolo joined the per-kind preset layer with the full wave
 - **User persistence:** saved user presets land in
   `ampTremoloPresets.json` automatically (`t3k::presets::Store`).
 - **Law test:** `FactoryPresetSeedsApplyAndRender`
-  (`test/src/amptremolo_tests.cpp:379`) duplicates the table rows
-  verbatim, applies them through the real `setBlockParam` path, and asserts
-  finite+audible renders with pairwise distinctness (0.10 nrmsd) — so a
-  factory-table edit that drifts from the test fails the suite.
+  (`test/src/amptremolo_tests.cpp:379`; the in-test assertion at `:377`
+  reads "Default row must equal the engine defaults at style 0") duplicates
+  the table rows verbatim, applies them through the real `setBlockParam`
+  path, and asserts finite+audible renders with pairwise distinctness
+  (0.10 nrmsd) — so a factory-table edit that drifts from the test fails
+  the suite.
 
 ## Per-kind UI presets — the uniMod branch (2026-12-15)
 
 UniMod joined the per-kind preset layer with its mode wave (the June
 pattern, mode key first):
 
-- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4879`): the uniMod
-  branch (`:5229`) ships five rows — `kUniModPresets` (`:5247-5253`):
-  **Factory** (mode 0 at engine defaults — the bit-identical reference
-  law), **Swirl** (mode 2: swirl 0.60 over the mode's 0.45 bias floor,
-  feedback 0.15 for body), **Ensemble** (mode 3: spread 0.70 / width 0.75
-  so the static decorrelation reads wide; the engine's 0.85/0.70 floors do
-  the heavy lifting), **Throb** (mode 5: feedback 0.30 so the pump has
-  signal to breathe), **Grit** (mode 6: feedback 0.70 — the mode's 0.35
-  floor is the minimum, the dial is the grit amount). Every row carries
-  ALL 12 uniMod params with `uniModMode` FIRST (the zero-seed law — the
-  juneChorus rule); Deep/Dark ship no dedicated row (the character dials'
-  universality covers them).
+- **Factory table** (`presetFactoryTable` — anchors move with kind
+  additions, locate by symbol): the uniMod branch ships five rows —
+  `kUniModPresets`: **Default** (mode 0 at engine defaults — the
+  bit-identical reference law; renamed from "Factory" in the 2026-12-15
+  law wave, values unchanged), **Swirl** (mode 2: swirl 0.60 over the
+  mode's 0.45 bias floor, feedback 0.15 for body), **Ensemble** (mode 3:
+  spread 0.70 / width 0.75 so the static decorrelation reads wide; the
+  engine's 0.85/0.70 floors do the heavy lifting), **Throb** (mode 5:
+  feedback 0.30 so the pump has signal to breathe), **Grit** (mode 6:
+  feedback 0.70 — the mode's 0.35 floor is the minimum, the dial is the
+  grit amount). Every row carries ALL 12 uniMod params with `uniModMode`
+  FIRST (the zero-seed law — the juneChorus rule); Deep/Dark ship no
+  dedicated row (the character dials' universality covers them).
 - **Capture** (`presetCapture`, `NodeView.cpp:4609`; uniMod keys
   `:4751-4772`): the same 12 keys in the same order — mode first,
   SpeedDiv2/Big last.
@@ -270,28 +339,33 @@ pattern, mode key first):
 - **User persistence:** saved user presets land in `uniModPresets.json`
   automatically (`t3k::presets::Store`); `openPresetMenu` (`:5600`) no
   longer early-returns for uniMod because the factory table is non-empty.
-- **Law tests:** the `UniModModeWave` suite (`test/src/uni_mod_tests.cpp:1790`)
-  duplicates the factory rows verbatim, applies them through the real
-  `setBlockParam` path at 100% wet mix (the audition regime — at the
-  default 50% mix the chain nrmsd collapses to 0.016-0.041), and asserts
-  finite+audible renders with pairwise distinctness (measured 0.21-0.50 vs
-  the 0.10 gate), plus a capture→store→load state round-trip.
+- **Law tests:** the `UniModModeWave` suite (`test/src/uni_mod_tests.cpp` —
+  `FactoryPresetRowsRender` at `:2406`, `PresetRowsSurviveStateRoundTrip`
+  at `:2496`) duplicates the factory rows verbatim, applies them through
+  the real `setBlockParam` path at 100% wet mix (the audition regime — at
+  the default 50% mix the chain nrmsd collapses to 0.016-0.041), and
+  asserts finite+audible renders with pairwise distinctness (measured
+  0.21-0.50 vs the 0.10 gate), plus a capture→store→load state
+  round-trip.
 
 ## Per-kind UI presets — the vibrato branch (2026-12-15)
 
 Vibrato joined the per-kind preset layer the same wave it joined the enum
 (June pattern, mode key first):
 
-- **Factory table** (`presetFactoryTable`, `NodeView.cpp:4879`): the
-  vibrato branch (`:5276`) ships six rows — `kVibratoPresets`
-  (`:5291-5298`, keys mapped `:5304-5310`): **Shimmer** (mode 0: slow
-  subtle guitar shimmer), **Classic** (mode 0: ~6 Hz analog-style pedal
-  vibrato), **Tape Wobble** (mode 1: slow + dark + drifty warped-tape
-  character), **Spin** (mode 2: fast clean spin), **Wide Drift** (mode 2:
-  spread 0.90, near-inverted L/R), **Random Warble** (mode 3: glitchy
-  sample-and-hold). Every row carries ALL 7 vibrato params with
-  `vibratoMode` FIRST (the zero-seed law — the juneChorus/uniMod rule);
-  brand-free short names (Law 9 — the 156px menu column ellipsizes).
+- **Factory table** (`presetFactoryTable` — anchors move with kind
+  additions, locate by symbol): the vibrato branch ships SEVEN rows —
+  led by **Default** (2026-12-15 law wave: rate 0.5 / depth 0.5 / time
+  0.4 / spread 0 / tone 0.5 / fb 0 / mode 0 == NSDMI exact; the law test's
+  pairwise matrix excludes index 0) — then `kVibratoPresets`: **Shimmer**
+  (mode 0: slow subtle guitar shimmer), **Classic** (mode 0: ~6 Hz
+  analog-style pedal vibrato), **Tape Wobble** (mode 1: slow + dark +
+  drifty warped-tape character), **Spin** (mode 2: fast clean spin),
+  **Wide Drift** (mode 2: spread 0.90, near-inverted L/R), **Random
+  Warble** (mode 3: glitchy sample-and-hold). Every row carries ALL 7
+  vibrato params with `vibratoMode` FIRST (the zero-seed law — the
+  juneChorus/uniMod rule); brand-free short names (Law 9 — the 156px menu
+  column ellipsizes).
 - **Capture** (`presetCapture`, `NodeView.cpp:4609`; vibrato keys
   `:4735-4751`): the same 7 keys in the same order — mode first; mix/In/Out
   are NEVER captured (block-level).
@@ -311,35 +385,37 @@ Vibrato joined the per-kind preset layer the same wave it joined the enum
 
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
-`refreshModeLine` (`NodeView.cpp:1832`) runs TWO if-chains over the kind:
-the first holds the per-kind mode-line/knob branches (juneChorus `:1959`,
-bbdChorus `:2015`, vibrato `:2101`, uniMod `:2113`, tapeEcho `:2160`,
-bbdDelay `:2298`), the second holds the reverb-family-style list that
-reveals the preset bar (`:2610-2613` — retroreverb, studioreverb,
+`refreshModeLine` (`NodeView.cpp` — anchors move with kind additions,
+locate by symbol) runs TWO if-chains over the kind: the first holds the
+per-kind mode-line/knob branches (juneChorus, bbdChorus, vibrato, uniMod,
+tapeEcho, bbdDelay), the second holds the reverb-family-style list that
+reveals the preset bar — the list as shipped: retroreverb, studioreverb,
 rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod,
-**vibrato**). The four preset buttons are hidden by default (no-leak rule)
-and only a reveal branch shows them.
+vibrato, **phaser**, **rackDelay** (phaser + rackDelay joined in the
+2026-12-15 Default-row wave). The four preset buttons are hidden by
+default (no-leak rule) and only a reveal branch shows them.
 
 **The squash law (the bug class this closes):** a kind-branch reveal placed
 in the FIRST chain was historically squashed by the final `else` of the
 second chain, which re-hid `presetB` for every kind not on its list. The
 fix (ampTremolo wave): the final `else` no longer hides the bar, and new
 kinds either join the second-chain list or get their own reveal branch (as
-tapeEcho does at `:2160`). UiTestbed pins prove the repaired state
-(`plugin/ui/testbed/SelfTests.cpp:5837` oceanReverb, `:5924` ampTremolo,
-`:5985` juneChorus, `:6031` bbdChorus, `:6074` **vibrato** (added in the
-vibrato wave — the no-header-toggles kind has no clearance assertion),
-`:6108` tapeEcho, `:6161` bbdDelay — each proven to FAIL pre-fix).
+tapeEcho does). UiTestbed pins prove the repaired state
+(`plugin/ui/testbed/SelfTests.cpp`, anchors move with pin additions —
+locate by test name): oceanReverb `:5837`, ampTremolo `:5924`, juneChorus
+`:5985`, bbdChorus `:6031`, vibrato `:6074` (the no-header-toggles kind
+has no clearance assertion), phaser `:6108` (added in the phaser wave),
+tapeEcho `:6143`, bbdDelay `:6196` — EIGHT pins, each proven to FAIL
+pre-fix.
 
-**Sibling repairs shipped in the same wave:** the juneChorus (`:1959`
-branch), bbdChorus (`:2015`), and bbdDelay (`:2298`) preset bars were
-restored with their `layoutStripKnobs` shifts (the header-slot block at
-`:3455-3470` moves rackReverb/juneChorus/uniMod/bbdChorus/bbdDelay rows
-right to clear the toggles); tapeEcho keeps its PP toggle REMOVED
-(product call `e88b6ab0`) but its five routing toggles wrapped to header
-row 2 per the user's product decision (pinned by the `:6108` test's
-overlap assertion at `:6155`). The uniMod mode wave moved its mode
-selection into the family menu and kept /2 + Fat in the header slot.
+**Sibling repairs shipped in the same wave:** the juneChorus, bbdChorus,
+and bbdDelay preset bars were restored with their `layoutStripKnobs`
+shifts (the header-slot block moves rackReverb/juneChorus/uniMod/bbdChorus/
+bbdDelay rows right to clear the toggles); tapeEcho keeps its PP toggle
+REMOVED (product call `e88b6ab0`) but its five routing toggles wrapped to
+header row 2 per the user's product decision (pinned by the tapeEcho pin's
+overlap assertion). The uniMod mode wave moved its mode selection into the
+family menu and kept /2 + Fat in the header slot.
 Verification standard: real-app `UiTestbed --capture` — TileShot strip PNGs
 do NOT paint preset buttons for ANY kind, so they are not evidence.
 

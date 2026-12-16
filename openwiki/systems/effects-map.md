@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 30 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 31 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T20:56:24.664Z" }
+generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T20:56:24.664Z
+    at: 2026-12-15T23:48:46.680Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -21,6 +21,8 @@ sources:
     resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
+  - id: openwiki-source-cbd3907558c215ba32042d82
+    resource: repo://plugin/include/effects/phaser/Phaser.h
   - id: openwiki-source-cae28cd39989113d05981d35
     resource: repo://plugin/include/effects/springreverb/SpringReverb.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
@@ -33,12 +35,12 @@ sources:
     resource: repo://plugin/include/effects/vibrato/Vibrato.h
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
+  - id: openwiki-source-6752cfbc45f821a43348ab1a
+    resource: repo://plugin/src/effects/phaser/Phaser.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
     resource: repo://plugin/src/effects/studiocompressor/StudioCompressor.cpp
   - id: openwiki-source-bd7cb93005bcd0c5f2a4130f
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
-  - id: openwiki-source-9ad861c6856912a251cba4e7
-    resource: repo://plugin/src/effects/vibrato/Vibrato.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
     resource: repo://plugin/src/Processor.cpp
   - id: openwiki-source-0490e4977561f96691e5608f
@@ -55,12 +57,12 @@ sources:
 
 # Effects systems map
 
-The **30 EffectKinds**, their families, engine directories, and wiki
+The **31 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:59`:
+`plugin/include/ChainBlock.h:60`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
@@ -68,37 +70,41 @@ enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
   RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
-  AmpTremolo, Vibrato };
+  AmpTremolo, Vibrato, Phaser };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. New kinds are APPENDED AT THE END: `Vibrato` (2026-12-15,
-kind string `"vibrato"` in both map directions, `ChainBlock.h:89`/`:121`)
-is the newest tail entry, after `AmpTremolo`. Every kind has an engine
+never reorders. New kinds are APPENDED AT THE END: `Phaser` (2026-12-15,
+kind string `"phaser"` in both map directions, `ChainBlock.h:91`/`:124`)
+is the newest tail entry, after `Vibrato`. Every kind has an engine
 directory under `plugin/include/effects/` (e.g. `studio_delay/`,
 `bbdchorus/`, `rackdelay/`, `tremolo/`, `overdrive/`, `amptremolo/` —
 header-only; `vibrato/` — `Vibrato.h` + `VDenormals.hpp` with the
-implementation in `plugin/src/effects/vibrato/Vibrato.cpp`).
+implementation in `plugin/src/effects/vibrato/Vibrato.cpp`; `phaser/` —
+`Phaser.h` + `PhDenormals.hpp` with the implementation in
+`plugin/src/effects/phaser/Phaser.cpp`).
 
 **Dispatch law (the fallback trap):** the process dispatch in
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
 engine (`block->tremolo.process(buffer)`). Every kind — new ones
 included — needs an explicit `else if (block->effectKind == …)` branch
-BEFORE that fallback; `Vibrato` rides at `Processor.cpp:1937` (its
-`prepare` at `:894`), `AmpTremolo` at `:1981` (prepare `:869`). A new
+BEFORE that fallback; `Phaser` rides at `Processor.cpp:1939` (its
+`prepare` arm adjacent to Vibrato's), `Vibrato` rides at `Processor.cpp:1937`
+(its `prepare` at `:894`), `AmpTremolo` at `:1981` (prepare `:869`). A new
 kind without an explicit branch silently renders through Tremolo.
 
 **Add-menu law:** both add menus build from ONE shared table
 (`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
-Reverb, Modulation, Dynamics, Drive, Amp) holding 31 leaves: the 30
+Reverb, Modulation, Dynamics, Drive, Amp) holding 32 leaves: the 31
 EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
 `EffectKind`). A kind missing from every category is not addable; the
 UiTestbed inventory pins assert the counts per category
-(`{2, 5, 7, 8, 3, 4, 2}` at `SelfTests.cpp:1401`, Modulation now 8; the
-palette pin is 31 at `node_model_tests.cpp:81`). Vibrato has a dedicated
-`addEffectVibrato` help key; AmpTremolo still reuses the Tremolo add-help
-key (no dedicated copy yet).
+(`{2, 5, 7, 9, 3, 4, 2}` at `SelfTests.cpp:1401`, Modulation now 9; the
+palette pin is 32 at `node_model_tests.cpp:83`, old pins 31/30 recorded in
+the in-test comment). Vibrato and Phaser each have dedicated help keys
+(`addEffectVibrato`, `addEffectPhaser` — the 9th Modulation leaf);
+AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet).
 
 ## Delay family
 
@@ -120,6 +126,7 @@ key (no dedicated copy yet).
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
 | Vibrato | `vibrato/` (dedicated pitch vibrato — Classic/Tape/Modern/Random family menu, capped feedback) | [vibrato](vibrato.md) |
+| Phaser | `phaser/` (dedicated 4-mode allpass-chain phaser — Classic/Deep/Modern/Drift, bipolar feedback, wet-only, latency 0) | [phaser](phaser.md) |
 | Tremolo | `tremolo/` | documented via this map + source (`effects/tremolo/`) |
 | AmpTremolo | `amptremolo/` (header-only; vintage tube-amp tremolo — Optical/Bias/Harmonic styles) | [amp-tremolo](amp-tremolo.md) |
 
