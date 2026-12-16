@@ -5520,6 +5520,192 @@ TEST(RackReverb, VintagePathDigestBitIdentity) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Review-wave coverage pins: committed digest rows for code paths the
+// optimization series (eda24da2..6fd8e1cf) touched but that no existing pin
+// rendered. Two independent reviews found the same gaps: every existing
+// digest row renders modes 5/0/6 at fdnLevel = 0 (no FDN-bearing mode is
+// pinned), the spring depth > 0 sin path is unpinned, mode 16's live
+// combTaper = 0.6 is unpinned, and the fused freeze + width triple loop is
+// unpinned. These rows record the CURRENT tree's behavior -- a one-time cut
+// under the sanctioned protocol (the optimizations' bit-identity was
+// established per-wave by temporary probes before their commits); from here
+// on they are drift guards for those paths.
+// ---------------------------------------------------------------------------
+namespace {
+
+void tweakMode17OceanHall(RackReverb::Params& p) { p.mode = 17; }
+void tweakMode3Cathedral(RackReverb::Params& p) { p.mode = 3; }
+void tweakMode6SpringModDepth(RackReverb::Params& p) {
+  p.mode = 6;
+  // modRate's default 0.05 already > 0; mode 6's row carries combModDepth 0,
+  // so the mode-change re-seed latch leaves this value untouched.
+  p.modDepth = 0.5;
+}
+void tweakMode16RichPlate(RackReverb::Params& p) { p.mode = 16; }
+
+}  // namespace
+
+TEST(RackReverb, FdnSpringTaperDigestPins) {
+  // mode17-oceanhall-fdn: the FDN LFO wobble branch (fdnLfoLevel 1.0), the
+  //   live readPos hoist, the processStereoPair interleave and the curFdn
+  //   scaling (Ocean Hall: fdnLevel 0.75).
+  // mode3-cathedral-fdn: the zero-wobble / readPos == 1 branch (Cathedral:
+  //   fdnLevel 0.70, fdnLfoLevel 0.0).
+  // mode6-spring-moddepth: the lfoDepth_ != 0 sin path and the lfo*targetDepth
+  //   product (Spring, modDepth 0.5).
+  // mode16-richtplate-taper: the taper-gain hoist in its only live
+  //   configuration (combTaper 0.6) AND a second FDN row with different
+  //   params (fdnLevel > 0).
+  struct Case {
+    const char* name;
+    double rate;
+    void (*tweak)(RackReverb::Params&);
+    uint64_t hash;
+  };
+  const Case cases[] = {
+      {"mode17-oceanhall-fdn", 48000.0, tweakMode17OceanHall,
+       0x6e86888dd68e0900ull},
+      {"mode3-cathedral-fdn", 48000.0, tweakMode3Cathedral,
+       0x456ddfa1bdbe4ad4ull},
+      {"mode6-spring-moddepth", 48000.0, tweakMode6SpringModDepth,
+       0x8857aaa029bc121bull},
+      {"mode16-richtplate-taper", 48000.0, tweakMode16RichPlate,
+       0x6efee442504d42d0ull},
+  };
+  for (const Case& c : cases) {
+    const DigestResult r = renderDigestVariant(c.rate, false, c.tweak);
+    EXPECT_EQ(r.hash, c.hash) << "coverage digest drift in " << c.name;
+  }
+}
+
+namespace {
+
+// Same segmented shape as renderNoiseAutomationDigest, varying
+// Params.modDepth per segment on a fixed mode (the spring depth-glide
+// transition algebra). A modDepth-only setParams fires no re-seed latch (no
+// mode/vint/frozen edge), so the engine state carries across the calls.
+struct ModDepthSegment {
+  double modDepth;
+  int samples;
+};
+
+DigestResult renderModDepthAutomationDigest(
+    double rate, int mode, std::initializer_list<ModDepthSegment> segments) {
+  RackReverb rv;
+  rv.prepare(rate);
+  RackReverb::Params p;
+  p.mode = mode;
+  rv.setParams(p);
+  rv.setDitherSeed(0x5EED1234u);
+  int total = 0;
+  for (const ModDepthSegment& s : segments)
+    total += s.samples;
+  const auto probe = makeProbe(total);
+  juce::AudioBuffer<float> out(2, total);
+  out.clear();
+  int offset = 0;
+  for (const ModDepthSegment& s : segments) {
+    juce::AudioBuffer<float> seg(2, s.samples);
+    float* c0 = seg.getWritePointer(0);
+    float* c1 = seg.getWritePointer(1);
+    for (int i = 0; i < s.samples; ++i) {
+      c0[i] = probe[static_cast<size_t>(offset + i)][0];
+      c1[i] = probe[static_cast<size_t>(offset + i)][1];
+    }
+    p.modDepth = s.modDepth;
+    rv.setParams(p);
+    rv.process(seg);
+    std::memcpy(out.getWritePointer(0) + offset, c0,
+                static_cast<size_t>(s.samples) * sizeof(float));
+    std::memcpy(out.getWritePointer(1) + offset, c1,
+                static_cast<size_t>(s.samples) * sizeof(float));
+    offset += s.samples;
+  }
+  DigestResult r;
+  r.n = total;
+  double sumSq = 0.0;
+  uint64_t h = 1469598103934665603ull;
+  for (int i = 0; i < total; ++i) {
+    const float l = out.getReadPointer(0)[i];
+    const float rr = out.getReadPointer(1)[i];
+    sumSq += static_cast<double>(l) * l + static_cast<double>(rr) * rr;
+    h = fnvFloat(h, l);
+    h = fnvFloat(h, rr);
+    r.lastL = l;
+    r.lastR = rr;
+  }
+  r.hash = h;
+  r.rms = std::sqrt(sumSq / (2.0 * static_cast<double>(total)));
+  return r;
+}
+
+}  // namespace
+
+TEST(RackReverb, SpringModDepthAutomationDigest) {
+  // 0 -> 0.5 -> 0 across 1/3 s segments on mode 6 (Spring): pins the
+  // depth-glide transition algebra through the spring gate (the bonus row
+  // from the review-wave gap list).
+  struct Case {
+    const char* name;
+    std::initializer_list<ModDepthSegment> segs;
+    uint64_t hash;
+  };
+  const Case cases[] = {
+      {"mode6-moddepth-0-05-0", {{0.0, 32000}, {0.5, 32000}, {0.0, 32000}},
+       0x07c3cf214f44b936ull},
+  };
+  for (const Case& c : cases) {
+    const DigestResult r =
+        renderModDepthAutomationDigest(48000.0, 6, c.segs);
+    EXPECT_EQ(r.hash, c.hash)
+        << "mod-depth automation digest drift in " << c.name;
+  }
+}
+
+TEST(RackReverb, FreezeWidthFusedTripleDigest) {
+  // Pins the fused triple loop in RackReverb.cpp process() (the
+  // `w != 1.0f && freezeMixes` branch): freeze engaged (the crossfade
+  // active) with width off the w == 1.0f guard (width 0.2 -> w = 0.4).
+  // Drives the house freeze mechanism (Params.frozen edges, warm-window
+  // priming per primeWarmFreezeWindow) over the 2 s seeded probe and hashes
+  // the whole timeline: the cold-request capture (arm + record + the 2 s
+  // auto-engage crossfade-in), its release crossfade-out, 1 s live, a warm
+  // engage + hold (the 60 ms crossfade-in runs fused), and the release +
+  // resume (the 120 ms crossfade-out runs fused; the engine resumes from
+  // its frozen state).
+  RackReverb rv;
+  rv.prepare(48000.0);
+  rv.setDitherSeed(0x5EED1234u);
+  auto p = freezeTestParams(5);
+  p.width = 0.2;  // w = 2*width = 0.4 != 1.0f: the fold is armed
+  rv.setParams(p);
+  const int legLen = 100800;  // 2.1 s at 48 kHz > the 2.0 s window
+  const auto sig = makeProbe(2 * legLen + 3 * 48000);
+  std::vector<float> outL, outR;
+  auto on = p;
+  on.frozen = 1.0;
+  rv.setParams(on);  // cold request: arm + record; auto-engage at 2 s
+  renderFreezeSpan(rv, sig, 0, legLen, outL, outR);
+  rv.setParams(p);  // release: the 120 ms crossfade-out runs fused
+  renderFreezeSpan(rv, sig, legLen, legLen, outL, outR);
+  renderFreezeSpan(rv, sig, 2 * legLen, 48000, outL, outR);  // 1 s live
+  rv.setParams(on);  // warm engage: immediate hold (60 ms crossfade-in)
+  renderFreezeSpan(rv, sig, 2 * legLen + 48000, 48000, outL, outR);
+  ASSERT_TRUE(rv.freezeHolding());
+  rv.setParams(p);  // release + resume (120 ms crossfade-out)
+  renderFreezeSpan(rv, sig, 2 * legLen + 96000, 48000, outL, outR);
+  EXPECT_FALSE(rv.freezeHolding());
+  ASSERT_TRUE(allFinite(outL));
+  ASSERT_TRUE(allFinite(outR));
+  uint64_t h = 1469598103934665603ull;
+  for (size_t i = 0; i < outL.size(); ++i) {
+    h = fnvFloat(h, outL[i]);
+    h = fnvFloat(h, outR[i]);
+  }
+  EXPECT_EQ(h, 0x432ccd1507fd10b3ull) << "freeze-width fused-triple digest drift";
+}
+
 TEST(RackReverb, NearNyquistFoldSuppressedHiFi96k) {
   // The Wave E mission guard: at a 96 kHz host the steep cascade must hold
   // the resampler fold artifacts of near-Nyquist tones far below the one-pole
