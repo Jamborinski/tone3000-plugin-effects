@@ -1240,8 +1240,27 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
     // first morphX_ positions (equal-power, tail read BACKWARD); the width
     // fold, mode-gain glide and postGainBound below then treat the held
     // signal exactly like live wet (the C4 bound law covers it).
-    if (freezeMixes) {
+    // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp), extended
+    // mono->stereo->extended scheme: width 0..1 maps to side gain 0..2, with
+    // noon (width=0.5) = native stereo (w==1.0 -- the guard skips the fold
+    // there, keeping the default bit-identical), width=0 collapses to the
+    // mono mid on both channels, width=1 extends to 2x side gain.
+    const float w = static_cast<float>(2.0 * params_.width);
+    // tone3000 (CPU): NON-DEFAULT-path pass fusion. The crossfade, the width
+    // fold and the mode-gain+postGainBound pass are consecutive per-sample
+    // passes over outL/outR with no cross-sample reads (each sample's ops
+    // touch only same-index values; the one-pole states -- freezeAlpha_ /
+    // freezeRead_ / modeGain_ -- evolve in sample order WITHIN each pass),
+    // so a fused loop preserving the per-sample order crossfade(i) ->
+    // fold(i) -> gain(i) -> bound(i) is bit-identical by construction:
+    // fusion changes memory traffic only. The DEFAULT digest path (w ==
+    // 1.0f) keeps today's standalone loops -- zero digest risk comes from
+    // only fusing when the fold is armed. The freeze-record loop and the
+    // pre-scale loops are NOT fused (different buffers / order law); the
+    // engineHeld chunks still run these passes outside any engine guard.
+    if (w != 1.0f && freezeMixes) {
       for (int i = 0; i < n; ++i) {
+        // Crossfade body -- mirrors the standalone loop below exactly.
         if (freezeTarget_) {
           freezeAlpha_ += alphaInStep_;
           if (freezeAlpha_ >= 1.0f)
@@ -1267,10 +1286,7 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         }
         if (++freezeRead_ == loopLen_)
           freezeRead_ = 0;
-        // Audit W2-3: finite-gate the held read. The window records gated
-        // input, but a non-finite input sample inside the capture window
-        // would otherwise ride the hold out forever (the engine is paused;
-        // nothing downstream refreshes it).
+        // Audit W2-3: finite-gate the held read (same law as standalone).
         if (!std::isfinite(heldL))
           heldL = 0.0f;
         if (!std::isfinite(heldR))
@@ -1278,12 +1294,8 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         const float a = freezeAlpha_;
         if (a != 0.0f) {
           if (a >= 1.0f) {
-            // Steady hold: the engine was SKIPPED this chunk, so outL/outR
-            // hold stale scratch -- the old blend multiplied it by exactly
-            // 0.0, which is NaN for a non-finite stale value (0 * inf = NaN)
-            // and the a==1 hold is precisely where the engine never runs to
-            // refresh the scratch. Assign the held sample directly (bit-
-            // identical for finite scratch: 0*x + 1*y == y).
+            // Steady hold: assign the held sample directly (bit-identical
+            // for finite stale scratch: 0*x + 1*y == y; same law as below).
             outL[i] = heldL;
             outR[i] = heldR;
           } else {
@@ -1291,51 +1303,120 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
             outR[i] = (1.0f - a) * outR[i] + a * heldR;
           }
         }
+        // Width fold (w != 1.0f branch guard, hoisted out of the loop).
+        const float l = outL[i], r = outR[i];
+        const float m = 0.5f * (l + r);
+        const float s = 0.5f * (l - r);
+        outL[i] = m + w * s;
+        outR[i] = m - w * s;
+        // Mode-gain glide (settled skip: fixed-point identity, see the
+        // standalone loop) + data-dependent postGainBound, per sample.
+        if (modeGain_ != mgTarget) {
+          modeGain_ += (mgTarget - modeGain_) * glideA;
+          if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
+            modeGain_ = mgTarget;
+        }
+        outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
+        outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
       }
-    }
-    // Stereo WIDTH of the wet (M/S fold, mirrors RackDelay.cpp), extended
-    // mono->stereo->extended scheme: width 0..1 maps to side gain 0..2, with
-    // noon (width=0.5) = native stereo (w==1.0 -- the guard skips the fold
-    // there, keeping the default bit-identical), width=0 collapses to the
-    // mono mid on both channels, width=1 extends to 2x side gain.
-    const float w = static_cast<float>(2.0 * params_.width);
-    if (w != 1.0f) {
+    } else if (w != 1.0f) {
       for (int i = 0; i < n; ++i) {
         const float l = outL[i], r = outR[i];
         const float m = 0.5f * (l + r);
         const float s = 0.5f * (l - r);
         outL[i] = m + w * s;
         outR[i] = m - w * s;
+        if (modeGain_ != mgTarget) {
+          modeGain_ += (mgTarget - modeGain_) * glideA;
+          if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
+            modeGain_ = mgTarget;
+        }
+        outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
+        outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
       }
-    }
-    // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- post
-    // width fold, pre return (the level-normalization pass; see the table
-    // comment). Audit B4: applied through a per-sample glide (modeGain_) toward
-    // the active mode's table value instead of a per-chunk constant -- the
-    // per-mode level span stepped the wet level on every mode switch over a
-    // continuous tail. The glide (~75 ms time constant) removes the step; once
-    // settled it snaps to the table value EXACTLY, so the steady state stays
-    // bit-identical to kModeGain and the level-normalization / bit-identity
-    // renders are unchanged. A fresh engine (prepare/reset) has no tail to
-    // protect and snaps immediately. Audit C4: mgTarget/scTarget/glideA and
-    // the arm-snap hoisted above the chunk loop (the input pre-scale needs
-    // them before the engine call); the residual trim is the small x2 half of
-    // the split level match, and postGainBound -- the wrapper-level safety
-    // knee for the wet-ceiling convention -- is fused into the same per-sample
-    // pass (post-trim, post-fold: it bounds the actual output, width fold
-    // included).
-    for (int i = 0; i < n; ++i) {
-      // tone3000 (CPU): settled-glide skip, same fixed-point argument as the
-      // pre-scale loop above -- every kModeGain entry is positive (smallest
-      // 0.564417), so modeGain_ is never -0.0f and the settled update is the
-      // identity. postGainBound is DATA-dependent and stays per-sample below.
-      if (modeGain_ != mgTarget) {
-        modeGain_ += (mgTarget - modeGain_) * glideA;
-        if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
-          modeGain_ = mgTarget;  // settled: the table value, bit-exact
+    } else {
+      if (freezeMixes) {
+        for (int i = 0; i < n; ++i) {
+          if (freezeTarget_) {
+            freezeAlpha_ += alphaInStep_;
+            if (freezeAlpha_ >= 1.0f)
+              freezeAlpha_ = 1.0f;
+          } else {
+            freezeAlpha_ -= alphaOutStep_;
+            if (freezeAlpha_ <= 0.0f)
+              freezeAlpha_ = 0.0f;
+          }
+          const int p = freezeRead_;
+          float heldL, heldR;
+          if (p < morphX_) {
+            const float w0 = morphW0_[static_cast<size_t>(p)];
+            const float w1 = morphW1_[static_cast<size_t>(p)];
+            const int q = loopLen_ - 1 - p;
+            heldL = w0 * loopL_[static_cast<size_t>(q)] +
+                    w1 * loopL_[static_cast<size_t>(p)];
+            heldR = w0 * loopR_[static_cast<size_t>(q)] +
+                    w1 * loopR_[static_cast<size_t>(p)];
+          } else {
+            heldL = loopL_[static_cast<size_t>(p)];
+            heldR = loopR_[static_cast<size_t>(p)];
+          }
+          if (++freezeRead_ == loopLen_)
+            freezeRead_ = 0;
+          // Audit W2-3: finite-gate the held read. The window records gated
+          // input, but a non-finite input sample inside the capture window
+          // would otherwise ride the hold out forever (the engine is paused;
+          // nothing downstream refreshes it).
+          if (!std::isfinite(heldL))
+            heldL = 0.0f;
+          if (!std::isfinite(heldR))
+            heldR = 0.0f;
+          const float a = freezeAlpha_;
+          if (a != 0.0f) {
+            if (a >= 1.0f) {
+              // Steady hold: the engine was SKIPPED this chunk, so outL/outR
+              // hold stale scratch -- the old blend multiplied it by exactly
+              // 0.0, which is NaN for a non-finite stale value (0 * inf = NaN)
+              // and the a==1 hold is precisely where the engine never runs to
+              // refresh the scratch. Assign the held sample directly (bit-
+              // identical for finite scratch: 0*x + 1*y == y).
+              outL[i] = heldL;
+              outR[i] = heldR;
+            } else {
+              outL[i] = (1.0f - a) * outL[i] + a * heldL;
+              outR[i] = (1.0f - a) * outR[i] + a * heldR;
+            }
+          }
+        }
       }
-      outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
-      outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
+      // tone3000 (2026-12-01): static per-mode output trim (kModeGain) -- post
+      // width fold, pre return (the level-normalization pass; see the table
+      // comment). Audit B4: applied through a per-sample glide (modeGain_) toward
+      // the active mode's table value instead of a per-chunk constant -- the
+      // per-mode level span stepped the wet level on every mode switch over a
+      // continuous tail. The glide (~75 ms time constant) removes the step; once
+      // settled it snaps to the table value EXACTLY, so the steady state stays
+      // bit-identical to kModeGain and the level-normalization / bit-identity
+      // renders are unchanged. A fresh engine (prepare/reset) has no tail to
+      // protect and snaps immediately. Audit C4: mgTarget/scTarget/glideA and
+      // the arm-snap hoisted above the chunk loop (the input pre-scale needs
+      // them before the engine call); the residual trim is the small x2 half of
+      // the split level match, and postGainBound -- the wrapper-level safety
+      // knee for the wet-ceiling convention -- is fused into the same per-sample
+      // pass (post-trim, post-fold: it bounds the actual output, width fold
+      // included).
+      for (int i = 0; i < n; ++i) {
+        // tone3000 (CPU): settled-glide skip, same fixed-point argument as the
+        // pre-scale loop above -- every kModeGain entry is positive (smallest
+        // 0.564417), so modeGain_ is never -0.0f and the settled update is the
+        // identity. postGainBound is DATA-dependent and stays per-sample below.
+        if (modeGain_ != mgTarget) {
+          modeGain_ += (mgTarget - modeGain_) * glideA;
+          if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
+            modeGain_ = mgTarget;  // settled: the table value, bit-exact
+        }
+        outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
+        outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
+      }
     }
     // Wet-replace this chunk in place (mirrors RetroReverb); the chain's Mix
     // handles the dry/wet blend.
