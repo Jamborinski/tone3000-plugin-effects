@@ -269,7 +269,7 @@ TEST(StudioReverbDigestPin, FreshInstanceStabilityAcrossConstructions) {
 
 // ---------------------------------------------------------------------------
 // Gated DenseHall stage pins (FINAL WAVE 3b — additions only; the 29 rows and
-// the two tests above are untouched).
+// the three tests above are untouched).
 //
 // WHY THESE ROWS EXIST — the WAVE 2 audit premise, REFUTED (kept as record):
 // the WAVE 2 audit P2 claimed the 29 default pins never activate the gated

@@ -77,8 +77,10 @@ public:
             for (int i = 0; i < n; ++i)   // clobber the pre-block history the taps for
             {                             // outputs i < d_t still read; keep the original
                 // per-sample semantics for that case. Reachable only when the ring is
-                // as short as the host block (ringLen = 2048 at sr <= 9272 Hz);
-                // unreachable at the test rates — the fast path below stays bit-identical.
+                // as short as the host block: ringLen = 2048 for 4619 Hz <= sr <=
+                // 9272 Hz; below ~4619 Hz the ring shrinks to 1024 and the fallback
+                // still applies (still correct at any rate). Unreachable at the test
+                // rates (44.1/48 kHz) — the fast path below stays bit-identical.
                 const float x = 0.5f * (inL[i] + inR[i]);
                 const float side = stereoInputAmount_ > 0.0f
                     ? (sourceSide != nullptr ? sourceSide[i] : 0.5f * (inL[i] - inR[i]))
