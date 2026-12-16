@@ -960,10 +960,28 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         dcPrevR_ = xR; dcStateR_ = inPreR;
 
         // Pre-delay (gliding)
-        int preDelaySamp = static_cast<int>(curPreMs * internalRate_ / 1000.0);
-        preDelaySamp = std::max(1, std::min(preDelaySamp, preDelayMaxSamp));
-        preDelayL.setDelay(preDelaySamp);
-        preDelayR.setDelay(preDelaySamp + 1);
+        // tone3000 (CPU): setDelay bit-equality skip. preDelaySamp is a pure
+        // integer function of (curPreMs, internalRate_, preDelayMaxSamp) and
+        // setDelay only stores the clamped length into integer-indexed reads,
+        // so while those inputs are bit-equal, skipping the recompute leaves
+        // delayLength -- and every read position -- identical. curPreMs glides
+        // per sample via morphCur_[0]: recompute while its bits move, skip
+        // once locked -- the same bit-equality-key law as the combDampPre_
+        // cache below. Buffer sizes and preDelayMaxSamp change only via
+        // prepare()/setInternalRate(), which end in reset() and invalidate
+        // the cache (sentinels never match).
+        if (curPreMs != cachedPreDelayMs_
+            || internalRate_ != cachedPreDelayRate_
+            || preDelayMaxSamp != cachedPreDelayMaxSamp_)
+        {
+            int preDelaySamp = static_cast<int>(curPreMs * internalRate_ / 1000.0);
+            preDelaySamp = std::max(1, std::min(preDelaySamp, preDelayMaxSamp));
+            preDelayL.setDelay(preDelaySamp);
+            preDelayR.setDelay(preDelaySamp + 1);
+            cachedPreDelayMs_ = curPreMs;
+            cachedPreDelayRate_ = internalRate_;
+            cachedPreDelayMaxSamp_ = preDelayMaxSamp;
+        }
 
         preDelayL.write(inPreL);
         preDelayR.write(inPreR);
@@ -1198,18 +1216,42 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             cachedDampFloor_ = dampFloor;
         }
 
+        // tone3000 (CPU): comb setDelay bit-equality skip. dL/dR are pure
+        // integer functions of (baseSamp, combOffsetSamp_[c], spreadSamp_,
+        // lfoOn, lfoPhase_, lfoStep, lfoPeak) and setDelay only stores the
+        // clamped length, so skipping a recompute whose inputs are bit-equal
+        // leaves delayLength -- and every integer read position -- identical.
+        // lfoPhase_ advances ONCE per processStereo call (after this loop), so
+        // the LFO term is constant within a call; baseSamp/lfoPeak glide
+        // per sample via morphCur_[6] and are bit-steady once the glide
+        // locks -- skip while steady, recompute exactly as before during a
+        // glide. Same bit-equality-key law as the combDampPre_ cache above.
+        // combOffsetSamp_[c] and the bank buffer sizes are pure functions of
+        // (numCombs, internalRate_) / prepare(); the key's numCombs and the
+        // reset() invalidation cover both -- the same assumption the damping
+        // cache already makes.
+        const bool combDelaySteady =
+            (baseSamp == cachedDelayBaseSamp_)
+            && (numCombs == cachedDelayNumCombs_)
+            && (spreadSamp_ == cachedDelaySpread_)
+            && (lfoOn == cachedDelayLfoOn_)
+            && (lfoPeak == cachedDelayLfoPeak_)
+            && (lfoPhase_ == cachedDelayLfoPhase_);
         for (int c = 0; c < numCombs && c < MAX_COMBS; ++c)
         {
-            int dL = baseSamp + combOffsetSamp_[c];
-            int dR = dL + spreadSamp_;
-            if (lfoOn)
+            if (!combDelaySteady)
             {
-                const float ph = 2.0f * 3.14159265358979323846f * lfoPhase_ + c * lfoStep;
-                dL += static_cast<int>(std::lround(std::sin(ph) * lfoPeak));
-                dR += static_cast<int>(std::lround(std::sin(ph + lfoPiHalf) * lfoPeak));
+                int dL = baseSamp + combOffsetSamp_[c];
+                int dR = dL + spreadSamp_;
+                if (lfoOn)
+                {
+                    const float ph = 2.0f * 3.14159265358979323846f * lfoPhase_ + c * lfoStep;
+                    dL += static_cast<int>(std::lround(std::sin(ph) * lfoPeak));
+                    dR += static_cast<int>(std::lround(std::sin(ph + lfoPiHalf) * lfoPeak));
+                }
+                combsL[c].setDelay(dL);
+                combsR[c].setDelay(dR);
             }
-            combsL[c].setDelay(dL);
-            combsR[c].setDelay(dR);
             const float taperGain = 1.0f + taperStep * static_cast<float>(c);
             // Audit C2: per-comb damping coefficient, precomputed above only
             // when its inputs changed (see the combDampPre_ comment -- the
@@ -1219,6 +1261,15 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             // per-channel average (see the gate block above).
             combOutL += combsL[c].process(combFeedL, curFb, combDamp, curHpA) * taperGain;
             combOutR += combsR[c].process(combFeedR, curFb, combDamp, curHpA) * taperGain;
+        }
+        if (!combDelaySteady)
+        {
+            cachedDelayBaseSamp_ = baseSamp;
+            cachedDelayNumCombs_ = numCombs;
+            cachedDelaySpread_ = spreadSamp_;
+            cachedDelayLfoOn_ = lfoOn;
+            cachedDelayLfoPeak_ = lfoPeak;
+            cachedDelayLfoPhase_ = lfoPhase_;
         }
         if (numCombs > 0)
         {
@@ -1528,6 +1579,18 @@ void ReverbBuffer::reset()
     cachedDampFloor_ = 0.0f;    // tone3000 (audit C2): 0.0f never matches the
                                 // [0.02,0.98] dampFloor range -> forces the
                                 // coefficient recompute on the first block
+    // tone3000 (CPU): force the setDelay bit-equality caches to recompute
+    // (prepare()/setInternalRate() land here; the sentinels never match the
+    // real input ranges -- see the member notes).
+    cachedPreDelayMs_ = -1.0f;
+    cachedPreDelayRate_ = -1.0;
+    cachedPreDelayMaxSamp_ = -1;
+    cachedDelayBaseSamp_ = -1;
+    cachedDelayNumCombs_ = -1;
+    cachedDelaySpread_ = -1;
+    cachedDelayLfoOn_ = false;
+    cachedDelayLfoPeak_ = -1.0f;
+    cachedDelayLfoPhase_ = -1.0f;
     earlyReflections.reset();
     earlyImageTaps.reset();  // tone3000
     fdnL_.reset();           // tone3000

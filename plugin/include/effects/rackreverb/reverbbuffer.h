@@ -1610,6 +1610,27 @@ private:
     // math entirely; the hot comb loop just loads combDampPre_[c].
     float combDampPre_[MAX_COMBS] = {0.0f};
     float cachedDampFloor_ = 0.0f;  // 0.0f never matches (range [0.02,0.98])
+    // tone3000 (CPU): setDelay bit-equality caches. DelayLine::setDelay and
+    // CombFilter::setDelay are pure integer setters (delayLength = clamp(d)),
+    // and every read on those paths is integer-indexed (no interpolation), so
+    // a recomputation whose inputs are bit-equal can be skipped: same inputs
+    // => same delayLength => same integer read positions => bit-identical.
+    // Each key covers EVERY input of the per-sample setDelay call; buffer
+    // sizes change only via prepare(), which ends in reset() -- reset()
+    // forces recompute with sentinels that never match. See processStereo.
+    // Pre-delay (curPreMs glides per sample via morphCur_[0]):
+    float cachedPreDelayMs_ = -1.0f;    // curPreMs; glide stays in its
+                                        // non-negative target range
+    double cachedPreDelayRate_ = -1.0;  // internalRate_
+    int cachedPreDelayMaxSamp_ = -1;    // preDelayMaxSamp
+    // Comb bank (baseSamp/lfoPeak glide per sample via morphCur_[6];
+    // lfoPhase_ advances ONCE per processStereo call, after the sample loop):
+    int cachedDelayBaseSamp_ = -1;      // baseSamp >= 10 (std::max floor)
+    int cachedDelayNumCombs_ = -1;
+    int cachedDelaySpread_ = -1;        // spreadSamp_ >= 1
+    bool cachedDelayLfoOn_ = false;
+    float cachedDelayLfoPeak_ = -1.0f;  // lfoPeak >= 0
+    float cachedDelayLfoPhase_ = -1.0f; // lfoPhase_ is wrapped to [0,1)
     EarlyReflectionBuffer earlyReflections;
     // tone3000: image-source early taps (earlyStyle = 1, the Room mode):
     // 5 discrete taps with fixed delays/gains/pan, gated so earlyStyle = 0
