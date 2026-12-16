@@ -172,6 +172,13 @@ private:
         DspUtils::RandomWalkLFO ratioMod_;
         float ratioModDepth_ = 0.0f;
         bool  ratioModEnabled_ = false;
+        // Hann-window LUT (WAVE 6): the per-sample cos pair in process() is a PURE
+        // function of the integer grain phase with exact period kGrainSize, so this
+        // table — filled ONCE in prepare() with the EXACT expression the per-sample
+        // path used before — replaces 2 cosf calls/sample with 2 loads. Bit-identical
+        // by construction (same float t input -> same libm cosf output -> same float
+        // window value stored). "New state goes last" (house member convention).
+        std::array<float, kGrainSize> hannLUT_;
         static constexpr float kButterworthQ1 = 0.5411961f;
         static constexpr float kButterworthQ2 = 1.3065630f;
     };

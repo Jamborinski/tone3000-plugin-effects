@@ -29,6 +29,18 @@ void ShimmerEngine::GranularPitchShifter::prepare (double sampleRate)
     mask_ = bufSize - 1;
     clear();
     updateAntiAliasCutoff();
+    // Hann-window LUT fill (WAVE 6) — the expression below is TEXTUALLY the one
+    // process() evaluated per sample before the LUT (same float t = phase/kGrainSize,
+    // same float kTwoPi multiply, same cosf, same 0.5f*(1−cos) wrap), and phase is an
+    // integer in [0, kGrainSize) at every use, so each entry is bit-identical to the
+    // value the old per-sample path produced for that phase. Fill-before-use holds:
+    // every GranularPitchShifter is prepare()d by ShimmerEngine::prepare (the air
+    // voice's two shifters via HFAirVoice::prepare) before any process() call.
+    for (int k = 0; k < kGrainSize; ++k)
+    {
+        const float t = static_cast<float> (k) / static_cast<float> (kGrainSize);
+        hannLUT_[static_cast<size_t> (k)] = 0.5f * (1.0f - std::cos (kTwoPi * t));
+    }
 }
 
 void ShimmerEngine::GranularPitchShifter::BiquadLP::setCoeffs (double sampleRate, float fc, float Q)
@@ -133,11 +145,11 @@ float ShimmerEngine::GranularPitchShifter::process (float input)
     const float v1 = readLinear (readPos1_);
     const float v2 = readLinear (readPos2_);
 
-    // Hann window per grain.
-    const float t1 = static_cast<float> (phase1_) / static_cast<float> (kGrainSize);
-    const float t2 = static_cast<float> (phase2_) / static_cast<float> (kGrainSize);
-    const float w1 = 0.5f * (1.0f - std::cos (kTwoPi * t1));
-    const float w2 = 0.5f * (1.0f - std::cos (kTwoPi * t2));
+    // Hann window per grain — LUT read (WAVE 6): the window is a pure function of
+    // the integer phase (exact period kGrainSize); hannLUT_ is filled in prepare()
+    // with the exact expression this replaces, so the values are bit-identical.
+    const float w1 = hannLUT_[static_cast<size_t> (phase1_)];
+    const float w2 = hannLUT_[static_cast<size_t> (phase2_)];
 
     const float out = v1 * w1 + v2 * w2;
 
