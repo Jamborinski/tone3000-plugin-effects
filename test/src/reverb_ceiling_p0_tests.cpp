@@ -25,6 +25,7 @@
 #include "BudgetConvolver.h"
 #include "ConvolutionReverb.h"
 #include "Reverb.h"
+#include "StudioReverb.h"
 #include "effects/oceanreverb/OceanReverb.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "effects/springreverb/SpringReverb.h"
@@ -679,6 +680,112 @@ TEST(ReverbCeiling, OceanReverbModeCpuGuard) {
               << st.avgUs << "us p95=" << st.p95Us << "us max=" << st.maxUs
               << "us cap=" << kOceanReverbCeilingUs << "us headroom="
               << (kOceanReverbCeilingUs / st.avgUs) << "x" << std::endl;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// StudioReverb 25-voice CPU baseline + guard (WAVE 0 of the StudioReverb
+// CPU-optimization campaign, 2026-12-16). Every voice is measured at its
+// DEFAULT Params (the NSDMI face, only `mode` varying -- the same face the
+// StudioReverbDigestPin digests record), series-standard blk=128 @ 48 kHz
+// stereo.
+//
+// Protocol note (deviates from the single-shot rows above BY DESIGN): this
+// box is BIMODAL run-to-run on identical binaries -- whole 256-block passes
+// shift by up to ~30 us on the Nonlinear voices (measured reps 11.7 / 25.9 /
+// 41.7 us on the same engine minutes apart), far above the +-2.5 us noise
+// the legacy rows tolerate -- so NO single-shot number is trustworthy here.
+// Each measurement runs the house warm (64 blocks, measureRackReverbCost
+// count) + THREE timed passes of 256 blocks and reports the MEDIAN-OF-
+// MEDIANS (per-pass median of per-block times, then the median across
+// passes). Constant 0.3f drive on both channels (house). Cold-start policy
+// as RackReverbModeCpuGuard: run the protocol twice, guard the SECOND (warm)
+// run -- the first instance in a process pays one-time page-ins.
+// ---------------------------------------------------------------------------
+double medianOf(std::vector<double> v) {
+  std::sort(v.begin(), v.end());
+  return v[v.size() / 2];
+}
+
+double measureStudioReverbVoiceUs(StudioReverb& e, int passes = 3,
+                                  int nBlocks = 256, int warm = 64) {
+  juce::AudioBuffer<float> buf(2, kBlock);
+  for (int c = 0; c < 2; ++c)
+    for (int i = 0; i < kBlock; ++i) buf.setSample(c, i, 0.3f);
+  for (int b = 0; b < warm; ++b) e.process(buf);
+  std::vector<double> passMedians;
+  passMedians.reserve(passes);
+  for (int p = 0; p < passes; ++p) {
+    std::vector<double> us;
+    us.reserve(nBlocks);
+    for (int b = 0; b < nBlocks; ++b) {
+      const auto t0 = std::chrono::steady_clock::now();
+      e.process(buf);
+      const auto t1 = std::chrono::steady_clock::now();
+      us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+    }
+    passMedians.push_back(medianOf(std::move(us)));
+  }
+  return medianOf(std::move(passMedians));
+}
+
+StudioReverb::Params studioReverbVoiceParams(int mode) {
+  StudioReverb::Params p;  // defaults; only the mode axis varies
+  p.mode = mode;
+  return p;
+}
+
+// BENCHMARK tier: per-voice CPU baseline print (no assertions).
+TEST(ReverbCeiling, StudioReverbVoiceCpuBaseline) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::cerr << "\n[StudioReverb CPU baseline] (25 voices at default Params, "
+               "blk128, stereo, 48 kHz; median-of-3-passes-of-256, warm 64)\n";
+  for (int m = 0; m < StudioReverb::kNumModes; ++m) {
+    StudioReverb e;
+    e.prepare(kFs);
+    e.setParams(studioReverbVoiceParams(m));
+    measureStudioReverbVoiceUs(e, /*passes*/ 1, /*nBlocks*/ 32, /*warm*/ 0);
+    const double med = measureStudioReverbVoiceUs(e);
+    std::cerr << "  " << StudioReverb::modeName(m) << "  median=" << med
+              << " us/block" << std::endl;
+    std::cout << "  [P0-srvoice" << m << " " << StudioReverb::modeName(m)
+              << "] median=" << med << "us/block" << std::endl;
+  }
+}
+
+// Cap policy mirrors RackReverbModeCpuGuard above (house keep-efficient
+// relaxation: cap = 3x the measured worst voice at defaults). Measured
+// 2026-12-16 on this machine (GCC, Release, blk128 stereo, median-of-3
+// passes): the worst voice is mode 24 Reverse Swell at 107.97 us/block
+// (runners-up: mode 12 Medium Room 105.31, mode 5 Bright Hall 105.23), so
+// the cap is 3x that worst = 324 -> 325 us. Recon cross-check (tierb lane-2
+// blk512 protocol, 200 warm + 1200 timed): mode24 427.95 vs recon 426.9,
+// mode5 424.30 vs 422.5, mode12 422.73 vs 421.3, mode7 389.35 vs 389.7,
+// mode6 382.66 vs 380.5 -- all within 0.6%; the recon row "mode14 352.9"
+// matches measured MODE 15 Ambience (353.12) to 0.06% while measured mode
+// 14 Tiled Room is 372.17 (+5.5% over the recon claim) -- the recon row is
+// almost certainly a mode-14/15 mislabel; recorded in the WAVE 0 report,
+// not silently adjusted. Per-sample (us/sample) blk128 vs recon-scaled
+// blk512 agrees within 1.5% on every cross-checked voice.
+constexpr double kStudioReverbVoiceCeilingUs = 325.0;
+
+TEST(ReverbCeiling, StudioReverbVoiceCpuGuard) {
+  for (int m = 0; m < StudioReverb::kNumModes; ++m) {
+    StudioReverb e;
+    e.prepare(kFs);
+    e.setParams(studioReverbVoiceParams(m));
+    // Same cold-start policy as RackReverbModeCpuGuard: run the protocol
+    // twice and guard the SECOND (warm) run.
+    measureStudioReverbVoiceUs(e, /*passes*/ 1, /*nBlocks*/ 32, /*warm*/ 0);
+    const double med = measureStudioReverbVoiceUs(e);
+    EXPECT_LE(med, kStudioReverbVoiceCeilingUs)
+        << StudioReverb::modeName(m) << " median " << med
+        << " us/block over " << kStudioReverbVoiceCeilingUs
+        << " us ceiling (house keep-efficient 3x-worst cap, WAVE 0 baseline)";
+    std::cout << "  [srvoice-guard] " << StudioReverb::modeName(m)
+              << " median=" << med << "us/block cap="
+              << kStudioReverbVoiceCeilingUs << "us headroom="
+              << (kStudioReverbVoiceCeilingUs / med) << "x" << std::endl;
   }
 }
 

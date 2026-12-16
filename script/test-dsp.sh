@@ -123,6 +123,12 @@ BENCHMARK_TESTS=(
   # 1100us max -- kept: no mode's worst avg exceeds the 83us keep-threshold).
   "ReverbCeiling.OceanReverbModeCpuBaseline"
   "ReverbCeiling.OceanReverbModeCpuGuard"
+  # StudioReverb 25-voice CPU baseline + ceiling (WAVE 0 of the
+  # StudioReverb CPU-optimization campaign, 2026-12-16; default Params per
+  # voice, median-of-3-passes protocol -- this box is bimodal run-to-run;
+  # same cap policy: kStudioReverbVoiceCeilingUs 325us = 3x worst voice).
+  "ReverbCeiling.StudioReverbVoiceCpuBaseline"
+  "ReverbCeiling.StudioReverbVoiceCpuGuard"
   # Long-kernel per-call cost caps (avg<=2000us, max<18000us @48k).
   "BudgetConvolverCost.FlatPerBlockCostLongKernel"
   # Plate CPU class guards (<=80us and <=130us per block).
