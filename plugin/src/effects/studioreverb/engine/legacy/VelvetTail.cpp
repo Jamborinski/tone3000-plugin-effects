@@ -35,7 +35,18 @@ void VelvetTail::addField (const Field& field, const float* ring, float* out, in
         const float* delayed = ring + ((writePos_ - field.pos[t]) & mask_);
         const float gain = field.gain[t];
         float* lane = partial[t % kTapLanes];
-        for (int i = 0; i < count; ++i)
+        // Explicit 4-wide sample steps: plain `for (i < count)` lets GCC fuse
+        // two taps into one scalar loop (~6 uops/MAC); this form compiles to
+        // the packed movups/mulps/addps path. Per-element op order is unchanged.
+        int i = 0;
+        for (; i + 4 <= count; i += 4)
+        {
+            lane[i]     += gain * delayed[i];
+            lane[i + 1] += gain * delayed[i + 1];
+            lane[i + 2] += gain * delayed[i + 2];
+            lane[i + 3] += gain * delayed[i + 3];
+        }
+        for (; i < count; ++i)
             lane[i] += gain * delayed[i];
     }
     if constexpr (kTapLanes == 4)
