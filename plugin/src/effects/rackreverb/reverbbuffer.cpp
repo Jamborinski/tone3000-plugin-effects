@@ -1368,8 +1368,16 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
             // state is unused from here (reset/prepare still clear it).
             FdnDiffuser::LfoFrame fdnFrame;
             fdnL_.fillLfoFrame(fdnFrame);
-            lateL += curFdn * fdnL_.process(lateL, fdnFrame);
-            lateR += curFdn * fdnR_.process(lateR, fdnFrame);
+            // tone3000 (CPU): both chains interleave in ONE loop (same
+            // per-chain op order as the per-chain kernel -- bit-identical,
+            // see processStereoPair); the accumulations and the curFdn
+            // scaling keep the old per-chain expression order.
+            float fdnOutL = 0.0f;
+            float fdnOutR = 0.0f;
+            FdnDiffuser::processStereoPair(fdnL_, fdnR_, lateL, lateR,
+                                           fdnOutL, fdnOutR, fdnFrame);
+            lateL += curFdn * fdnOutL;
+            lateR += curFdn * fdnOutR;
         }
 
         // tone3000: "shimmer" detuning tail (Ambient mode): long feedback

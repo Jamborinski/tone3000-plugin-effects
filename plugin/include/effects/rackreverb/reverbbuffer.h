@@ -674,6 +674,65 @@ public:
         }
         return out * (1.0f / LINES);
     }
+
+    // tone3000 (CPU): the interleaved pair kernel -- both serial 64-line
+    // chains in ONE loop. A line's input reads line i-1's CURRENT-sample
+    // output only WITHIN its own chain, so the two chains share no state
+    // and interleaving their statements lets the CPU overlap the two
+    // serial-latency dependency chains (~64-deep float adds each) instead
+    // of running them back-to-back. BIT-IDENTITY: each chain's per-line op
+    // sequence is EXACTLY process()'s (same ops, same order, same values --
+    // chains are independent), the out += y accumulation keeps the
+    // i = 0..LINES-1 order per chain, and the 1/64 scale is unchanged;
+    // plain scalar statements only (no FMA contraction is possible on the
+    // baseline ISA -- the rackreverb TUs never carry -march/-fast-math).
+    // The LfoFrame comes from ONE fillLfoFrame call (fdnL_'s state is
+    // shared; see the LfoFrame note).
+    static void processStereoPair(FdnDiffuser& left, FdnDiffuser& right,
+                                  float inL, float inR,
+                                  float& outL, float& outR,
+                                  const LfoFrame& frame)
+    {
+        float accL = 0.0f;
+        float accR = 0.0f;
+        for (int i = 0; i < LINES; ++i)
+        {
+            const int im1 = (i + LINES - 1) & (LINES - 1);  // LINES is a power of two
+            const int ip1 = (i + 1) & (LINES - 1);
+            const int grp = i >> 3;  // 8 lines per group
+
+            // Read position: 1 + wobble (wobble = 0 when lfoLevel_ == 0).
+            const int readPos = frame.readPos[static_cast<size_t>(grp)];
+
+            // L chain (process()'s per-line sequence, verbatim).
+            const float yPrevIm1L = left.yLine_[static_cast<size_t>(im1)].read(readPos);
+            const float yPrevIp1L = left.yLine_[static_cast<size_t>(ip1)].read(readPos);
+            float xL = 0.5f * (yPrevIm1L + yPrevIp1L);
+            if (i == 0) xL += inL;
+            const float xPrevIL = left.xLine_[static_cast<size_t>(i)].read(readPos);
+            const float yPrevIL = left.yLine_[static_cast<size_t>(i)].read(readPos);
+            const float yL = xPrevIL +
+                             left.g_[static_cast<size_t>(i)] * (xL - yPrevIL);
+            left.xLine_[static_cast<size_t>(i)].write(xL);
+            left.yLine_[static_cast<size_t>(i)].write(yL);
+            accL += yL;
+
+            // R chain (the same sequence on the sibling instance).
+            const float yPrevIm1R = right.yLine_[static_cast<size_t>(im1)].read(readPos);
+            const float yPrevIp1R = right.yLine_[static_cast<size_t>(ip1)].read(readPos);
+            float xR = 0.5f * (yPrevIm1R + yPrevIp1R);
+            if (i == 0) xR += inR;
+            const float xPrevIR = right.xLine_[static_cast<size_t>(i)].read(readPos);
+            const float yPrevIR = right.yLine_[static_cast<size_t>(i)].read(readPos);
+            const float yR = xPrevIR +
+                             right.g_[static_cast<size_t>(i)] * (xR - yPrevIR);
+            right.xLine_[static_cast<size_t>(i)].write(xR);
+            right.yLine_[static_cast<size_t>(i)].write(yR);
+            accR += yR;
+        }
+        outL = accL * (1.0f / LINES);
+        outR = accR * (1.0f / LINES);
+    }
     
     void prepare(double sampleRate)
     {
