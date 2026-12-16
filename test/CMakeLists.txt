@@ -35,6 +35,7 @@ target_sources(DspTests PRIVATE
     src/auto_offset_tests.cpp
     src/branch_tests.cpp
     src/budget_convolver_cost_tests.cpp
+    src/conv_digest_pin_tests.cpp
     src/cabinet_tests.cpp
     src/clipboard_tests.cpp
     src/content_hash_tests.cpp
