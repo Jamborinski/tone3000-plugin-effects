@@ -72,10 +72,13 @@ public:
         const int wp0 = writePos_;
         const int mask = mask_;
 
-        if (n > mask + 1)   // degenerate: a block longer than the ring — the pre-write
-        {                   // would clobber history taps still read; keep the original
-            for (int i = 0; i < n; ++i)   // per-sample semantics for that unreachable case.
-            {
+        if (n > mask)       // degenerate: a block AT LEAST as long as the ring
+        {                   // (n >= ringLen) — the pre-write would fill the ring and
+            for (int i = 0; i < n; ++i)   // clobber the pre-block history the taps for
+            {                             // outputs i < d_t still read; keep the original
+                // per-sample semantics for that case. Reachable only when the ring is
+                // as short as the host block (ringLen = 2048 at sr <= 9272 Hz);
+                // unreachable at the test rates — the fast path below stays bit-identical.
                 const float x = 0.5f * (inL[i] + inR[i]);
                 const float side = stereoInputAmount_ > 0.0f
                     ? (sourceSide != nullptr ? sourceSide[i] : 0.5f * (inL[i] - inR[i]))
