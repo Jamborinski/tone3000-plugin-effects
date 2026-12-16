@@ -492,9 +492,10 @@ public:
                 float bl = bandFilter (b, 0, 0.35355339f * (x[0] - x[3] + x[5] - x[6]));
                 float br = bandFilter (b, 1, 0.35355339f * (x[2] - x[1] + x[7] - x[4]));
                 // Stereo image bias (setStereoImageBias) — issue #123. Appended
-                // rather than folded into the two taps above: this target builds
-                // -O3 -ffast-math, so touching the statements of the hot loop moves
-                // the disabled output too (same lesson as the gb-local variant
+                // rather than folded into the two taps above: the target builds
+                // -O3 -DNDEBUG -std=gnu++20 -fsigned-char (no fast-math), yet
+                // touching the statements of the hot loop moves the disabled
+                // output too (same lesson as the gb-local variant
                 // noted above, and as the DenseHall port of this feature). Off ⇒
                 // never entered, and nothing above it changed ⇒ bit-identical.
                 if (stereoBiasActive_)

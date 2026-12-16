@@ -419,8 +419,9 @@ public:
 
             // STEREO IMAGE BIAS (setStereoImageBias) — issue #123. Appended, never
             // interleaved: every statement above is byte-for-byte the pre-feature
-            // code so the disabled build keeps its exact instruction stream (this
-            // target is -O3 -ffast-math; an earlier version that merely SPLIT the
+            // code so the disabled build keeps its exact instruction stream (the
+            // target builds -O3 -DNDEBUG -std=gnu++20 -fsigned-char — no fast-math;
+            // an earlier version that merely SPLIT the
             // two lines above into if/else branches moved the disabled output by
             // −67 dB). Off ⇒ this block is not entered and nothing above it changed.
             if (stereoBiasActive_)
@@ -735,7 +736,8 @@ private:
     bool  tonalCorrEnabled_ = false;
 
     // Stereo image bias (setStereoImageBias) — issue #123.
-    // KEEP THESE LAST. This target builds -O3 -ffast-math, and inserting members
+    // KEEP THESE LAST. The target builds -O3 -DNDEBUG -std=gnu++20 -fsigned-char
+    // (no -march, no fast-math), and inserting members
     // higher up shifts the offsets of every array the per-sample loop touches;
     // that alone re-rolls the vectoriser's alignment decisions and moved the
     // bias-OFF output by ~1e-5 (−67 dB) on Bright Hall. Appending leaves every

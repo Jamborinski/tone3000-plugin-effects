@@ -402,7 +402,9 @@ private:
 
     // --- Stereo-input injection state (issue #123). Declared LAST so the disabled
     // path compiles to the identical instruction stream for the legacy tankIn
-    // computation (see the -ffast-math bit-null trap in the stereo-image brief).
+    // computation (see the bit-null layout trap in the stereo-image brief: the target
+    // builds -O3 -DNDEBUG -std=gnu++20 -fsigned-char — no fast-math — but member
+    // offsets still steer the vectoriser).
     // stereoInputActive_ false (default) => the injection block is skipped and the
     // side term is a compile-time-visible 0 => byte-identical to legacy.
     bool  stereoInputActive_ = false;

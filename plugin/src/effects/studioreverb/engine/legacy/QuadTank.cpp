@@ -362,8 +362,11 @@ void QuadTank::renderOutput (float* left, float* right, int count)
 // -----------------------------------------------------------------------
 namespace
 {
-// Match the scalar cubicHermite rounding for these GCC SSE2 fast-math builds.
-// Other GCC versions use TapRead::sampleAt until their grouping is verified.
+// Match the scalar cubicHermite rounding for GCC SSE2 builds that define
+// __FAST_MATH__. The current target does NOT (-O3 -DNDEBUG -std=gnu++20
+// -fsigned-char, no fast-math), so this branch is dormant; the guard keeps it
+// correct if a fast-math build ever appears. Other GCC versions use
+// TapRead::sampleAt until their grouping is verified.
 #if defined(__GNUC__) && !defined(__clang__) && defined(__SSE2__) && defined(__FAST_MATH__) && !defined(__FMA__) \
     && (__GNUC__ == 11 || __GNUC__ == 15 || __GNUC__ == 16)
 __attribute__((optimize("no-associative-math")))

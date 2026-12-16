@@ -656,8 +656,9 @@ private:
     bool  tonalCorrEnabled_ = false;   // Jot tonal-correction opt-in (AccurateHall). Default off = bit-null.
 
     // Time-varying feedback matrix (setFeedbackRotation), its own loop instantiation. Kept
-    // after every other member so none of theirs moves: under -ffast-math a shifted array can
-    // change how a vectorised sum is ordered, and the loop without the turn must stay bit-null.
+    // after every other member so none of theirs moves: a shifted array can change how a
+    // vectorised sum is ordered even in this -O3 -DNDEBUG -std=gnu++20 -fsigned-char build
+    // (no -march, no fast-math), and the loop without the turn must stay bit-null.
     // Angles are computed every kFbRotBlock samples and interpolated per sample.
     static constexpr int kFbRotBlock = 32;
     float fbRotRateHz_ = 1.0f;
@@ -673,7 +674,7 @@ private:
     void  resetFeedbackRotation();   // phases to their seeds, the turn to none (it ramps from there)
     void  advanceFeedbackRotation(); // the next control point's angle and the steps to it
 
-    bool modRateSpread_ = true;      // setModRateSpread; last for the same reason as the turn's members
+    bool modRateSpread_ = true;      // setModRateSpread; last for the same member-layout reason
 
     // Audit B1: per-line damping-coefficient ramp. Setters republish lp.damping[]
     // via computeDecayCoefficients + publishPending; the atomic swap is tear-free
@@ -685,7 +686,7 @@ private:
     // exact convergence, zero steady-state error. Static parameters:
     // dampCur_ == lp.damping → the loop consumes lp.damping[ch] directly →
     // bit-identical to the unsmoothed path. Appended after every other member
-    // for the same -ffast-math layout reason as the turn's members.
+    // for the same member-layout reason as the turn's members (see above).
     FiveBandDamping::Coeffs dampCur_[N] {};
     FiveBandDamping::Coeffs dampTarget_[N] {};
     FiveBandDamping::Coeffs dampStep_[N] {};

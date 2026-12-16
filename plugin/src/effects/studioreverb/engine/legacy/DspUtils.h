@@ -262,7 +262,9 @@ private:
 // phase spread inside its pair-half so the full chorus of lines doesn't
 // collapse into mono.
 //
-// Allocation-free. Per-sample cost = 1× std::sin + 1× phase wrap.
+// Allocation-free. Per-sample cost = 1× t3k::fastmath::fastSin + 1× phase wrap
+// (fastSin since Tier-B 226aff64; its domain is verified in
+// test/src/reverb_fast_math_tests.cpp — NOT std::sin).
 struct CoherentSineLFO
 {
     static constexpr float kTwoPi = 6.283185307179586f;
