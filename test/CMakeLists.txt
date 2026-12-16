@@ -71,6 +71,7 @@ target_sources(DspTests PRIVATE
     src/junechorus_tests.cpp
     src/vibrato_tests.cpp
     src/phaser_tests.cpp
+    src/autowah_tests.cpp
     src/rack_reverb_tests.cpp
     src/reverb_mix_parity_tests.cpp
     src/chain_load_param_restore_tests.cpp
@@ -160,6 +161,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/unimod/UniMod.cpp
     ../plugin/src/effects/vibrato/Vibrato.cpp
     ../plugin/src/effects/phaser/Phaser.cpp
+    ../plugin/src/effects/autowah/AutoWah.cpp
     ../plugin/src/effects/delay/Delay.cpp
     ../plugin/src/effects/studio_delay/StudioDelay.cpp
     ../plugin/src/effects/overdrive/Overdrive.cpp
@@ -287,6 +289,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/unimod
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/vibrato
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/phaser
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/autowah
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/tremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/amptremolo
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/compressor

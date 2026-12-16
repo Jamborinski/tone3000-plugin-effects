@@ -241,6 +241,19 @@ NodeViewE2EHandler::process(const focusrite::e2e::Command& command) {
     }
     return Response::ok().withParameter("cells", s);
   }
+  if (type == "node-strip-knobs") {
+    auto* nv = findNodeView(win);
+    if (nv == nullptr) return Response::fail("no node view under root");
+    // "label;x;y;w;h;value,..." per visible strip knob (frame coords) -- the
+    // AutoWah Sens drag case aims a real pointer drag at these and reads the
+    // param-write back out of the value readout.
+    juce::String s;
+    for (const auto& rec : nv->stripKnobRectsForE2E(win)) {
+      if (s.isNotEmpty()) s << ",";
+      s << rec;
+    }
+    return Response::ok().withParameter("knobs", s);
+  }
   if (type == "node-geometry") {
     auto* nv = findNodeView(win);
     if (nv == nullptr) return Response::fail("no node view under root");

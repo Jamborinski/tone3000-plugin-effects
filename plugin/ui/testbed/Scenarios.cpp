@@ -233,6 +233,25 @@ const std::map<juce::String, Drive>& drives() {
          nodeFirstBlock(root);
          wait(500);
        }},
+      {"node-autowah",
+       [](PluginRoot& root, MockBackend&) {
+         // [autowah fresh insert] -> select the node: the strip's mode line
+         // must read "Quack" (mode NAME ONLY -- RE-CUT 2026-12-15: the
+         // direction moved off the mode line onto the Up|Down CycleToggle
+         // beside the name, the studioCompressor latency idiom; earlier cuts
+         // were "Vowel · Up" then "Quack · Up"). This assertion pins the
+         // RENDERED text and the capture PNG is the pixel proof.
+         auto* node = byHelpPrefix(root, "Auto Wah");
+         jassert(node != nullptr);
+         if (node == nullptr) return;
+         click(root, *node);
+         wait(400);
+         auto* mode = byHelpPrefix(root, "Click to open the mode menu");
+         jassert(mode != nullptr);
+         if (mode == nullptr) return;
+         jassert(dynamic_cast<juce::TextButton*>(mode)->getButtonText() ==
+                 juce::String("Quack"));
+       }},
       {"node-toggle-live",
        [](PluginRoot& root, MockBackend&) {
          // The m02657 imitated-click proof: the user turned the strip's knobs

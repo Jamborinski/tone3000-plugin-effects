@@ -37,6 +37,11 @@ const Kind kKindVibrato = {juce::Colour(96, 148, 238), nodeKindGlyph("vibrato"),
 // 104,150,240 was re-cut to the contract -- reviewer P2-2, cosmetic only;
 // no test pins the node colour) with its own zigzag glyph.
 const Kind kKindPhaser = {juce::Colour(96, 148, 238), nodeKindGlyph("phaser"), "Phaser"};
+// Auto Wah: the reserved Yellow/Wah family (the user's 8-category table --
+// Yellow = Volume & Pan / Wah). A wah-gold DISTINCT from the Volume yellow
+// (220,200,60) and from the Echo Boost warm gold (235,196,80): a deeper,
+// more amber gold so the three never read as one node family.
+const Kind kKindAutoWah = {juce::Colour(240, 178, 46), nodeKindGlyph("autowah"), "Auto Wah"};
 // BBD Chorus: the modulation family blue -- the SAME border colour as June
 // Chorus (kKindJuneChorus.colour, referenced so the two can never drift),
 // with its own glyph. The user's 2026-12 call overrode the former distinct
@@ -104,6 +109,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "uniMod") return kKindUniMod;
   if (effectKind == "vibrato") return kKindVibrato;
   if (effectKind == "phaser") return kKindPhaser;
+  if (effectKind == "autowah") return kKindAutoWah;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;

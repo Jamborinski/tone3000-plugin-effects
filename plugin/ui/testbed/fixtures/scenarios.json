@@ -39133,6 +39133,53 @@
    "hasDrive": true
   },
   {
+   "id": "node-autowah",
+   "section": "node",
+   "title": "Auto Wah",
+   "description": "Auto Wah (envelope filter) block: the node-view strip with the mode line reading Quack (the 2026-12-15 audition ruling made Quack the fresh-insert default) and the Up|Down direction cycle beside the name, over the six-knob face (Sens/Attack/Release/Min/Max/Res).",
+   "chain": {
+    "revision": 1,
+    "canUndo": false,
+    "canRedo": false,
+    "stereoEnabled": false,
+    "activeSide": "left",
+    "stereoInput": false,
+    "standalone": false,
+    "inputMode": "stereo",
+    "namFullSize": false,
+    "multiCore": true,
+    "sampleRate": 48000,
+    "chain": [
+     {
+      "blockId": "fx-aw",
+      "kind": "effect",
+      "effectKind": "autowah",
+      "params": {
+       "enabled": true,
+       "mix": 1.0,
+       "inputGain": 0.5,
+       "outputGain": 0.5,
+       "autowahSensitivity": 0.60,
+       "autowahAttack": 0.5,
+       "autowahRelease": 0.4621316888892222,
+       "autowahMinFreq": 0.4259687322722811,
+       "autowahMaxFreq": 0.6431664947275296,
+       "autowahResonance": 0.7560699358096267,
+       "autowahMode": 2,
+       "autowahDirection": 0
+      }
+     }
+    ]
+   },
+   "localStorage": {
+    "t3k.nodeView": "true"
+   },
+   "hints": false,
+   "banner": false,
+   "auth": false,
+   "hasDrive": true
+  },
+  {
    "id": "studio-delay-tile",
    "section": "node",
    "title": "Studio Delay",

@@ -242,6 +242,18 @@ const std::vector<KindSpec>& kindTable() {
       // mode transition re-seeds any swept knob. No toggles in v1.
       {EffectKind::Phaser, "phaser", "Phaser", true, "phaserMode", 4, 1,
        96000, 0.5, false, false, false, false, nullptr, true, nullptr},
+      // AutoWah: 2 s render (the envelope spans the attack/release laws;
+      // the pluck-train half of makeReference drives the cutoff). Mode wave
+      // (2026-12-15): autowahMode (0..3) rides the synthesized intModeAxis
+      // (all 4 modes pairwise-audible per autowah_tests.cpp's
+      // AllModesPairwiseDistinct); N=4 > 2 cannot ride the fraction01
+      // collapse. The zero-seed law means no mode transition re-seeds any
+      // swept knob. The SECOND discrete axis (autowahDirection, Up/Down) is
+      // a strip header toggle -- NOT a paramsFor knob -- so it rides
+      // toggleParam (swept {0,1} with the cluster + pairwise-audibility law;
+      // Pass A sweeps it at mode 0).
+      {EffectKind::AutoWah, "autowah", "AutoWah", true, "autowahMode", 4, 1,
+       96000, 0.5, false, false, false, false, "autowahDirection", true, nullptr},
   };
   return t;
 }
@@ -263,6 +275,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
   else if (std::string(kindString) == "vibrato") b.vibratoMode = mode;
   else if (std::string(kindString) == "phaser") b.phaserMode = mode;
+  else if (std::string(kindString) == "autowah") b.autoWahMode = mode;
   else if (std::string(kindString) == "rackDelay") b.rackDelayMode = mode;
   else if (std::string(kindString) == "tapeEcho") b.tapeEchoMode = mode;
   else if (std::string(kindString) == "ampTremolo") b.ampTremoloStyle = mode;
@@ -872,6 +885,7 @@ T3K_SWEEP_KIND_TEST(StudioCompressor)
 T3K_SWEEP_KIND_TEST(UniMod)
 T3K_SWEEP_KIND_TEST(Vibrato)
 T3K_SWEEP_KIND_TEST(Phaser)
+T3K_SWEEP_KIND_TEST(AutoWah)
 
 // PER-MODE liveness split (sweep-split wave): RackReverb's sweepAllModes full
 // coverage was ONE indivisible ~202.5 s TEST that pinned the default tier's

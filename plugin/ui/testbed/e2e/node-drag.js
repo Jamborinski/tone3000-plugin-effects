@@ -29,7 +29,8 @@ const path = require('path');
 const os = require('os');
 const fs = require('fs');
 const {
-  launchApp, pointerDrag, dragPress, geometry, cells, setView, screenshot,
+  launchApp, pointerDrag, dragPress, geometry, cells, setView, stripKnobs,
+  screenshot,
 } = require('./e2e');
 
 const OUT = path.join(os.tmpdir(), 't3k-e2e');
@@ -306,6 +307,37 @@ function parseGhost(s) {
     // The conv strip's settings/export band has its OWN e2e layer
     // (conv-strip.js): two AppConnections in one process race on the
     // first app's socket teardown ("Unhandled message").
+
+    // --- AutoWah Sens knob drag (the 2026-12-15 dead-zone wave, R5 gap:
+    // zero autowah hits here before). Adds an autowah block through the REAL
+    // add path (node-add selects it), aims a real pointer drag up the Sens
+    // knob through the deepest-child pointer the in-process drive cannot
+    // express, and reads the param-write back out of the strip's readout
+    // line (knob drag -> setBlockParam -> chain state -> readout). Last
+    // check in the file: the added block must not disturb the swap asserts.
+    const addRes = await app.sendCommand({
+      type: 'node-add', args: { kind: 'autowah', index: 0 },
+    });
+    check('autowah: node-add put an AutoWah block in the lane',
+          typeof addRes.id === 'string' && addRes.id.length > 0,
+          JSON.stringify(addRes).slice(0, 120));
+    await new Promise((r) => setTimeout(r, 300));
+    const knobs0 = await stripKnobs(app);
+    const sens0 = knobs0.find((k) => k.label === 'Sens');
+    check('autowah: the strip exposes the Sens knob with a readout',
+          sens0 !== undefined && /%/.test(sens0.value),
+          JSON.stringify(knobs0.map((k) => k.label + '=' + k.value)));
+    if (sens0 !== undefined) {
+      const c = { x: sens0.x + sens0.w / 2, y: sens0.y + sens0.h / 2 };
+      await pointerDrag(app, c, { x: c.x, y: c.y - 60 }, 12);
+      await new Promise((r) => setTimeout(r, 300));
+      const sens1 = (await stripKnobs(app)).find((k) => k.label === 'Sens');
+      const pct = (v) => parseInt(String(v).replace(/[^0-9]/g, ''), 10);
+      check('autowah: dragging Sens up wrote the param (readout moved up)',
+            sens1 !== undefined && pct(sens1.value) > pct(sens0.value),
+            `before=${sens0.value} after=${sens1 && sens1.value}`);
+      await screenshot(app, path.join(OUT, 'autowah-sens-drag.png'));
+    }
 
     console.log(`\nnode-drag e2e: ${passed} passed, ${failed} failed (shots in ${OUT})`);
   } finally {

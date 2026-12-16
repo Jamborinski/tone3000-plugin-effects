@@ -353,6 +353,15 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "fast, wide four-section sweep with an extended bright ceiling -- an aggressive whooshing phase",
       // Drift:
       "six-section sweep under a sample-and-hold random wander -- a slowly drifting, evolving phase"};
+  static const char* aw[AutoWah::kNumModes] = {
+      // Vowel:
+      "pure bandpass with a resonance floor -- the classic vowel-ish cry that rides the pick",
+      // Throat:
+      "pure lowpass with a capped resonance -- a darker, throatier swell",
+      // Quack:
+      "bandpass + lowpass blend over a resting-cutoff floor -- a static funky cluck at a fixed vowel position",
+      // Swell:
+      "lowpass with an always-on slow-release floor -- every note blooms in automatically"};
   if (kind == "delay") return delay[juce::jlimit(0, 5, m)];
   if (kind == "springReverb") return sp[juce::jlimit(0, SpringReverb::kNumModes - 1, m)];
   if (kind == "oceanReverb") return oc[juce::jlimit(0, OceanReverb::kNumModes - 1, m)];
@@ -370,6 +379,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
   if (kind == "vibrato") return vi[juce::jlimit(0, Vibrato::kNumModes - 1, m)];
   if (kind == "phaser") return ph[juce::jlimit(0, Phaser::kNumModes - 1, m)];
+  if (kind == "autowah") return aw[juce::jlimit(0, AutoWah::kNumModes - 1, m)];
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -857,7 +867,11 @@ public:
         // Studio Compressor header strip: the None/Stan/HQ latency-mode
         // CycleToggle (the imperator Clip pattern, same metrics). Hidden by
         // default; the studioCompressor branch of refreshModeLine owns it.
-        scLatencyToggle_({"None", "Stan", "HQ"}, 10.0f, 1) {
+        scLatencyToggle_({"None", "Stan", "HQ"}, 10.0f, 1),
+        // Auto Wah header strip: the Up/Down direction CycleToggle (the
+        // studioCompressor latency pattern, same dense metrics). Hidden by
+        // default; the autowah branch of refreshModeLine owns it.
+        awDirToggle_({"Up", "Down"}, 10.0f, 1) {
     addAndMakeVisible(name_);
     modeB_.onClick = [this] { v_.openModeMenu(); };
     addAndMakeVisible(modeB_);
@@ -893,6 +907,8 @@ public:
     tsModeToggle_.setVisible(false);
     addAndMakeVisible(scLatencyToggle_);
     scLatencyToggle_.setVisible(false);
+    addAndMakeVisible(awDirToggle_);
+    awDirToggle_.setVisible(false);
     // Studio Compressor + FET Compressor faces: the GR bar (the gallery
     // tile's GrMeter widget) rides the header's mode-line free right side;
     // only those kinds reveal it (refreshModeLine's default hide + the
@@ -953,6 +969,7 @@ public:
   CycleToggle& supplyToggle() { return supplyToggle_; }
   CycleToggle& tsModeToggle() { return tsModeToggle_; }
   CycleToggle& scLatencyToggle() { return scLatencyToggle_; }
+  CycleToggle& awDirToggle() { return awDirToggle_; }
   GrMeter& grMeter() { return *grMeter_; }
   juce::TextButton& typeB() { return typeB_; }
   IconButton& power() { return power_; }
@@ -1026,6 +1043,7 @@ public:
     supplyToggle_.setVisible(false);
     tsModeToggle_.setVisible(false);
     scLatencyToggle_.setVisible(false);
+    awDirToggle_.setVisible(false);
     grMeter_->setVisible(false);
     repaint();
   }
@@ -1136,6 +1154,12 @@ private:
   // (the imperator Clip pattern); hidden by default, the studioCompressor
   // branch of refreshModeLine owns it.
   CycleToggle scLatencyToggle_;
+  // Auto Wah header strip: the Up/Down direction CycleToggle (the
+  // studioCompressor latency pattern -- the user's 2026-12-15 ruling replaced
+  // the plain tapC Up/Down toggle, which was never laid out by any header
+  // branch and rendered at stale bounds); hidden by default, the autowah
+  // branch of refreshModeLine owns it.
+  CycleToggle awDirToggle_;
   // Studio Compressor + FET Compressor faces only: the gain-reduction bar
   // (the tile's widget, fed by MeterStore::blockGrId). Built once, hidden
   // by default; the refreshModeLine studioCompressor and fetCompressor
@@ -1887,6 +1911,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   // Studio Compressor latency cycle strip: hidden by default, the
   // studioCompressor branch reveals it -- same no-leak rule.
   st.scLatencyToggle().setVisible(false);
+  // Auto Wah direction cycle strip: hidden by default, the autowah branch
+  // reveals it -- same no-leak rule.
+  st.awDirToggle().setVisible(false);
   // NAM Amp Fitted/Static voicing toggle: hidden by default, the isNamAmp
   // branch reveals it (style > 0) -- same no-leak rule; it used to ride
   // onto other kinds' strips with stale NAM bounds (user screenshot).
@@ -2132,6 +2159,44 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
     st.tapeSync().setVisible(false);
+  } else if (k == "autowah") {
+    // Auto Wah: the mode line carries the ACTIVE mode NAME ONLY ("Quack" --
+    // the 2026-12-15 ruling: the direction moved OFF the mode line onto the
+    // Up|Down CycleToggle beside the name, the studioCompressor latency idiom;
+    // the old "· Up" half is redundant with the highlighted cycle cell).
+    // modeTable's single-column autowah entry picks the mode. The six knobs
+    // ride the generic strip grid.
+    modeLine = juce::String(AutoWah::modeName(
+        juce::jlimit(0, AutoWah::kNumModes - 1, b.autoWahMode)));
+    st.tapA().setVisible(false);
+    st.tapB().setVisible(false);
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+    // The Direction cycle (the studioCompressor latency recipe -- the
+    // user's 2026-12-15 ruling replaced the plain tapC Up/Down toggle, which
+    // no header branch ever laid out): a momentary segmented cycler whose
+    // highlight rides the stored autowahDirection. refreshModeLine OWNS the
+    // resync (the echoBoost rule): setSelected / onCycle come from the param
+    // on every refresh, so a chain revision or a state restore can't leave a
+    // stale highlight. Clicking glides the polarity engine-side (no click);
+    // NEVER moves a knob (the zero-seed law). The screen-reader name rides
+    // the (invisible) button text -- "Direction: Up" -- the same a11y
+    // contract as the imperator/studioCompressor strips.
+    const int dirCell =
+        juce::jlimit(0, AutoWah::kNumDirections - 1, b.autoWahDirection);
+    st.awDirToggle().setSelected(dirCell);
+    st.awDirToggle().setHelpText(help::text(help::Key::autowahDirection));
+    st.awDirToggle().setButtonText(
+        juce::String("Direction: ") +
+        st.awDirToggle().labels()[(size_t)dirCell]);
+    st.awDirToggle().onCycle = [this](int cell) {
+      services_.chain.setBlockParam(model_.selectedId, "autowahDirection",
+                                    (double)cell);
+    };
+    st.awDirToggle().setVisible(true);
+    st.addAndMakeVisible(st.awDirToggle());
   } else if (k == "uniMod") {
     modeLine = juce::String(UniMod::modeName(
         juce::jlimit(0, UniMod::kNumModes - 1, b.uniModMode)));
@@ -2632,7 +2697,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
-             || k == "vibrato" || k == "phaser" || k == "rackDelay") {
+             || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one carries the Default row (the 2026-12-15
     // default-preset law wave gave it a factory table -- before that its
@@ -3447,6 +3512,15 @@ void NodeView::layoutStripKnobs() {
         px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
         px += 3 * 44 + 6;
+      // AutoWah: the Up/Down direction CycleToggle holds the header slot
+      // beside the mode button (the 2026-12-15 cycle wave). It is the ONE
+      // content-sized header control in this block (the others are fixed
+      // 44-px TextButton slots), so the bar shifts by the widget's OWN
+      // preferredWidth(). Without this shift the cycle (laid out at
+      // tx = 14 + nameW + 8 by the aw branch below) landed ON the preset
+      // bar's left edge -- the user's autowah6 screenshot overlap.
+      if (blk0 && blk0->isEffect && blk0->effectKind == "autowah")
+        px += st.awDirToggle().preferredWidth() + 6;
     }
     if (st.spaceB().isVisible()) {
       st.spaceB().setBounds(px, 23, 78, 22);
@@ -3501,6 +3575,11 @@ void NodeView::layoutStripKnobs() {
     // bar (the rackReverb 24k/Vint pattern -- no !presetB guard; the preset
     // bar is shifted right to make room, see above).
     const bool bd = blk && blk->isEffect && blk->effectKind == "bbdDelay";
+    // AutoWah: the Up/Down direction cycle rides the same header slot (the
+    // scComp pattern). NOTE: the old tapC direction toggle had NO layout
+    // branch -- it rendered at stale bounds; this branch is its first real
+    // placement.
+    const bool aw = blk && blk->isEffect && blk->effectKind == "autowah";
     if (june) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};   // M1 / M2
       const int tx = 14 + nameW + 8;
@@ -3603,6 +3682,22 @@ void NodeView::layoutStripKnobs() {
         st.scLatencyToggle().setBounds(tx, 23, cw, 22);
       else
         st.scLatencyToggle().setBounds(14, 45, cw, 18);
+    } else if (aw) {
+      // AutoWah: the Up/Down direction cycle right of the mode button (the
+      // scComp pattern: content-sized via preferredWidth()). The preset bar
+      // shifts right by this width + 6 (the autowah entry in the px block
+      // above), so the cycle sits BETWEEN the mode button and the bar with
+      // no overlap by construction -- the user's autowah6 screenshot had the
+      // cycle on the bar's left edge because the bar did not shift. When the
+      // header row is too narrow it wraps to the second row (the uniMod
+      // overflow convention): the cycle is a required control, so it never
+      // hides.
+      const int tx = 14 + nameW + 8;
+      const int cw = st.awDirToggle().preferredWidth();
+      if (tx + cw <= st.getWidth() - 44)
+        st.awDirToggle().setBounds(tx, 23, cw, 22);
+      else
+        st.awDirToggle().setBounds(14, 45, cw, 18);
     } else if (heads || taps || sdtaps) {
       // The header-row toggle buttons: 6 rackDelay (24k + Vint + T1/T2/T3 +
       // 2x), 5 tapeEcho (H1/H2/H3/Rev/Sync), 4 studioDelay taps (T1-T4).
@@ -4256,6 +4351,12 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "phaser")
     return ModeTableEntry{Phaser::kNumModes, "phaserMode",
                           [](int m) { return juce::String(Phaser::modeName(m)); }};
+  // Auto Wah: the 4 modes are a flat character wave (no family grouping) --
+  // they join the generic single-column menu path; Direction rides the strip's
+  // header toggle (refreshModeLine), NOT this table.
+  if (kind == "autowah")
+    return ModeTableEntry{AutoWah::kNumModes, "autowahMode",
+                          [](int m) { return juce::String(AutoWah::modeName(m)); }};
   // Amp Tremolo: Style is a mode (the face knob is gone); the names come from
   // KnobScale::ampTremoloStyle, and the selection rides the existing
   // ampTremoloStyle param through setBlockParam -- no re-seed needed (the
@@ -4817,6 +4918,24 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"phaserDepth", b.phaserDepth},
         {"phaserFeedback", b.phaserFeedback},
         {"phaserTone", b.phaserTone},
+    };
+  if (b.effectKind.toStdString() == "autowah")
+    return {
+        // Mode wave: autowahMode FIRST + autowahDirection SECOND so the
+        // recall order is safe -- the zero-seed law means no mode/direction
+        // transition re-seeds any field, but the discrete axes still lead
+        // (the juneChorus/uniMod rule) and every field is captured
+        // explicitly AFTER them. Key order mirrors ChainBlock.h's
+        // autowahParams() packer (mode + direction are LAST there, lead the
+        // capture).
+        {"autowahMode", (double)b.autoWahMode},
+        {"autowahDirection", (double)b.autoWahDirection},
+        {"autowahSensitivity", b.autoWahSensitivity},
+        {"autowahAttack", b.autoWahAttack},
+        {"autowahRelease", b.autoWahRelease},
+        {"autowahMinFreq", b.autoWahMinFreq},
+        {"autowahMaxFreq", b.autoWahMaxFreq},
+        {"autowahResonance", b.autoWahResonance},
     };
   if (b.effectKind.toStdString() == "uniMod")
     return {
@@ -5598,6 +5717,74 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     }
     return out;
   }
+  if (kind == "autowah") {
+    // The 6 factory auto-wah rows: Default (the exact fresh-insert NSDMI, the
+    // 2026-12-15 default-preset law) + 5 character rows -- Funk Swell (Vowel,
+    // Up, mid sensitivity, moderate ~200 ms release: the funky swell), Talker
+    // (Vowel, Up, high sensitivity, fast ~5 ms attack, short ~50 ms release:
+    // the articulate vowel talk), Deep Dive (Throat, Down, low ~1.5 kHz max:
+    // the dark suck-down), Static Quack (Quack, Up: the fixed-position funk
+    // cluck -- the mode's 400 Hz resting floor IS the static vowel), Cathedral
+    // Bloom (Swell, Up, long ~550 ms release, high ~3.8 kHz max: the auto
+    // bloom). The zero-seed law means every preset carries ALL 8 auto-wah
+    // params with autowahMode FIRST + autowahDirection SECOND (the
+    // juneChorus/uniMod rule extended to the second discrete axis); no mode
+    // or direction ever moves a knob, so the captured dials ARE what runs.
+    // All faces are real-unit positions inside the engine clamps (the log
+    // face laws: attack 1..100 ms, release 20..800 ms, min 120..1200 Hz, max
+    // 800..5000 Hz, Q 0.7..12).
+    struct AutoWahPreset {
+      const char* name;
+      double mode, direction, sensitivity, attack, release,
+          minFreq, maxFreq, resonance;
+    };
+    static const AutoWahPreset kAutoWahPresets[] = {
+        // name,            mode dir sens  atk   rel   minF  maxF  res
+        {"Funk Swell",      0.0, 0.0, 0.55, 0.50, 0.625, 0.35, 0.65, 0.62},
+        {"Talker",          0.0, 0.0, 0.85, 0.35, 0.25,  0.40, 0.60, 0.68},
+        {"Deep Dive",       1.0, 1.0, 0.50, 0.60, 0.85,  0.25, 0.35, 0.45},
+        {"Static Quack",    2.0, 0.0, 0.60, 0.40, 0.30,  0.30, 0.55, 0.72},
+        {"Cathedral Bloom", 3.0, 0.0, 0.65, 0.65, 0.90,  0.45, 0.85, 0.50},
+    };
+    std::vector<t3k::presets::Preset> out;
+    // Default row (the 2026-12-15 default-preset law): the EXACT fresh-insert
+    // NSDMI (ChainBlock.h autowah fields) -- one click restores the fresh
+    // state; applying never writes to the store. EXCLUDED from the pairwise
+    // character-distinctness matrix (a defaults row is legitimately close to
+    // gentle character rows). Key order mirrors presetCapture's autowah
+    // branch (mode FIRST, direction SECOND).
+    {
+      t3k::presets::Preset pr;
+      pr.name = "Default";
+      pr.values = {
+          {"autowahMode", 2.0},  // Quack -- the 2026-12-15 audition ruling; the row stays BYTE-EXACT to the fresh-insert NSDMI
+          {"autowahDirection", 0.0},
+          {"autowahSensitivity", 0.60},
+          {"autowahAttack", 0.5},
+          {"autowahRelease", 0.4621316888892222},
+          {"autowahMinFreq", 0.4259687322722811},
+          {"autowahMaxFreq", 0.6431664947275296},
+          {"autowahResonance", 0.7560699358096267},
+      };
+      out.push_back(std::move(pr));
+    }
+    for (const auto& p : kAutoWahPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"autowahMode", p.mode},
+          {"autowahDirection", p.direction},
+          {"autowahSensitivity", p.sensitivity},
+          {"autowahAttack", p.attack},
+          {"autowahRelease", p.release},
+          {"autowahMinFreq", p.minFreq},
+          {"autowahMaxFreq", p.maxFreq},
+          {"autowahResonance", p.resonance},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
   if (kind == "bbdChorus") {
     // The 3 factory bbdChorus presets (the 2026-12 mode wave): Default = the
     // engine defaults (mode 0, the bit-identical reference law), Ensemble =
@@ -6118,6 +6305,24 @@ juce::StringArray NodeView::stripKnobLabelsForShot() const {
   juce::StringArray out;
   if (strip_ == nullptr || !strip_->isVisible()) return out;
   for (auto* k : strip_->knobs()) out.add(k->knobLabel());
+  return out;
+}
+
+std::vector<juce::String> NodeView::stripKnobRectsForE2E(
+    juce::Component* frame) const {
+  std::vector<juce::String> out;
+  if (strip_ == nullptr || !strip_->isVisible() || frame == nullptr) return out;
+  const auto& knobs = strip_->knobs();
+  const auto& values = strip_->values();
+  for (size_t i = 0; i < knobs.size(); ++i) {
+    if (!knobs[i]->isVisible()) continue;  // hidden tap buttons ride too
+    const auto wb = frame->getLocalArea(knobs[i], knobs[i]->getBounds());
+    const juce::String v = i < values.size() ? values[i] : juce::String();
+    out.emplace_back(juce::String(knobs[i]->knobLabel()) + ";" +
+                     juce::String(wb.getX()) + ";" + juce::String(wb.getY()) +
+                     ";" + juce::String(wb.getWidth()) + ";" +
+                     juce::String(wb.getHeight()) + ";" + v);
+  }
   return out;
 }
 

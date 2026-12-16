@@ -1462,3 +1462,86 @@ TEST(PhaserRateScale, TwoSegmentLogHzFaceRoundTrips) {
     EXPECT_TRUE(inside(0.0, 1.0, written)) << "knob " << i << "% wrote " << written;
   }
 }
+
+// AutoWah's six knobs all store the 0..1 FACE the engine reads -- Sens is the
+// identity % fraction; Attack/Release/Min/Max/Res ride the single-segment log
+// faces (makeLogScale, identical laws to the engine's face mapping) -- so
+// every one must round-trip through the real processor clamp with no
+// display-unit leak (a 1..100 ms or 120..1200 Hz leak would blow the 0..1
+// clamp and snap the knob on resync). Positions are the house movement gate.
+TEST(ChainRoundTrip, AutowahKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::AutoWah, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const struct {
+    const char* key;
+    const t3k::ui::KnobScale& scale;
+  } knobs[] = {
+      {"autowahSensitivity", scales::autoWahSensitivity()},
+      {"autowahAttack", scales::autoWahAttack()},
+      {"autowahRelease", scales::autoWahRelease()},
+      {"autowahMinFreq", scales::autoWahMinFreq()},
+      {"autowahMaxFreq", scales::autoWahMaxFreq()},
+      {"autowahResonance", scales::autoWahResonance()},
+  };
+  for (const auto& knob : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      // The write path the tile uses: knob position -> stored value.
+      const double stored = knobToStored(knob.scale, pos);
+      // The stored value must stay in the 0..1 clamp range (a display-unit
+      // leak would clamp and corrupt state).
+      EXPECT_TRUE(inside(0.0, 1.0, stored)) << knob.key << " pos=" << pos;
+      ASSERT_TRUE(proc.setBlockParam(id, knob.key, stored)) << knob.key;
+      const double back = paramFromState(proc.getChainState(-1), knob.key);
+      EXPECT_TRUE(near(back, stored)) << knob.key << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on the
+      // scale's own write mapping of `pos` (all six autowah faces store the
+      // identity 0..1, so this is `pos`).
+      EXPECT_TRUE(near(knobFromStored(knob.scale, back),
+                       knobFromStored(knob.scale, stored)))
+          << knob.key << " pos=" << pos;
+    }
+}
+
+// The five skewed autowah faces are single-segment log maps (makeLogScale)
+// stored as the identity 0..1 face the engine reads (AutoWah's face laws map
+// them identically, so the readout never snaps against the engine). Pins the
+// ENDPOINTS -- n=0/n=1 must reach the engine clamp extremes exactly (attack
+// 1/100 ms, release 20/800 ms, min 120/1200 Hz, max 800/5000 Hz, Q 0.7/12) --
+// the exact inverse, the identity storage, and that the whole written domain
+// stays inside the engine's 0..1 clamp.
+TEST(AutoWahSkewedFaces, SingleSegmentLogFacesRoundTripWithEndpointPins) {
+  const struct {
+    const char* key;
+    const t3k::ui::KnobScale& sc;
+    double lo, hi;
+  } faces[] = {
+      {"attack", scales::autoWahAttack(), 1.0, 100.0},
+      {"release", scales::autoWahRelease(), 20.0, 800.0},
+      {"minFreq", scales::autoWahMinFreq(), 120.0, 1200.0},
+      {"maxFreq", scales::autoWahMaxFreq(), 800.0, 5000.0},
+      {"resonance", scales::autoWahResonance(), 0.7, 12.0},
+  };
+  for (const auto& f : faces) {
+    // The knob ends land on the engine clamp extremes (the endpoint pins --
+    // a face that drifts off its law fails HERE, before any audio test).
+    EXPECT_NEAR(f.sc.toDisplay(0.0), f.lo, f.lo * 1e-9) << f.key;
+    EXPECT_NEAR(f.sc.toDisplay(1.0), f.hi, f.hi * 1e-9) << f.key;
+    // fromDisplay is the exact inverse of toDisplay across the face.
+    for (const double n : {0.0, 0.25, 0.5, 0.75, 1.0})
+      EXPECT_NEAR(f.sc.fromDisplay(f.sc.toDisplay(n)), n, 1e-9) << f.key << " n=" << n;
+    // STORAGE is the identity 0..1 face (NOT the real unit shown) -- the
+    // engine clamps to 0..1, so a unit leak would squash the knob to an end.
+    for (const double n : {0.0, 0.25, 0.5, 0.75, 1.0})
+      EXPECT_NEAR(knobToStored(f.sc, n), n, 1e-9) << f.key << " n=" << n;
+    // The whole written domain stays inside the engine clamp (the "changes
+    // sound then snaps back" class this file guards).
+    for (int i = 0; i <= 100; ++i) {
+      const double written = knobToStored(f.sc, i / 100.0);
+      EXPECT_TRUE(inside(0.0, 1.0, written))
+          << f.key << " knob " << i << "% wrote " << written;
+    }
+  }
+}

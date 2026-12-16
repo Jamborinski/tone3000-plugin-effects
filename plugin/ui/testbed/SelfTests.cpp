@@ -1357,7 +1357,9 @@ struct DragScrollerTests : juce::UnitTest {
       // asserted on its model — the exact Item tree the "+" opens — and
       // printed. A regression to the flat 25-row list (or a missing kind)
       // fails here. Growth history: 30 kinds until vibrato landed in
-      // Modulation (right after Uni-Mod) on 2026-12-15 -- OLD count was 30.
+      // Modulation (right after Uni-Mod) on 2026-12-15 -- OLD count was 30;
+      // 31 until phaser; 32 until autowah landed as the 10th Modulation leaf
+      // (after phaser) -- OLD count was 32.
       // The tile needs a live Services& (stored, never dereferenced by
       // menuItems()); the ScaledHost mock stack provides one.
       const auto fixtures = Fixtures::load(fixturesDir().getChildFile("scenarios.json"));
@@ -1385,7 +1387,7 @@ struct DragScrollerTests : juce::UnitTest {
       expect(items[0].label == "Paste");
       const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
                                             "Dynamics", "Drive", "Amp"};
-      const juce::String expectedLeaves[7][9] = {
+      const juce::String expectedLeaves[7][10] = {
           {"Wave", "Volume"},
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
@@ -1395,10 +1397,10 @@ struct DragScrollerTests : juce::UnitTest {
           // juneChorus/bbdChorus have no case and hit the final
           // `return "Cabinet";`) -- pinned as-is, not a typo here.
           {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "Studio Chorus",
-           "Uni-Mod", "Vibrato", "Phaser"},
+           "Uni-Mod", "Vibrato", "Phaser", "Auto Wah"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 9, 3, 4, 2};
+      const int expectedCount[7] = {2, 5, 7, 10, 3, 4, 2};  // Modulation 9->10 (autowah)
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1422,7 +1424,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 32);
+      expect(total == 33);  // OLD pin was 32 (pre-autowah)
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1432,11 +1434,11 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 32 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 33 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 32 leaves (31 until
-      // phaser landed -- OLD count was 31), each leaf a
+      // the gallery's AddTile menu: seven categories, 33 leaves (32 until
+      // autowah landed -- OLD count was 32), each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1463,7 +1465,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 32);
+      expect(total == 33);  // OLD pin was 32 (pre-autowah)
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -6138,6 +6140,149 @@ struct GalleryViewTests : juce::UnitTest {
              "the phaser strip must show the Save button");
       expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
              "the phaser strip must show the Delete button");
+    }
+    {
+      beginTest("the autowah strip reveals the preset bar (AutoWahStripShowsPresetBar)");
+      // AutoWah joins the SECOND-chain preset-bar reveal list (NodeView.cpp:
+      // ... || k == "phaser" || k == "autowah") -- this pin proves the bar
+      // shows for the new kind. It would FAIL pre-fix: without the reveal-list
+      // entry the bar never shows (the rackDelay dead-no-op law). The six
+      // factory rows come from presetFactoryTable("autowah"). The strip ALSO
+      // carries the Direction header toggle (a true Up/Down toggle) -- asserted
+      // here via the cell's presence, the toggle state rides refreshModeLine.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string awId = svc.chain.addEffect("autowah", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!awId.empty(), "autowah addEffect returned no id");
+      if (awId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* awCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Auto Wah")) awCell = ch;
+      expect(awCell != nullptr, "no Auto Wah cell in the node grid");
+      if (awCell == nullptr) return;
+      drive::click(live.root(), *awCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the autowah strip must show the Presets button (the six factory "
+             "rows come from presetFactoryTable(\"autowah\"))");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the autowah strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the autowah strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the autowah strip must show the Delete button");
+    }
+    {
+      beginTest("the autowah strip exposes the Up/Down direction cycle (help + a11y + identity writes, name-only mode line)");
+      // The 2026-12-15 ruling replaced the plain tapC Up/Down toggle (which no
+      // header branch ever laid out) with the studioCompressor latency-cycle
+      // idiom: a momentary 2-cell CycleToggle beside the name-only mode line.
+      // Pins: uniform cells, Up (stored 0) highlighted by default, the help +
+      // screen-reader name wiring, identity writes (cell == stored, wrap
+      // Down -> Up), and the mode line reading the mode NAME ONLY ("Quack" --
+      // the fresh-insert default; the old "Quack · Up" format is retired).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string awId = svc.chain.addEffect("autowah", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!awId.empty(), "autowah addEffect returned no id");
+      if (awId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* awCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("Auto Wah")) awCell = ch;
+      expect(awCell != nullptr, "no Auto Wah cell in the node grid");
+      if (awCell == nullptr) return;
+      drive::click(live.root(), *awCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      std::vector<CycleToggle*> cycles;
+      juce::TextButton* modeB = nullptr;
+      juce::TextButton* presetB = nullptr;
+      std::function<void(juce::Component&)> walk = [&](juce::Component& c) {
+        for (auto* ch : c.getChildren()) {
+          if (ch == nullptr) continue;
+          // visible-only: the other kinds' strips ride along hidden
+          if (auto* ct = dynamic_cast<CycleToggle*>(ch))
+            if (ct->isVisible()) cycles.push_back(ct);
+          if (auto* tb = dynamic_cast<juce::TextButton*>(ch)) {
+            if (tb->getHelpText().startsWith("Click to open the mode menu")) modeB = tb;
+            if (tb->getHelpText().startsWith("Choose a preset")) presetB = tb;
+          }
+          walk(*ch);
+        }
+      };
+      walk(*node);
+      expect(cycles.size() == 1,
+             "expected the one autowah direction CycleToggle on the strip, got " +
+                 juce::String((int)cycles.size()));
+      expect(modeB != nullptr, "the mode line is missing on the autowah strip");
+      expect(presetB != nullptr, "the Presets button is missing on the autowah strip");
+      if (cycles.size() != 1 || modeB == nullptr || presetB == nullptr) return;
+      CycleToggle* dir = nullptr;
+      for (auto* ct : cycles)
+        if (ct->labels().size() == 2 && ct->labels()[0] == "Up") dir = ct;
+      expect(dir != nullptr, "the Up|Down cycle strip is missing");
+      if (dir == nullptr) return;
+      expect(dir->labels()[1] == "Down", "the cycle must read Up | Down");
+      // REGRESSION PROOF (the autowah6 overlap bug): the cycle must NOT
+      // intersect the mode button OR the Presets button -- the preset bar
+      // shifts right by the cycle's preferredWidth() + 6 (the autowah entry
+      // in NodeView's px block), so the cycle sits between them. This pin
+      // FAILS pre-fix (the unshifted bar started at the cycle's tx).
+      std::printf("  [autowah-cycle-geom] strip w=%d modeB=%s dir=%s presetB=%s\n",
+                  node->getWidth(), modeB->getBounds().toString().toRawUTF8(),
+                  dir->getBounds().toString().toRawUTF8(),
+                  presetB->getBounds().toString().toRawUTF8());
+      expect(!dir->getBounds().intersects(modeB->getBounds()),
+             "the direction cycle must not overlap the mode button, got " +
+                 dir->getBounds().toString() + " vs " + modeB->getBounds().toString());
+      expect(!dir->getBounds().intersects(presetB->getBounds()),
+             "the direction cycle must not overlap the Presets button, got " +
+                 dir->getBounds().toString() + " vs " + presetB->getBounds().toString());
+      // Uniform spacing: the widget's convention -- one cell width for every
+      // option, so the track is exactly two cells wide.
+      expect(dir->cellWidth() > 0.0f &&
+                 dir->preferredWidth() == 2 * juce::roundToInt(dir->cellWidth()),
+             "the cycle's two options must share one uniform cell width, got " +
+                 juce::String(dir->preferredWidth()) + " px over 2 cells of " +
+                 juce::String(dir->cellWidth()));
+      // Default = Up: stored 0, highlighted, help + screen-reader name set.
+      expect(dir->selected() == 0, "the cycle must start on Up (the default)");
+      expect(dir->getHelpText() == help::text(help::Key::autowahDirection),
+             "the cycle must carry the direction help text");
+      expect(dir->getButtonText() == juce::String("Direction: Up"),
+             "the cycle's screen-reader name must read the selected option, got: " +
+                 dir->getButtonText());
+      // The mode line is NAME ONLY now (the direction half retired onto the
+      // cycle): the fresh insert reads "Quack" (the 2026-12-15 default ruling).
+      expect(modeB->getButtonText() == juce::String("Quack"),
+             "the mode line must read the mode name only, got: " +
+                 modeB->getButtonText());
+      // Click cycles Up (0) -> Down (1) -> stored 1 and persists.
+      drive::click(live.root(), *dir);
+      LiveScenario::pump(300);
+      const auto* blk = svc.chain.state().findBlock(awId);
+      expect(blk != nullptr && blk->autoWahDirection == 1,
+             "the cycle click must store Down=1, got " +
+                 (blk == nullptr ? juce::String("no block")
+                                 : juce::String(blk->autoWahDirection)));
+      // Wrap: Down (1) -> Up (0) -> stored 0.
+      drive::click(live.root(), *dir);
+      LiveScenario::pump(300);
+      const auto* blk2 = svc.chain.state().findBlock(awId);
+      expect(blk2 != nullptr && blk2->autoWahDirection == 0,
+             "the cycle must wrap to Up=0, got " +
+                 (blk2 == nullptr ? juce::String("no block")
+                                  : juce::String(blk2->autoWahDirection)));
     }
     {
       beginTest("the tapeEcho strip reveals the preset bar and wraps its five toggles to row 2 (TapeEchoStripShowsPresetBar)");

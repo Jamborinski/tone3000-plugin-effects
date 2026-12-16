@@ -27,6 +27,7 @@
 #include "effects/unimod/UniMod.h"
 #include "effects/vibrato/Vibrato.h"
 #include "effects/phaser/Phaser.h"
+#include "effects/autowah/AutoWah.h"
 #include "effects/imperator/Imperator.h"
 #include "effects/timotheos/Timotheos.h"
 #include "effects/echoboost/EchoBoost.h"
@@ -57,7 +58,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -89,6 +90,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::AmpTremolo) return "ampTremolo";
   if (kind == EffectKind::Vibrato) return "vibrato";
   if (kind == EffectKind::Phaser) return "phaser";
+  if (kind == EffectKind::AutoWah) return "autowah";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -122,6 +124,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "ampTremolo") return EffectKind::AmpTremolo;
   if (s == "vibrato") return EffectKind::Vibrato;
   if (s == "phaser") return EffectKind::Phaser;
+  if (s == "autowah") return EffectKind::AutoWah;
   return EffectKind::Delay;
 }
 
@@ -1182,6 +1185,28 @@ struct ChainBlock {
     // feedback, tone, mode}.
     return {phaserRate, phaserDepth, phaserFeedback, phaserTone, phaserMode};
   }
+  // AutoWah (EffectKind::AutoWah): the dedicated envelope filter (auto-wah)
+  // block (see effects/autowah/AutoWah.h). All params normalised 0..1; the
+  // attack/release/min/max/resonance faces are single-segment log laws (the
+  // KnobScale makeLogScale faces MUST stay identical or the readouts snap):
+  // attack 1..100 ms, release 20..800 ms, min 120..1200 Hz, max 800..5000 Hz,
+  // resonance Q 0.7..12. The mode/direction ints are appended LAST, in
+  // Params order (mode SECOND-to-last, direction LAST).
+  // ORDER MUST MATCH AutoWah::Params (positional).
+  double autoWahSensitivity = 0.60;                 // 0..1 -> env->cutoff drive
+  double autoWahAttack = 0.5;                       // 0..1 -> 1..100 ms (log)
+  double autoWahRelease = 0.4621316888892222;       // 0..1 -> 20..800 ms (log)
+  double autoWahMinFreq = 0.4259687322722811;       // 0..1 -> 120..1200 Hz (log)
+  double autoWahMaxFreq = 0.6431664947275296;        // 0..1 -> 800..5000 Hz (log)
+  double autoWahResonance = 0.7560699358096267;     // 0..1 -> Q 0.7..12 (log)
+  int autoWahMode = 2;            // 0..AutoWah::kNumModes-1 (Vowel/Throat/Quack/Swell); DEFAULT Quack -- the 2026-12-15 audition ruling (ints never move)
+  int autoWahDirection = 0;       // 0..AutoWah::kNumDirections-1 (Up/Down)
+  AutoWah::Params autowahParams() const {
+    // ORDER MUST MATCH AutoWah::Params exactly (positional): {sensitivity,
+    // attack, release, minFreq, maxFreq, resonance, mode, direction}.
+    return {autoWahSensitivity, autoWahAttack, autoWahRelease, autoWahMinFreq,
+            autoWahMaxFreq, autoWahResonance, autoWahMode, autoWahDirection};
+  }
   // Imperator (EffectKind::Imperator): single-channel dual-stage overdrive
   // (see effects/imperator/Imperator.h). All params normalised 0..1 except
   // the two 3-pos selects; volume stores the AUDIO-TAPER gain (not the knob
@@ -2120,6 +2145,7 @@ struct ChainBlock {
   UniMod uniMod;
   Vibrato vibrato;
   Phaser phaser;
+  AutoWah autowah;
   Imperator imperator;
   Timotheos timotheos;
   EchoBoost echoBoost;
@@ -2166,6 +2192,7 @@ struct ChainBlock {
     uniMod.setLane(lane);
     vibrato.setLane(lane);
     phaser.setLane(lane);
+    autowah.setLane(lane);
     tremolo.setLane(lane);
     bbdDelay.setLane(lane);
     tapeEcho.setLane(lane);

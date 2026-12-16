@@ -96,6 +96,10 @@ enum class Key {
   // Phaser (the dedicated phase-shifter block -- a sibling of the modulation
   // family: a swept allpass ladder, NOT any other effect's internal phase).
   addEffectPhaser, effectPhaser, phaserMode, phaserRate, phaserDepth, phaserFeedback, phaserTone,
+  // Auto Wah (the dedicated envelope filter -- a swept bandpass/lowpass whose
+  // cutoff rides the input envelope; NOT any other effect's internal filter).
+  addEffectAutoWah, effectAutoWah, autowahMode, autowahDirection, autowahSensitivity,
+  autowahAttack, autowahRelease, autowahMinFreq, autowahMaxFreq, autowahResonance,
 };
 
 // The (touch-reworded when applicable) copy for a key.

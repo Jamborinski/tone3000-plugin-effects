@@ -450,7 +450,11 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // this list against re-drift.
   // BBD Delay is NOT in the fully-wet list: the user-specified factory Mix is
   // 50% (dry + echo blend, wave-3 defaults), so it lands on the balanced 0.5.
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb || kind == EffectKind::AmpTremolo || kind == EffectKind::Phaser) ? 1.0f : 0.5f;
+  // AutoWah IS fully wet (the user's 2026-12-15 audition ruling -- this
+  // SUPERSEDES the earlier same-day 85% first-audition ruling: "mix should
+  // default to 100%"). The engine itself stays wet-only (no internal Mix
+  // param -- Mix is the block's surrounding machinery).
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb || kind == EffectKind::AmpTremolo || kind == EffectKind::Phaser || kind == EffectKind::AutoWah) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 
@@ -2030,6 +2034,17 @@ double phaserDepth = 0.55;
 double phaserFeedback = 0.5;
 double phaserTone = 0.6;
 int phaserMode = 0;  // the mode axis (0..Phaser::kNumModes-1)
+// AutoWah (EffectKind::AutoWah) -- the dedicated envelope filter (auto-wah).
+// All params normalised 0..1; see ChainBlock.h's autowah fields for the laws.
+// Defaults MUST stay equal to the ChainBlock.h + AutoWah.h defaults.
+double autoWahSensitivity = 0.60;             // 0..1 -> env->cutoff drive
+double autoWahAttack = 0.5;                   // 0..1 -> 1..100 ms (log)
+double autoWahRelease = 0.4621316888892222;   // 0..1 -> 20..800 ms (log)
+double autoWahMinFreq = 0.4259687322722811;   // 0..1 -> 120..1200 Hz (log)
+double autoWahMaxFreq = 0.6431664947275296;    // 0..1 -> 800..5000 Hz (log)
+double autoWahResonance = 0.7560699358096267; // 0..1 -> Q 0.7..12 (log)
+int autoWahMode = 2;        // the mode axis (0..AutoWah::kNumModes-1); DEFAULT Quack -- the 2026-12-15 audition ruling
+int autoWahDirection = 0;   // the direction axis (0..AutoWah::kNumDirections-1)
 
     // BbdChorus (EffectKind::BbdChorus) -- BBD bucket-brigade chorus (jpcima
     // ensemble-chorus port). All stored 0..1; the engine maps to real units.
@@ -2462,6 +2477,15 @@ int phaserMode = 0;  // the mode axis (0..Phaser::kNumModes-1)
   row.phaserFeedback = block->phaserFeedback;
   row.phaserTone = block->phaserTone;
   row.phaserMode = block->phaserMode;
+  // AutoWah
+  row.autoWahSensitivity = block->autoWahSensitivity;
+  row.autoWahAttack = block->autoWahAttack;
+  row.autoWahRelease = block->autoWahRelease;
+  row.autoWahMinFreq = block->autoWahMinFreq;
+  row.autoWahMaxFreq = block->autoWahMaxFreq;
+  row.autoWahResonance = block->autoWahResonance;
+  row.autoWahMode = block->autoWahMode;
+  row.autoWahDirection = block->autoWahDirection;
           row.bbdChorusMix = block->bbdChorusMix;
           row.bbdChorusDelay = block->bbdChorusDelay;
           row.bbdChorusRegen = block->bbdChorusRegen;
@@ -2980,6 +3004,15 @@ params->setProperty("studioChorusRate", row.studioChorusRate);
   params->setProperty("phaserFeedback", row.phaserFeedback);
   params->setProperty("phaserTone", row.phaserTone);
   params->setProperty("phaserMode", row.phaserMode);
+  // AutoWah
+  params->setProperty("autowahSensitivity", row.autoWahSensitivity);
+  params->setProperty("autowahAttack", row.autoWahAttack);
+  params->setProperty("autowahRelease", row.autoWahRelease);
+  params->setProperty("autowahMinFreq", row.autoWahMinFreq);
+  params->setProperty("autowahMaxFreq", row.autoWahMaxFreq);
+  params->setProperty("autowahResonance", row.autoWahResonance);
+  params->setProperty("autowahMode", row.autoWahMode);
+  params->setProperty("autowahDirection", row.autoWahDirection);
         params->setProperty("bbdChorusMix", row.bbdChorusMix);
         params->setProperty("bbdChorusDelay", row.bbdChorusDelay);
         params->setProperty("bbdChorusRegen", row.bbdChorusRegen);
@@ -3700,6 +3733,14 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
                               param == "phaserRate" || param == "phaserDepth" ||
                               param == "phaserFeedback" || param == "phaserTone" ||
                               param == "phaserMode" ||
+                              param == "autowahSensitivity" ||
+                              param == "autowahAttack" ||
+                              param == "autowahRelease" ||
+                              param == "autowahMinFreq" ||
+                              param == "autowahMaxFreq" ||
+                              param == "autowahResonance" ||
+                              param == "autowahMode" ||
+                              param == "autowahDirection" ||
                              param == "uniModMode" || param == "uniModSpeedDiv2" ||
                              param == "uniModBig";
   const bool isContinuous = param == "inputGain" || param == "outputGain" || param == "mix" ||
@@ -3715,7 +3756,7 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
   // Mode/type selects are one-shot menu picks, not knob drags — they resync
   // immediately (the mode text must follow the sound, not the gesture-settle
   // window), and each pick is its own undo step.
-  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioCompressorHighQuality" || param == "studioCompressorLatencyMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "bbdDelayTap2" || param == "bbdDelayTap3" || param == "bbdDelayTap1" || param == "springReverbMode" || param == "oceanReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "tapeEchoMode" || param == "tapeEchoPingPong" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusMode" || param == "bbdChorusMode" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackDelayMode" || param == "rackDelayPingPong" || param == "rackReverbMode" || param == "rackReverbVint" || param == "rackReverbFreeze" || param == "uniModMode" || param == "uniModSpeedDiv2" || param == "uniModBig" || param == "vibratoMode" || param == "phaserMode" || param == "imperatorClipMode" || param == "imperatorSupply" || param == "timotheosClip" || param == "timotheosSupply" || param == "echoBoostMode" || param == "echoBoostTrimLink" || param == "echoBoostOutputLoad" || param == "compMode" ||
+  const bool isDiscreteEffect = param == "delayMode" || param == "studioDelayMode" || param == "overdriveMode" || param == "retroReverbMode" || param == "studioCompressorMode" || param == "studioCompressorZeroLatency" || param == "studioCompressorHighQuality" || param == "studioCompressorLatencyMode" || param == "studioReverbMode" || param == "studioReverbSpace" || param == "studioChorusMode" || param == "bbdDelayMode" || param == "bbdDelayTap2" || param == "bbdDelayTap3" || param == "bbdDelayTap1" || param == "springReverbMode" || param == "oceanReverbMode" || param == "tapeEchoHead1" || param == "tapeEchoHead2" || param == "tapeEchoHead3" || param == "tapeEchoRev" || param == "tapeEchoRecord" || param == "tapeEchoAge" || param == "tapeEchoSync" || param == "tapeEchoHum" || param == "tapeEchoSpring" || param == "tapeEchoMode" || param == "tapeEchoPingPong" || param == "juneChorusC1Enable" || param == "juneChorusC2Enable" || param == "juneChorusMode" || param == "bbdChorusMode" || param == "bbdChorusStages" || param == "bbdChorusWave" || param == "rackDelayTap1" || param == "rackDelayTap2" || param == "rackDelayTap3" || param == "rackDelayTime2x" || param == "rackDelayRate48" || param == "rackDelayVint" || param == "rackDelayMode" || param == "rackDelayPingPong" || param == "rackReverbMode" || param == "rackReverbVint" || param == "rackReverbFreeze" || param == "uniModMode" || param == "uniModSpeedDiv2" || param == "uniModBig" || param == "vibratoMode" || param == "phaserMode" || param == "autowahMode" || param == "autowahDirection" || param == "imperatorClipMode" || param == "imperatorSupply" || param == "timotheosClip" || param == "timotheosSupply" || param == "echoBoostMode" || param == "echoBoostTrimLink" || param == "echoBoostOutputLoad" || param == "compMode" ||
                                 param == "reverbMode" || param == "reverbType0" ||
                                 param == "reverbType1" || param == "reverbType2" ||
                                 param == "reverbType3" || param == "reverbType4" ||
@@ -4514,6 +4555,37 @@ bool TONE3000Processor::setBlockParam(const std::string& blockId, const juce::St
     block->phaserMode = juce::jlimit(
         0, Phaser::kNumModes - 1, static_cast<int>(value));
     block->phaser.setParams(block->phaserParams());
+  } else if (param == "autowahSensitivity") {
+    block->autoWahSensitivity = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahAttack") {
+    block->autoWahAttack = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahRelease") {
+    block->autoWahRelease = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahMinFreq") {
+    block->autoWahMinFreq = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahMaxFreq") {
+    block->autoWahMaxFreq = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahResonance") {
+    block->autoWahResonance = juce::jlimit(0.0, 1.0, value);
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahMode") {
+    // The mode axis: clamp to the enum range (the save contract) and push to
+    // the engine -- the engine's latch edge fires resetModeDynamics() on a
+    // live transition. ZERO ENTRY SEEDS: NO knob field is mirrored onto the
+    // mode; the mode's character comes from the engine's mode table.
+    block->autoWahMode = juce::jlimit(
+        0, AutoWah::kNumModes - 1, static_cast<int>(value));
+    block->autowah.setParams(block->autowahParams());
+  } else if (param == "autowahDirection") {
+    // The direction axis (Up/Down): same symbolic clamp + push contract.
+    block->autoWahDirection = juce::jlimit(
+        0, AutoWah::kNumDirections - 1, static_cast<int>(value));
+    block->autowah.setParams(block->autowahParams());
   } else if (param == "juneChorusC1Enable") {
     block->juneChorusC1Enable = value >= 0.5 ? 1.0 : 0.0;
     block->juneChorus.setParams(block->juneChorusParams());

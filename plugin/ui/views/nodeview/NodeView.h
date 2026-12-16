@@ -78,6 +78,13 @@ public:
   // centring of a nested submenu at the real window scale).
   void openAddMenuForShot(int cellIndex, int submenuIndex);
   juce::StringArray stripKnobLabelsForShot() const;
+  // e2e drag probe (the 2026-12-15 AutoWah dead-zone wave, R5 gap): one
+  // string per VISIBLE strip knob -- "label;x;y;w;h;value" with the rect in
+  // FRAME coordinates -- so the juce-end-to-end layer can aim a real
+  // pointer drag at a knob and read the param-write back out of the strip's
+  // readout line (the knob-drag -> setBlockParam -> state path that
+  // node-drag.js covers; the in-process drive cannot express it).
+  std::vector<juce::String> stripKnobRectsForE2E(juce::Component* frame) const;
   // m01453/m01481 shot probes: a cell's centre in THIS component's
   // coordinates (testbed drives aim drags at exact slots), and the
   // transient drag state (TileShot's mid-drag capture asserts the

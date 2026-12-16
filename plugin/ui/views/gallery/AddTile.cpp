@@ -34,6 +34,7 @@ const char* addLeafLabel(const char* kind) {
   if (kind == "uniMod") return "Uni-Mod";
   if (kind == "vibrato") return "Vibrato";
   if (kind == "phaser") return "Phaser";
+  if (kind == "autowah") return "Auto Wah";
   if (kind == "compressor") return "Compressor";
   if (kind == "fetCompressor") return "FET Compressor";
   if (kind == "studioCompressor") return "Studio Compressor";

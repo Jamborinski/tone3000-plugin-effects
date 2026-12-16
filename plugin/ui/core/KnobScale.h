@@ -2413,6 +2413,35 @@ inline const KnobScale& phaserFeedback() {
   }();
   return s;
 }
+// --- Auto Wah faces: the engine reads the 0..1 FACE the engine maps with the
+// identical single-segment log laws (AutoWah::attackMsFrom01 /
+// releaseMsFrom01 / minHzFrom01 / maxHzFrom01 / qFrom01), so makeLogScale
+// (identity storage) keeps the readout from ever snapping against the engine.
+// The defaults land on: attack 10 ms, release 160 ms, min 300 Hz, max 2400 Hz,
+// Q 4.5.
+inline const KnobScale& autoWahSensitivity() {
+  return fraction01();  // identity 0..1, "%" readout (the drive fraction)
+}
+inline const KnobScale& autoWahAttack() {
+  static const KnobScale s = detail::makeLogScale(1.0, 100.0, "ms", 1);
+  return s;
+}
+inline const KnobScale& autoWahRelease() {
+  static const KnobScale s = detail::makeLogScale(20.0, 800.0, "ms", 0);
+  return s;
+}
+inline const KnobScale& autoWahMinFreq() {
+  static const KnobScale s = detail::makeLogScale(120.0, 1200.0, "Hz", 0);
+  return s;
+}
+inline const KnobScale& autoWahMaxFreq() {
+  static const KnobScale s = detail::makeLogScale(800.0, 5000.0, "Hz", 0);
+  return s;
+}
+inline const KnobScale& autoWahResonance() {
+  static const KnobScale s = detail::makeLogScale(0.7, 12.0, "Q", 1);
+  return s;
+}
 // Rack Delay Time face: a continuous 20-400 ms delay time stored as the 0..1
 // normalised value the engine reads; the readout says the ms.
 inline const KnobScale& rackDelayTime() {

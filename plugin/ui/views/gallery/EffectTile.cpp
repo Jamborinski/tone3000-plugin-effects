@@ -322,6 +322,8 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                           ? (size <= gallery::kStereoTileSize ? 5 : 6) // 6-knob face: Rate/Depth/Time/Spread/Tone/Feedback; Mode rides the node strip's mode line + family menu (no gallery toggle in v1)
                              : (block.effectKind == "phaser")
                           ? 4 // 4-knob face: Rate/Depth/Feedback/Tone; Mode rides the node strip's mode line + family menu (the vibrato pattern -- no gallery toggle in v1)
+                             : (block.effectKind == "autowah")
+                          ? 6 // 6-knob face: Sens/Attack/Release/Min/Max/Res; Mode + Direction ride the node strip (mode line + header toggle -- no gallery toggles in v1)
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern). Width = the house M/S side-gain on the 2ch WET (0=mono, 0.5=stock, 1=extended; see JuneChorus.h).
                              : (block.effectKind == "bbdChorus")
@@ -1555,6 +1557,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isJuneChorus = block_.effectKind == "juneChorus";
   const bool isBbdChorus = block_.effectKind == "bbdChorus";
   const bool isUniMod = block_.effectKind == "uniMod";
+  const bool isAutoWah = block_.effectKind == "autowah";
   setTitle(isDelay ? "Delay"
            : isStudioDelay ? "Studio Delay"
            : isBbdDelay ? "BBD Delay"
@@ -1563,6 +1566,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isJuneChorus ? "June Chorus"
            : isBbdChorus ? "BBD Chorus"
            : isUniMod ? "Uni-Mod"
+           : isAutoWah ? "Auto Wah"
            : isOverdrive ? "Overdrive"
            : isImperator ? "Imperator"
            : isTimotheos ? "Timotheos"
@@ -3344,6 +3348,7 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "uniMod" ? "Uni-Mod"
       : effectKind == "vibrato" ? "Vibrato"
       : effectKind == "phaser" ? "Phaser"
+      : effectKind == "autowah" ? "Auto Wah"
       : effectKind == "studioChorus" ? "Studio Chorus"
       : effectKind == "juneChorus" ? "June Chorus"
       : effectKind == "bbdChorus" ? "BBD Chorus"

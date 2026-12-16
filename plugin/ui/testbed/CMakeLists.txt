@@ -78,6 +78,7 @@ target_sources(UiTestbed PRIVATE
     # family menu call Vibrato::modeName / kNumModes).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/vibrato/Vibrato.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/phaser/Phaser.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/autowah/AutoWah.cpp"
     # The Studio Reverb engine impl (StudioReVerb.cpp) -- same reason, plus
     # the srverb engine core it wraps (SREngineCore.cpp pulls in the config
     # tables + the section/burst DSP + the legacy engine port).
@@ -186,6 +187,7 @@ target_sources(TileShot PRIVATE
     # controls call Vibrato::modeName / kNumModes).
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/vibrato/Vibrato.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/phaser/Phaser.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../src/effects/autowah/AutoWah.cpp"
     # ...and the Studio Reverb engine impl (StudioReVerb.cpp), same reason,
     # plus the srverb engine core it wraps (config tables + section/burst
     # DSP + the legacy engine port).

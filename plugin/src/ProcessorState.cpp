@@ -455,6 +455,16 @@ blockState.setProperty("juneChorusMode", block.juneChorusMode, nullptr);
       blockState.setProperty("phaserFeedback", block.phaserFeedback, nullptr);
       blockState.setProperty("phaserTone", block.phaserTone, nullptr);
       blockState.setProperty("phaserMode", block.phaserMode, nullptr);
+      // AutoWah (EffectKind::AutoWah) -- all stored 0..1 (mode + direction
+      // are the ints).
+      blockState.setProperty("autowahSensitivity", block.autoWahSensitivity, nullptr);
+      blockState.setProperty("autowahAttack", block.autoWahAttack, nullptr);
+      blockState.setProperty("autowahRelease", block.autoWahRelease, nullptr);
+      blockState.setProperty("autowahMinFreq", block.autoWahMinFreq, nullptr);
+      blockState.setProperty("autowahMaxFreq", block.autoWahMaxFreq, nullptr);
+      blockState.setProperty("autowahResonance", block.autoWahResonance, nullptr);
+      blockState.setProperty("autowahMode", block.autoWahMode, nullptr);
+      blockState.setProperty("autowahDirection", block.autoWahDirection, nullptr);
       // BbdChorus (EffectKind::BbdChorus) -- all 0..1; the engine maps to
       // real units (see BbdChorus::applyParams).
 blockState.setProperty("bbdChorusMix", block.bbdChorusMix, nullptr);
@@ -1050,6 +1060,17 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // The mode axis (the save contract): clamp to the enum range with a
       // factory-0 fallback (the vibratoMode load pattern).
       block.phaserMode = juce::jlimit(0, Phaser::kNumModes - 1, static_cast<int>(blockState.getProperty("phaserMode", 0)));
+      // AutoWah (all 0..1; the engine maps to real units -- see ChainBlock.h).
+      block.autoWahSensitivity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahSensitivity", 0.60)));
+      block.autoWahAttack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahAttack", 0.5)));
+      block.autoWahRelease = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahRelease", 0.4621316888892222)));
+      block.autoWahMinFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahMinFreq", 0.4259687322722811)));
+      block.autoWahMaxFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahMaxFreq", 0.6431664947275296)));
+      block.autoWahResonance = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("autowahResonance", 0.7560699358096267)));
+      // The mode + direction axes (the save contract): clamp to the enum
+      // ranges with factory-0 fallbacks (the phaserMode load pattern).
+      block.autoWahMode = juce::jlimit(0, AutoWah::kNumModes - 1, static_cast<int>(blockState.getProperty("autowahMode", 2)));  // fallback = the Quack default (2026-12-15 ruling)
+      block.autoWahDirection = juce::jlimit(0, AutoWah::kNumDirections - 1, static_cast<int>(blockState.getProperty("autowahDirection", 0)));
       // BbdChorus (all 0..1; the engine maps to real units).
       block.bbdChorusMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusMix", 0.5)));
       block.bbdChorusDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("bbdChorusDelay", 0.12)));
@@ -1402,6 +1423,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // the saved values -- the saved numbers win and the engagement ramps +
       // smoothed controls snap to their targets (no glide on load).
       block.phaser.setParamsFromState(block.phaserParams());
+      // AutoWah: NON-LATCHING restore (the Vibrato/JuneChorus precedent):
+      // setParamsFromState pre-syncs the mode latch edge so a restored
+      // Quack/Swell/... state does NOT fire the live mode edge dynamics over
+      // the saved values -- the saved numbers win and the engagement ramps +
+      // smoothed controls snap to their targets (no glide on load).
+      block.autowah.setParamsFromState(block.autowahParams());
       // BbdChorus: NON-LATCHING restore of the mode wave (the JuneChorus
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // a restored Ensemble/Warm/... state does NOT fire the live mode edge

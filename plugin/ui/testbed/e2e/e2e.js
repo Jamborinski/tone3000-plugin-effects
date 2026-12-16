@@ -92,8 +92,21 @@ async function cells(app) {
   });
 }
 
+async function stripKnobs(app) {
+  const r = await sendT(app, { type: 'node-strip-knobs', args: {} });
+  return r.knobs.split(',').filter(Boolean).map((rec) => {
+    const parts = rec.split(';');
+    return {
+      label: parts[0],
+      x: Number(parts[1]), y: Number(parts[2]),
+      w: Number(parts[3]), h: Number(parts[4]),
+      value: parts.slice(5).join(';'),
+    };
+  });
+}
+
 async function screenshot(app, out) {
   return sendT(app, { type: 'node-screenshot', args: { out } });
 }
 
-module.exports = { launchApp, pointerDrag, dragPress, geometry, cells, setView, screenshot, APP };
+module.exports = { launchApp, pointerDrag, dragPress, geometry, cells, setView, stripKnobs, screenshot, APP };

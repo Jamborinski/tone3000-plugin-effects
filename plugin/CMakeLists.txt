@@ -471,6 +471,9 @@ target_sources(${PROJECT_NAME}
         include/effects/phaser/Phaser.h
         include/effects/phaser/PhDenormals.hpp
         src/effects/phaser/Phaser.cpp
+        include/effects/autowah/AutoWah.h
+        include/effects/autowah/AWDenormals.hpp
+        src/effects/autowah/AutoWah.cpp
         include/effects/imperator/Imperator.h
         src/effects/imperator/Imperator.cpp
         include/effects/timotheos/Timotheos.h
@@ -625,6 +628,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/vibrato
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/phaser
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/autowah
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/imperator
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/timotheos
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/echoboost

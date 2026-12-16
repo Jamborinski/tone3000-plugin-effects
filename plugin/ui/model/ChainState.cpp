@@ -371,6 +371,18 @@ ChainItem parseItem(const juce::var& v) {
     item.phaserMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Phaser::kNumModes) - 1.0,
         num(v["params"], "phaserMode", 0)));
+    item.autoWahSensitivity = juce::jlimit(0.0, 1.0, num(v["params"], "autowahSensitivity", 0.60));
+    item.autoWahAttack = juce::jlimit(0.0, 1.0, num(v["params"], "autowahAttack", 0.5));
+    item.autoWahRelease = juce::jlimit(0.0, 1.0, num(v["params"], "autowahRelease", 0.4621316888892222));
+    item.autoWahMinFreq = juce::jlimit(0.0, 1.0, num(v["params"], "autowahMinFreq", 0.4259687322722811));
+    item.autoWahMaxFreq = juce::jlimit(0.0, 1.0, num(v["params"], "autowahMaxFreq", 0.6431664947275296));
+    item.autoWahResonance = juce::jlimit(0.0, 1.0, num(v["params"], "autowahResonance", 0.7560699358096267));
+    item.autoWahMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(AutoWah::kNumModes) - 1.0,
+        num(v["params"], "autowahMode", 2)));  // fallback = the Quack default (2026-12-15 ruling)
+    item.autoWahDirection = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(AutoWah::kNumDirections) - 1.0,
+        num(v["params"], "autowahDirection", 0)));
     item.bbdChorusMix = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusMix", 0.5));
     item.bbdChorusDelay = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusDelay", 0.12));
     item.bbdChorusRegen = juce::jlimit(0.0, 1.0, num(v["params"], "bbdChorusRegen", 0.08));

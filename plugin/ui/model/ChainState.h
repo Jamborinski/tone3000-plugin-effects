@@ -349,6 +349,16 @@ struct ChainItem {
   double phaserFeedback = 0.5;      // 0..1 -> BIPOLAR loop gain +-0.9 (noon = 0)
   double phaserTone = 0.6;          // 0..1 -> sweep ceiling (HIGH = brighter)
   int phaserMode = 0;               // 0..kNumModes-1 (Phaser::kNumModes = 4 mode wave)
+  // AutoWah (EffectKind::AutoWah): the dedicated envelope filter block. All
+  // params normalised 0..1 (mirrors ChainBlock.h defaults).
+  double autoWahSensitivity = 0.60;          // 0..1 -> env->cutoff drive
+  double autoWahAttack = 0.5;                // 0..1 -> 1..100 ms (log)
+  double autoWahRelease = 0.4621316888892222; // 0..1 -> 20..800 ms (log)
+  double autoWahMinFreq = 0.4259687322722811; // 0..1 -> 120..1200 Hz (log)
+  double autoWahMaxFreq = 0.6431664947275296;  // 0..1 -> 800..5000 Hz (log)
+  double autoWahResonance = 0.7560699358096267; // 0..1 -> Q 0.7..12 (log)
+  int autoWahMode = 2;                // 0..kNumModes-1 (AutoWah::kNumModes = 4); DEFAULT Quack -- the 2026-12-15 audition ruling
+  int autoWahDirection = 0;           // 0..kNumDirections-1 (Up/Down)
   // BBD Chorus (EffectKind::BbdChorus): bucket-brigade chorus (jpcima
   // ensemble-chorus port). All params normalised 0..1; the engine maps to
   // real units (mirrors ChainBlock.h defaults).

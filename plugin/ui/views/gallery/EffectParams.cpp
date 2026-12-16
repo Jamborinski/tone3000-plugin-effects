@@ -307,6 +307,28 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::fraction01(), "phaserTone", "Tone", b.phaserTone,
          help::Key::phaserTone},
     };
+  if (k == "autowah")
+    return {
+        // 6-knob face (see AutoWah.h): Sensitivity rides the identity %
+        // fraction; Attack/Release/Min/Max/Resonance ride the single-segment
+        // log faces (makeLogScale -- identical laws to the engine's face
+        // mapping, so the readout never snaps). Mode + Direction ride the
+        // node strip (mode line + header toggle); no gallery toggles in v1.
+        // List order matches the strip-grid order; the funnel is keyed by
+        // param name, not position.
+        {&scales::autoWahSensitivity(), "autowahSensitivity", "Sens",
+         b.autoWahSensitivity, help::Key::autowahSensitivity},
+        {&scales::autoWahAttack(), "autowahAttack", "Attack", b.autoWahAttack,
+         help::Key::autowahAttack},
+        {&scales::autoWahRelease(), "autowahRelease", "Release", b.autoWahRelease,
+         help::Key::autowahRelease},
+        {&scales::autoWahMinFreq(), "autowahMinFreq", "Min", b.autoWahMinFreq,
+         help::Key::autowahMinFreq},
+        {&scales::autoWahMaxFreq(), "autowahMaxFreq", "Max", b.autoWahMaxFreq,
+         help::Key::autowahMaxFreq},
+        {&scales::autoWahResonance(), "autowahResonance", "Res", b.autoWahResonance,
+         help::Key::autowahResonance},
+    };
   if (k == "juneChorus")
     return {
         // Dual-voice studio chorus (see JuneChorus.h): per-voice rate/time/tone
