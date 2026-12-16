@@ -73,6 +73,7 @@
 #include <gtest/gtest.h>
 
 #include "StudioReverb.h"
+#include "legacy/DenseHallReverb.h"  // FINAL WAVE 3b: engine-level gated-stage pins
 
 #include <juce_audio_basics/juce_audio_basics.h>
 
@@ -264,4 +265,159 @@ TEST(StudioReverbDigestPin, FreshInstanceStabilityAcrossConstructions) {
         << "mode " << mode
         << " render depends on prior engine constructions (seed leak)";
   }
+}
+
+// ---------------------------------------------------------------------------
+// Gated DenseHall stage pins (FINAL WAVE 3b — additions only; the 29 rows and
+// the two tests above are untouched).
+//
+// WHY THESE ROWS EXIST — the WAVE 2 audit premise, REFUTED (kept as record):
+// the WAVE 2 audit P2 claimed the 29 default pins never activate the gated
+// DenseHall stages that 77194dc8 (stage-outer read/damping/limiter chain)
+// refactored. Empirically that is WRONG for stages D+H: the factory rows bake
+// per-preset gate state — EngineConfigTables kDenseHallOctaveT60ByName gives
+// modes 5/7/8/10 their 9-octave T60 curves (octaveActive_ true → the 9-octave
+// GEQ branch, not the 3-band fallback), and kHfSustainByName gives Bright Hall
+// 1.0 dB / Cathedral Large Hall 1.5 dB / Large Chamber 1.5 dB (hfSusGain_ > 0
+// → stage H). Proof (binding-law-4 flip discipline): overriding the tuning env
+// moves the pinned sr-edge-width0-mode5 hash 0x52bafd17989ad558 →
+// 0x3df148f5f8b334ac (SRVERB_DHOCT=0,...,0 → 3-band branch) and →
+// 0xd202afb43f15449c (SRVERB_HFSUS=0,10000 → stage H skipped), so the gates
+// ARE live in the default renders and sr-voice05/07/08/10 already cover D+H
+// at the StudioReverb level.
+// Stage S (the in-loop sustain-band limiter) is the genuine blind spot — and
+// NOT because its config defaults to off: DenseHallReverb's in-loop susLim is
+// unreachable through ANY public seam (grep-verified in the FINAL WAVE: zero
+// callers of denseHall_.setSustainLimiter*; SharedReverbEngine::
+// setSustainLimiterMid/Low configure only the engine-level wetSusLim*
+// wet-input duck; ShimmerEngine::setSustainLimiter* — the one forwarder into
+// a DenseHallReverb — itself has zero callers). Direct engine instantiation is
+// therefore the only coverage path, which is what these engine-level rows do
+// (sanctioned sr-dhgate- prefix; they are NOT VoiceCase edge rows).
+//
+// The gate configs mirror the production bakes (Bright Hall / Cathedral /
+// Blade Runner octave curves + hfSus values from EngineConfigTables; susLim
+// uses the engine-default SL laws with maxCutDb forced to 3.0 so stage S is
+// ACTIVE — production never activates the in-loop copy). The WAVE-2-vs-
+// baseline A/B (one-off harness, f46c0649 worktree, DspTests-identical flags
+// -O3 -DNDEBUG -std=gnu++20 -fsigned-char, pin-protocol drive/hash) rendered
+// all four configs BIT-IDENTICAL on both engines, all finite — retroactively
+// validating the WAVE 2 stage-outer transform of DenseHallReverb::process
+// INCLUDING stage S:
+//   sr-dhgate-all-mode5         0x26641b0985bd3aa8
+//   sr-dhgate-all-mode7         0x4e168779457be7b0
+//   sr-dhgate-oct-suslim-mode8  0x568b7121c93acc14
+//   sr-dhgate-control           0x95b246377855351a
+// The hashes pinned below are the standing pin-first guard for future waves
+// touching DenseHallReverb; render protocol = the house pattern above (same
+// fnvFloat/makeDrive/block-128/2 s drive), applied to DenseHallReverb::
+// process directly at 48 kHz stereo.
+// ---------------------------------------------------------------------------
+namespace {
+
+struct GatedDenseHallCase {
+  const char* name;
+  bool gatesOn;            // false = control: no gate setters called at all
+  float decay;
+  const float* octaveT60;  // 9 values, nullptr = leave the engine default
+  float octaveDecayRef;
+  float hfSusDb, hfSusHz;  // db 0 → stage H skipped (mode 8's production state)
+  float susMid[7];         // loHz hiHz threshDb maxCutDb atkMs relFastMs relSlowMs
+  float susLow[7];
+  uint64_t hash;  // recorded from a DspTests run of this target (see above)
+};
+
+DigestResult renderGatedDenseHall(const GatedDenseHallCase& c) {
+  DenseHallReverb dh;
+  dh.prepare(48000.0, kBlock);
+  dh.setDecayTime(c.decay);
+  dh.setSize(0.5f);
+  if (c.gatesOn) {
+    if (c.octaveT60 != nullptr)
+      for (int b = 0; b < 9; ++b) dh.setOctaveT60(b, c.octaveT60[b]);
+    if (c.octaveDecayRef > 0.0f) dh.setOctaveDecayRef(c.octaveDecayRef);
+    dh.setHFSustain(c.hfSusDb, c.hfSusHz);
+    dh.setSustainLimiterMid(c.susMid[0], c.susMid[1], c.susMid[2], c.susMid[3],
+                            c.susMid[4], c.susMid[5], c.susMid[6]);
+    dh.setSustainLimiterLow(c.susLow[0], c.susLow[1], c.susLow[2], c.susLow[3],
+                            c.susLow[4], c.susLow[5], c.susLow[6]);
+  }
+
+  const int driveLen = static_cast<int>(2.0 * 48000.0 + 0.5);  // 96000 = 750 blocks
+  const std::vector<float> drive = makeDrive(driveLen, 2);
+  std::vector<float> inL(kBlock), inR(kBlock), outL(kBlock), outR(kBlock);
+  uint64_t h = 1469598103934665603ull;
+  double sumSq = 0.0;
+  DigestResult r;
+  r.n = driveLen;
+  for (int pos = 0; pos < driveLen; pos += kBlock) {
+    const int n = std::min(kBlock, driveLen - pos);
+    std::memcpy(inL.data(), drive.data() + pos,
+                sizeof(float) * static_cast<size_t>(n));
+    std::memcpy(inR.data(), drive.data() + driveLen + pos,
+                sizeof(float) * static_cast<size_t>(n));
+    dh.process(inL.data(), inR.data(), outL.data(), outR.data(), n);
+    for (int i = 0; i < n; ++i) {
+      const float a = outL[i];
+      const float b = outR[i];
+      if (!std::isfinite(a) || !std::isfinite(b)) r.allFinite = false;
+      sumSq += static_cast<double>(a) * a + static_cast<double>(b) * b;
+      h = fnvFloat(h, a);
+      h = fnvFloat(h, b);
+      r.lastA = a;
+      r.lastB = b;
+    }
+  }
+  r.hash = h;
+  r.rms = std::sqrt(sumSq / (2.0 * static_cast<double>(driveLen)));
+  return r;
+}
+
+void checkGatedCase(const GatedDenseHallCase& c) {
+  const DigestResult r = renderGatedDenseHall(c);
+  std::cerr << "[studio-reverb-digest-pin] " << c.name << "  hash=0x"
+            << std::hex << r.hash << std::dec << "  rms=" << r.rms
+            << "  last=(" << r.lastA << ", " << r.lastB << ")" << std::endl;
+  EXPECT_TRUE(r.allFinite) << "non-finite output in " << c.name;
+  EXPECT_EQ(r.hash, c.hash) << "digest drift in " << c.name;
+}
+
+// Production bake values (EngineConfigTables.cpp kDenseHallOctaveT60ByName /
+// kHfSustainByName) + the engine-default SL limiter laws with maxCutDb 3.0.
+constexpr float kDhOctBright[9]    = {7.7700f, 7.5129f, 5.8751f, 5.3244f, 4.4570f,
+                                      3.9710f, 3.3470f, 2.3000f, 2.4000f};
+constexpr float kDhOctCathedral[9] = {4.4107f, 4.0227f, 3.9635f, 3.4503f, 3.2020f,
+                                      2.7656f, 2.1429f, 2.0120f, 11.5917f};
+constexpr float kDhOctBlade[9]     = {15.6953f, 10.5048f, 13.3874f, 11.0317f,
+                                      10.7739f, 6.6164f, 4.4356f, 2.3364f, 2.2943f};
+
+}  // namespace
+
+TEST(StudioReverbDigestPin, GatedDenseHallStageDigests) {
+  const GatedDenseHallCase cases[] = {
+      // name, gatesOn, decay, octaveT60, decayRef, hfSusDb, hfSusHz, susMid[7],
+      // susLow[7], hash
+      // Mode-5 Bright Hall production bakes, ALL THREE gated stages active
+      // (D: 9-octave GEQ, H: 1.0 dB hfSus, S: mid+low susLim maxCutDb 3.0).
+      {"sr-dhgate-all-mode5", true, 5.412f, kDhOctBright, 5.412f, 1.0f, 10000.0f,
+       {400.f, 1500.f, -30.f, 3.0f, 150.f, 80.f, 4000.f},
+       {50.f, 300.f, -27.f, 3.0f, 8000.f, 80.f, 12000.f}, 0x26641b0985bd3aa8ull},
+      // Mode-7 Cathedral production bakes (Cathedral curve + 1.5 dB hfSus),
+      // all three stages active.
+      {"sr-dhgate-all-mode7", true, 4.434f, kDhOctCathedral, 4.434f, 1.5f,
+       10000.0f, {400.f, 1500.f, -30.f, 3.0f, 150.f, 80.f, 4000.f},
+       {50.f, 300.f, -27.f, 3.0f, 8000.f, 80.f, 12000.f}, 0x4e168779457be7b0ull},
+      // Mode-8 Blade Runner curve; NO hfSus bake exists in production for it,
+      // so stage H is skipped exactly as the shipped preset renders (octave +
+      // susLim active).
+      {"sr-dhgate-oct-suslim-mode8", true, 5.277f, kDhOctBlade, 5.277f, 0.0f,
+       10000.0f, {400.f, 1500.f, -30.f, 3.0f, 150.f, 80.f, 4000.f},
+       {50.f, 300.f, -27.f, 3.0f, 8000.f, 80.f, 12000.f}, 0x568b7121c93acc14ull},
+      // Control: all gates off (3-band damping branch, no H, no S) — pins the
+      // bit-identical fallback path the audit wrongly believed the defaults hit.
+      {"sr-dhgate-control", false, 5.412f, nullptr, 0.0f, 0.0f, 0.0f,
+       {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f},
+       {0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f}, 0x95b246377855351aull},
+  };
+  for (const GatedDenseHallCase& c : cases) checkGatedCase(c);
 }
