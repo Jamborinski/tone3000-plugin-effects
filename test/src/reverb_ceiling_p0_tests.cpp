@@ -756,9 +756,15 @@ TEST(ReverbCeiling, StudioReverbVoiceCpuBaseline) {
 // Cap policy mirrors RackReverbModeCpuGuard above (house keep-efficient
 // relaxation: cap = 3x the measured worst voice at defaults). Measured
 // 2026-12-16 on this machine (GCC, Release, blk128 stereo, median-of-3
-// passes): the worst voice is mode 24 Reverse Swell at 107.97 us/block
-// (runners-up: mode 12 Medium Room 105.31, mode 5 Bright Hall 105.23), so
-// the cap is 3x that worst = 324 -> 325 us. Recon cross-check (tierb lane-2
+// passes) at the WAVE 0 baseline: the worst voice was mode 24 Reverse
+// Swell at 107.97 us/block (runners-up: mode 12 Medium Room 105.31, mode 5
+// Bright Hall 105.23), so the cap was set to 3x that worst = 324 -> 325 us.
+// Post-WAVE 1 (VelvetTail 4-wide steps + 4-lane tap path, commits 2d9f313c
+// / 9ee6814a) mode 24 fell to ~46-47 us/block; the worst voices are now
+// mode 5 Bright Hall (~105.7 us) and mode 12 Medium Room (~105.3 us), and
+// the 325 cap REMAINS VALID unchanged: improvements only lower medians, and
+// 3x the new worst is ~317 < 325 (re-baseline is a later-wave decision, not
+// needed for the guard). Recon cross-check (tierb lane-2
 // blk512 protocol, 200 warm + 1200 timed): mode24 427.95 vs recon 426.9,
 // mode5 424.30 vs 422.5, mode12 422.73 vs 421.3, mode7 389.35 vs 389.7,
 // mode6 382.66 vs 380.5 -- all within 0.6%; the recon row "mode14 352.9"
