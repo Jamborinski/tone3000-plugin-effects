@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <cstring>
 #include <fstream>
+#include <initializer_list>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -4612,6 +4613,118 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
   for (const Case& c : cases) {
     const DigestResult r = renderDigestVariant(c.rate, c.mono, c.tweak);
     EXPECT_EQ(r.hash, c.hash) << "default-off digest drift in " << c.name;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Audit C7 (noise hoist): the 12-bit quantizer's RNG/dither chain is gated
+// as a unit on noise_ > 0, evaluated once per processStereo call (noise_ is
+// written per block by applyToEngine -> setNoise and is constant within a
+// call). The contract this test pins:
+//   - CONSTANT-noise renders are bit-identical across the gate. noise = 0
+//     held floors the undithered signal on the same grid -- for a fresh /
+//     never-noisy instance the matched-dither LP residual is exactly 0.0f
+//     (its states start at 0 and a zero-gated input keeps them at 0), so
+//     the dither addend provably disappears; noise = 1 held runs the
+//     identical >0 path (the split never restructures it).
+//   - AUTOMATION across 0 is a documented state-stream change (user ruling
+//     2026-12-15, spec spc-1797404158755-78641: "sonically transparent is
+//     acceptable"): during a noise = 0 span the RNG no longer advances and
+//     the matched-dither LP states freeze instead of decaying to the gate.
+//     The dither that resumes after a 0-crossing is statistically
+//     identical noise, so the output stays sonically transparent; only the
+//     hidden RNG continuity moves. The automation hashes below are
+//     re-recorded under the house workflow whenever the state stream
+//     legitimately moves (old->new tables live in the test comment / the
+//     re-recording commit message).
+// ---------------------------------------------------------------------------
+namespace {
+
+struct NoiseSegment {
+  double noise;
+  int samples;
+};
+
+// Renders the same 2 s seeded probe / FNV digest as renderDigestVariant
+// through a noise automation schedule: one process() call per segment with
+// Params.noise set per segment (the wrapper applies params between calls;
+// the engine carries state across calls exactly as it does across the
+// internal 8192-chunk splits -- setParams on a noise-only change fires no
+// re-seed latch, so the reverb state is untouched by the crossing).
+DigestResult renderNoiseAutomationDigest(
+    double rate, std::initializer_list<NoiseSegment> segments) {
+  RackReverb rv;
+  rv.prepare(rate);
+  RackReverb::Params p;
+  rv.setParams(p);
+  rv.setDitherSeed(0x5EED1234u);
+  int total = 0;
+  for (const NoiseSegment& s : segments)
+    total += s.samples;
+  const auto probe = makeProbe(total);
+  juce::AudioBuffer<float> out(2, total);
+  out.clear();
+  int offset = 0;
+  for (const NoiseSegment& s : segments) {
+    juce::AudioBuffer<float> seg(2, s.samples);
+    float* c0 = seg.getWritePointer(0);
+    float* c1 = seg.getWritePointer(1);
+    for (int i = 0; i < s.samples; ++i) {
+      c0[i] = probe[static_cast<size_t>(offset + i)][0];
+      c1[i] = probe[static_cast<size_t>(offset + i)][1];
+    }
+    p.noise = s.noise;
+    rv.setParams(p);
+    rv.process(seg);
+    std::memcpy(out.getWritePointer(0) + offset, c0,
+                static_cast<size_t>(s.samples) * sizeof(float));
+    std::memcpy(out.getWritePointer(1) + offset, c1,
+                static_cast<size_t>(s.samples) * sizeof(float));
+    offset += s.samples;
+  }
+  DigestResult r;
+  r.n = total;
+  double sumSq = 0.0;
+  uint64_t h = 1469598103934665603ull;
+  for (int i = 0; i < total; ++i) {
+    const float l = out.getReadPointer(0)[i];
+    const float rr = out.getReadPointer(1)[i];
+    sumSq += static_cast<double>(l) * l + static_cast<double>(rr) * rr;
+    h = fnvFloat(h, l);
+    h = fnvFloat(h, rr);
+    r.lastL = l;
+    r.lastR = rr;
+  }
+  r.hash = h;
+  r.rms = std::sqrt(sumSq / (2.0 * static_cast<double>(total)));
+  return r;
+}
+
+}  // namespace
+
+TEST(RackReverb, NoiseAutomationDigestBitIdentity) {
+  // Scenario layout (2 s @ 48 kHz, 96000 samples):
+  //   auto-0to1:    noise 0 held 1 s, then 0->1 at 1 s   (automation)
+  //   auto-1to0to1: noise 1 for 0.5 s, 0 for 1 s, 1 for 0.5 s (automation)
+  //   noise0-held:  noise 0 for the whole render (constant)
+  //   noise1-held:  noise 1 for the whole render (constant control; the
+  //                 same render shape as the v1-noise1 pin)
+  struct Case {
+    const char* name;
+    std::initializer_list<NoiseSegment> segs;
+    uint64_t hash;
+  };
+  const Case cases[] = {
+      {"auto-0to1", {{0.0, 48000}, {1.0, 48000}}, 0x93f4c5bb729df81all},
+      {"auto-1to0to1", {{1.0, 24000}, {0.0, 48000}, {1.0, 24000}},
+       0xf8d2c43994ee5e34ull},
+      {"noise0-held", {{0.0, 96000}}, 0x1478f83e68a2f813ull},
+      {"noise1-held", {{1.0, 96000}}, 0xb96a0ce83c2ee15full},
+  };
+  for (const Case& c : cases) {
+    const DigestResult r = renderNoiseAutomationDigest(48000.0, c.segs);
+    EXPECT_EQ(r.hash, c.hash) << "noise-automation digest drift in "
+                              << c.name;
   }
 }
 
