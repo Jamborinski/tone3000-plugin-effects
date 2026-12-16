@@ -21,6 +21,7 @@
 #include <vector>
 #include <algorithm>
 #include <array>
+#include <cassert>
 #include <cstring>
 #include <cmath>
 #include <cstdint>
@@ -693,6 +694,10 @@ public:
                                   float& outL, float& outR,
                                   const LfoFrame& frame)
     {
+        // The interleaved L/R state updates only stay bit-identical to two
+        // sequential process() calls on DISTINCT chain objects; a same-object
+        // call would read its own just-written L outputs as R inputs.
+        assert(&left != &right);
         float accL = 0.0f;
         float accR = 0.0f;
         for (int i = 0; i < LINES; ++i)
