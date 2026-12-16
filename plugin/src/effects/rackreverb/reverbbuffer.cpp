@@ -941,6 +941,21 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     int actualInternal = std::min(internalSamples, actualR);
     if (actualInternal <= 0) actualInternal = 1;
     
+    // tone3000 (audit C7): noise hoist. noise_ is written per block by the
+    // wrapper (applyToEngine -> setNoise) and is constant for the whole
+    // call, so the 12-bit quantizer's RNG/dither chain gates as a unit on
+    // it: at noise_ == 0 the draws, the shaping one-poles (lpL_/lpR_), the
+    // matched-dither LPs (ditherLpL/R) and the blend all FREEZE -- the
+    // quantizer floors the undithered signal on the same grid. For a fresh /
+    // never-noisy instance the frozen dither residual is exactly 0.0f (the
+    // LP states start at 0 and a zero-gated input keeps them at 0), so the
+    // noise == 0 render is bit-identical to the old gated path; across an
+    // automation 0-crossing the RNG continuity and the frozen dither-LP
+    // residual move by design (state-stream change; pinned by
+    // RackReverb.NoiseAutomationDigestBitIdentity). The noise_ > 0 path is
+    // the old chain VERBATIM -- bit-identical by construction.
+    const bool quantDitherArmed = noise_ > 0.0f;
+
     // Step 3: Process reverb into tempOut buffers
     for (int i = 0; i < actualInternal; ++i)
     {
@@ -1477,42 +1492,50 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // Blend: dither = (1-clarity)*tpdf + clarity*shaped with clarity =
         // 1 - noise_; at noise_ = 1 the blend is EXACTLY the TPDF term
         // (x*1.0f == x, x + (±0) == x in IEEE-754), bit-identical to the
-        // upstream path (noise_ = 0, the factory default, is gated to
-        // silence below).
+        // upstream path. The chain gates on quantDitherArmed (audit C7,
+        // hoisted once per call): the noise_ > 0 branch is the pre-hoist
+        // chain VERBATIM; the noise_ == 0 branch skips the draws, the
+        // one-pole updates and the blend entirely -- the CPU saving on the
+        // common (Noise knob at 0) case.
         const float levels = static_cast<float>(quantLevels_);
-        const float ditherAmp = 0.5f / levels;
-        const float wL = dist(rng) + dist(rng);
-        const float wR = dist(rng) + dist(rng);
-        lpL_ = 0.1f * lpL_ + 0.9f * wL;
-        lpR_ = 0.1f * lpR_ + 0.9f * wR;
-        const float shapedL = wL - lpL_;
-        const float shapedR = wR - lpR_;
-        const float clarity = 1.0f - noise_;
-        float ditherL = ((1.0f - clarity) * wL + clarity * shapedL) * ditherAmp;
-        float ditherR = ((1.0f - clarity) * wR + clarity * shapedR) * ditherAmp;
-        // tone3000 (user spec: "I want the noise when off to not generate
-        // noise"): the Noise knob at 0 (OFF -- the factory default, and the
-        // value BOTH Vint-latch seeds write) must GENERATE no noise from its
-        // path. The blend above is NOT silent at noise_ = 0: the shaped term
-        // (w - lp(w), ~0.055 RMS * ditherAmp) is RNG-driven hiss, so gate the
-        // whole dither term to exact zero at noise_ = 0 (the pin
-        // RackReverb.NoiseKnobOffGeneratesNoNoise freezes the seed-invariance).
-        // The quantizer itself stays: its deterministic rounding grid belongs
-        // to the bits knob, not this one. At noise_ > 0 the branch is skipped,
-        // keeping the blend bit-identical to the pre-gate path.
-        if (noise_ <= 0.0f) {
-          ditherL = 0.0f;
-          ditherR = 0.0f;
+        if (quantDitherArmed)
+        {
+            const float ditherAmp = 0.5f / levels;
+            const float wL = dist(rng) + dist(rng);
+            const float wR = dist(rng) + dist(rng);
+            lpL_ = 0.1f * lpL_ + 0.9f * wL;
+            lpR_ = 0.1f * lpR_ + 0.9f * wR;
+            const float shapedL = wL - lpL_;
+            const float shapedR = wR - lpR_;
+            const float clarity = 1.0f - noise_;
+            float ditherL = ((1.0f - clarity) * wL + clarity * shapedL) * ditherAmp;
+            float ditherR = ((1.0f - clarity) * wR + clarity * shapedR) * ditherAmp;
+            // tone3000: MATCHED DITHER -- low-pass the dither itself to track the
+            // dark cutoff (ditherLpL/R, armed at lpHz in setOutputFilters) so the
+            // floor's high end drops as you darken and tracks the tail's darkening
+            // (the "noisy below 9 kHz" fix). Without this the dither -- added AFTER
+            // the signal low-pass -- stays full-spectrum at every dark setting.
+            const float ditherLm = ditherLpL.process(ditherL);
+            const float ditherRm = ditherLpR.process(ditherR);
+            finalL = std::floor((finalL + ditherLm) * levels) / levels;
+            finalR = std::floor((finalR + ditherRm) * levels) / levels;
         }
-        // tone3000: MATCHED DITHER -- low-pass the dither itself to track the
-        // dark cutoff (ditherLpL/R, armed at lpHz in setOutputFilters) so the
-        // floor's high end drops as you darken and tracks the tail's darkening
-        // (the "noisy below 9 kHz" fix). Without this the dither -- added AFTER
-        // the signal low-pass -- stays full-spectrum at every dark setting.
-        const float ditherLm = ditherLpL.process(ditherL);
-        const float ditherRm = ditherLpR.process(ditherR);
-        finalL = std::floor((finalL + ditherLm) * levels) / levels;
-        finalR = std::floor((finalR + ditherRm) * levels) / levels;
+        else
+        {
+            // tone3000 (user spec: "I want the noise when off to not generate
+            // noise"): the Noise knob at 0 (OFF -- the factory default, and the
+            // value BOTH Vint-latch seeds write) must GENERATE no noise from its
+            // path. The blend above is NOT silent at noise_ = 0 on its own: the
+            // shaped term (w - lp(w), ~0.055 RMS * ditherAmp) is RNG-driven
+            // hiss, so the quiet branch gates the whole chain -- no draws, no
+            // lpL_/lpR_ or ditherLpL/R state advance, no blend -- and floors
+            // the undithered signal on the same grid (the pin
+            // RackReverb.NoiseKnobOffGeneratesNoNoise freezes the
+            // seed-invariance). The deterministic rounding grid belongs to the
+            // bits knob, not this one.
+            finalL = std::floor(finalL * levels) / levels;
+            finalR = std::floor(finalR * levels) / levels;
+        }
 
         // Remove gain-stepping boost
         finalL /= QUANT_GAIN;

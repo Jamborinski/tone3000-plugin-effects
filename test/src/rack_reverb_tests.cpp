@@ -4637,6 +4637,19 @@ TEST(RackReverb, FreezeDefaultOffBitIdentity) {
 //     re-recorded under the house workflow whenever the state stream
 //     legitimately moves (old->new tables live in the test comment / the
 //     re-recording commit message).
+// Re-recorded at the C7 hoist itself (this commit's engine change):
+// the hoist moves ONLY the two automation rows -- during a noise == 0 span
+// the RNG no longer advances and the matched-dither LP states freeze
+// instead of decaying, so the dither resuming after a 0-crossing draws
+// from a different (statistically identical) stream:
+//   auto-0to1    0x93f4c5bb729df81a -> 0xf75089ab706e63c2
+//   auto-1to0to1 0xf8d2c43994ee5e34 -> 0x224d0c788dcb0800
+// The constant rows stay bit-identical (noise0-held == the v0-default pin,
+// noise1-held == the v1-noise1 pin) -- the hoist's bit-identity guarantee.
+// Justification: state-stream change only; the divergence is confined to
+// the hidden RNG continuity and the frozen dither-LP residual after
+// 0-crossings; the output remains statistically identical noise, sonically
+// transparent (user ruling 2026-12-15, spec spc-1797404158755-78641).
 // ---------------------------------------------------------------------------
 namespace {
 
@@ -4715,9 +4728,9 @@ TEST(RackReverb, NoiseAutomationDigestBitIdentity) {
     uint64_t hash;
   };
   const Case cases[] = {
-      {"auto-0to1", {{0.0, 48000}, {1.0, 48000}}, 0x93f4c5bb729df81all},
+      {"auto-0to1", {{0.0, 48000}, {1.0, 48000}}, 0xf75089ab706e63c2ull},
       {"auto-1to0to1", {{1.0, 24000}, {0.0, 48000}, {1.0, 24000}},
-       0xf8d2c43994ee5e34ull},
+       0x224d0c788dcb0800ull},
       {"noise0-held", {{0.0, 96000}}, 0x1478f83e68a2f813ull},
       {"noise1-held", {{1.0, 96000}}, 0xb96a0ce83c2ee15full},
   };
