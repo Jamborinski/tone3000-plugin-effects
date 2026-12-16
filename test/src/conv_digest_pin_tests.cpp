@@ -36,6 +36,15 @@
 // needed; DeterminismAcrossFreshInstances re-renders a long case on two
 // fresh instances and pins hash equality as the standing guard.
 //
+// Engine-selection scope: the digests below are engine-resolution scoped.
+// JUCE picks the FFT backend at runtime (juce_FFT.cpp engine registry —
+// FFTFallback on machines without FFTW/MKL/IPP/AppleFFT; this repo's Linux
+// build resolves to FFTFallback because dlopen("libfftw3f.so") fails — no
+// unversioned symlink). The recorded hashes are valid on the pin machine's
+// engine resolution and may legitimately drift on a host that resolves a
+// different FFT engine — a pre-existing property of the house digest pattern,
+// not specific to this pin set.
+//
 // Case matrix (per variant): the long tail path (285600 = 5.95 s stereo,
 // M=35 tail segments), an asset-free medium IR (71453 = 1.49 s, M=8), the
 // mono tail path (71453 mono IR, 1-channel feed), the short uniform path

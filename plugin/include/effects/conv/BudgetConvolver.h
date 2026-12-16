@@ -10,11 +10,15 @@
 // kHz). That is the measured multi-millisecond spike, and it scales with N
 // ("worse the longer the IR").
 //
-// This engine does the SAME per-pair math as JUCE (the very same
-// packed-domain product, ConvolutionEngine::
-// convolutionProcessingAndAccumulate / prepareForConvolution /
-// updateSymmetricFrequencyDomainData layout), with a different SCHEDULE
-// only:
+// This engine does the SAME per-pair math as JUCE, with a different
+// SCHEDULE only: the kPacked product layout and the 5-op convolveAccumulate
+// form still mirror the JUCE NonUniform conventions (verbatim
+// ConvolutionEngine::convolutionProcessingAndAccumulate). Kernel-segment
+// spectrum prep once mirrored the JUCE ConvolutionEngine::
+// prepareForConvolution / updateSymmetricFrequencyDomainData layout, but
+// since the packed r2c re-record this engine has its own r2c/c2r route
+// (forwardRealToPacked / inversePackedToReal) — those JUCE names survive as
+// historical provenance only:
 //
 //   NUMERIC ROUTE (packed r2c re-record, sanctioned sub-ULP movement):
 //   the transform core is a true packed real FFT — the kFrame real samples
