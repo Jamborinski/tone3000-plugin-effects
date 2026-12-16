@@ -50,29 +50,104 @@ public:
     void setBurst2Gain (float g)  { burst2Gain_ = std::max (0.0f, g); if (prepared_) buildTaps(); }
     void setStereoInput (float amount) { stereoInputAmount_ = std::clamp (amount, 0.0f, 4.0f); }
 
+    // Tap-outer block batching (WAVE 4, 2026-12-16 CPU campaign) — a BIT-IDENTICAL
+    // restructure of the previous per-sample double tap-sum loop. The whole block's
+    // ring samples are written first, then each tap accumulates
+    // gain[t]·buf[(wp0+i−d_t)&mask] across the block. buildChannel enforces delays
+    // ≥ 1 sample (d ≤ 0 skipped), so the tap read for output i targets slot
+    // (wp0+i−d_t) — a strictly earlier sample: pre-block history (untouched by the
+    // pre-write) or an in-block sample the old loop had also written before reading
+    // it. Per output sample the accumulation still runs in ASCENDING tap order with
+    // the identical product sequence (the zero-fill is the same +0.0f seed the old
+    // `l = 0.0f` chain started from), so every lane's FP ops are bit-for-bit
+    // unchanged. The contiguous inner loops vectorize 4-wide on the GCC -O3 SSE2
+    // baseline (mulps/addps, no FMA) — the NonLinBurstEngine::sumTaps idiom.
     void process (const float* inL, const float* inR,
                   float* outL, float* outR, int numSamples,
                   const float* sourceSide = nullptr)
     {
         if (! prepared_) { std::fill (outL, outL+numSamples, 0.0f); std::fill (outR, outR+numSamples, 0.0f); return; }
-        for (int i = 0; i < numSamples; ++i)
+
+        const int n = numSamples;
+        const int wp0 = writePos_;
+        const int mask = mask_;
+
+        if (n > mask + 1)   // degenerate: a block longer than the ring — the pre-write
+        {                   // would clobber history taps still read; keep the original
+            for (int i = 0; i < n; ++i)   // per-sample semantics for that unreachable case.
+            {
+                const float x = 0.5f * (inL[i] + inR[i]);
+                const float side = stereoInputAmount_ > 0.0f
+                    ? (sourceSide != nullptr ? sourceSide[i] : 0.5f * (inL[i] - inR[i]))
+                    : 0.0f;
+                bufferL_[static_cast<size_t> (writePos_)] = x + stereoInputAmount_ * side;
+                bufferR_[static_cast<size_t> (writePos_)] = x - stereoInputAmount_ * side;
+
+                float l = 0.0f, r = 0.0f;
+                for (int t = 0; t < numTapsL_; ++t)
+                    l += tapGainL_[t] * bufferL_[static_cast<size_t> ((writePos_ - tapDelayL_[t]) & mask_)];
+                for (int t = 0; t < numTapsR_; ++t)
+                    r += tapGainR_[t] * bufferR_[static_cast<size_t> ((writePos_ - tapDelayR_[t]) & mask_)];
+
+                outL[i] = l * kOutputScale;
+                outR[i] = r * kOutputScale;
+                writePos_ = (writePos_ + 1) & mask_;
+            }
+            return;
+        }
+
+        // Phase 1 — write the block's ring samples (identical expression, slot, order).
+        float* const bufL = bufferL_.data ();
+        float* const bufR = bufferR_.data ();
+        const float amt = stereoInputAmount_;
+        int wp = wp0;
+        for (int i = 0; i < n; ++i)
         {
             const float x = 0.5f * (inL[i] + inR[i]);
-            const float side = stereoInputAmount_ > 0.0f
+            const float side = amt > 0.0f
                 ? (sourceSide != nullptr ? sourceSide[i] : 0.5f * (inL[i] - inR[i]))
                 : 0.0f;
-            bufferL_[static_cast<size_t> (writePos_)] = x + stereoInputAmount_ * side;
-            bufferR_[static_cast<size_t> (writePos_)] = x - stereoInputAmount_ * side;
+            bufL[static_cast<size_t> (wp)] = x + amt * side;
+            bufR[static_cast<size_t> (wp)] = x - amt * side;
+            wp = (wp + 1) & mask;
+        }
+        writePos_ = wp;
 
-            float l = 0.0f, r = 0.0f;
-            for (int t = 0; t < numTapsL_; ++t)
-                l += tapGainL_[t] * bufferL_[static_cast<size_t> ((writePos_ - tapDelayL_[t]) & mask_)];
-            for (int t = 0; t < numTapsR_; ++t)
-                r += tapGainR_[t] * bufferR_[static_cast<size_t> ((writePos_ - tapDelayR_[t]) & mask_)];
+        // Phase 2 — tap-outer accumulation IN PLACE into the caller's outputs
+        // (zero-fill = the old chain's 0.0f seed; the trailing kOutputScale multiply
+        // is kept for expression-level fidelity — exact at its 1.0f value).
+        std::fill (outL, outL + n, 0.0f);
+        std::fill (outR, outR + n, 0.0f);
+        renderTaps (bufL, tapGainL_, tapDelayL_, numTapsL_, outL, wp0, n, mask);
+        renderTaps (bufR, tapGainR_, tapDelayR_, numTapsR_, outR, wp0, n, mask);
+        for (int i = 0; i < n; ++i)
+        {
+            outL[i] *= kOutputScale;
+            outR[i] *= kOutputScale;
+        }
+    }
 
-            outL[i] = l * kOutputScale;
-            outR[i] = r * kOutputScale;
-            writePos_ = (writePos_ + 1) & mask_;
+    // out[i] += Σ_t gain[t]·buf[(wp0+i−d_t)&mask] for one channel, tap-outer.
+    // A tap's read window is one contiguous run of n slots crossing the ring end at
+    // most once (n ≤ ringLen is guaranteed by the caller), so peel at the wrap and
+    // run each segment as a contiguous loop GCC can vectorize.
+    void renderTaps (const float* buf, const float* gains, const int* delays,
+                     int numTaps, float* out, int wp0, int n, int mask) const
+    {
+        const int ringLen = mask + 1;
+        for (int t = 0; t < numTaps; ++t)
+        {
+            const float g = gains[t];
+            const int start = (wp0 - delays[t]) & mask;
+            const int lenA = std::min (n, ringLen - start);
+            const float* src = buf + start;
+            for (int i = 0; i < lenA; ++i)
+                out[i] += g * src[i];
+            if (lenA < n)
+            {
+                for (int i = lenA; i < n; ++i)
+                    out[i] += g * buf[i - lenA];
+            }
         }
     }
 
