@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
+generated: { by: "unknown", at: "2026-12-16T05:45:50.909Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T23:48:46.680Z
+    at: 2026-12-16T05:45:50.909Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -31,10 +31,11 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**31 EffectKinds**,
-`plugin/include/ChainBlock.h:60` — Phaser appended 2026-12-15, after
-Vibrato the same day; earlier same-day growth: 28 with AmpTremolo, 25 with
-Imperator, Timotheos, and EchoBoost) with a native JUCE UI. Attributions for
+alongside a built-in effects suite (**32 EffectKinds**,
+`plugin/include/ChainBlock.h:61` — AutoWah appended 2026-12-15, after
+Phaser the same day; earlier same-day growth: 31 with Phaser, 28 with
+AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native
+JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
 ## Navigate
@@ -72,7 +73,14 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   feed), stability envelope with measured proofs; wet-only, fresh inserts
   100% wet); its kind-registry entry lives on effects-map, its Default+6
   preset table on presets-persistence, and the mode-wave contract it rides
-  on effects-invariants. **Preset-selector questions** — including the
+  on effects-invariants. **AutoWah questions start at autowah** (the
+  four-mode envelope filter — Vowel/Throat/Quack/Swell × Up/Down, Cytomic
+  TPT SVF behind a 150 Hz detector high-pass, the LOG sensitivity drive law
+  that replaced the dead linear drive, Quack default + fresh inserts 100%
+  wet, CycleToggle direction with the preset-bar shift); its kind-registry
+  entry lives on effects-map, its Default+5 preset table on
+  presets-persistence, and the mode-wave contract it rides on
+  effects-invariants. **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==
   exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
   rackDelay/studioreverb reachability repairs, and the rackReverb vint
@@ -113,7 +121,9 @@ Suite layout note (2026-12-12 wave-3 split): TapeEcho tests live in
 RackDelay family); Vibrato's 34-test battery lives in
 `test/src/vibrato_tests.cpp`; Phaser's 36-test battery (7 suites, +
 PhaserRateScale in effect_ui_scale_tests.cpp) lives in
-`test/src/phaser_tests.cpp`. CI excludes the BENCHMARK tier by name (the
+`test/src/phaser_tests.cpp`; AutoWah's 40-test battery (7 suites in
+autowah_tests.cpp + AutoWahSkewedFaces in effect_ui_scale_tests.cpp) lives
+in `test/src/autowah_tests.cpp`. CI excludes the BENCHMARK tier by name (the
 `dsp-ci.yml` EXCL pattern — `script/test-dsp.sh` `BENCHMARK_TESTS` is the
 single source of truth), so bench ceilings never redden the PR gate.
 UI testbed: `xvfb-run` + `UiTestbed --selftest` / `TileShot --dump

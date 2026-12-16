@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Presets & persistence"
-description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato and phaser branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
+description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser and autowah branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-15T23:48:46.680Z" }
+generated: { by: "unknown", at: "2026-12-16T05:45:50.909Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-15T23:48:46.680Z
+    at: 2026-12-16T05:45:50.909Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -39,6 +39,8 @@ sources:
     resource: repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset
   - id: openwiki-source-f1a3664be5a7f8171ca3069a
     resource: repo://test/src/amptremolo_tests.cpp
+  - id: openwiki-source-37f583635eda0eb65c024f6e
+    resource: repo://test/src/autowah_tests.cpp
   - id: openwiki-source-09037f2fb6effc007cf36946
     resource: repo://test/src/factory_preset_tests.cpp
   - id: openwiki-source-9ba8f568287a9cb8a62e409d
@@ -193,11 +195,13 @@ stay intact underneath for the re-enable decision.
 "Default" whose values byte-exactly equal the fresh-insert ChainBlock
 NSDMI** — one click returns the block to its exact fresh state. Applying
 presets never writes to the store (only save/rename/delete do); the row is
-a pure launcher entry like any other. Verified inventory: **15 selector-
+a pure launcher entry like any other. Verified inventory: **16 selector-
 carrying kinds, all Default-backed, zero naming exceptions** — rackreverb,
 studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay,
 juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb,
-studioChorus.
+studioChorus, autowah (the autowah Default row carries the post-ruling
+fresh-insert face: autowahMode = 2 Quack, the 2026-12-15 audition ruling —
+the row stayed byte-exact to the NSDMI when the default moved).
 
 **The renames** (values unchanged unless noted; NSDMI re-verified per kind):
 "Factory" → "Default" for rackDelay, ampTremolo, bbdDelay, juneChorus,
@@ -208,7 +212,9 @@ row diverged from NSDMI (wow 0.15→0.25, treble 0.6→0.5; measured
 Default-vs-Vintage pairwise 1.55224, no retune needed).
 
 **Rows added by the wave**: vibrato, phaser (Default + six characters,
-round-trips assert 7 rows), oceanReverb (Default 11 keys + six curated),
+round-trips assert 7 rows), autowah (Default + five characters, round-trip
+asserts 6 rows; every row carries all 8 kind params with autowahMode FIRST
++ autowahDirection SECOND), oceanReverb (Default 11 keys + six curated),
 springReverb (Default 12 keys + five), rackReverb (Default 18 keys + five
 curated), studioreverb (a single Default row, 13 keys, built with the same
 `srverbVoice0Mod*01()` forwarders the NSDMI seeds from — this REPAIRED the
@@ -383,6 +389,27 @@ Vibrato joined the per-kind preset layer the same wave it joined the enum
   finite+audible renders with pairwise distinctness (measured ≥ 1.15 nrmsd
   vs the 0.10 gate), plus a capture→store→load `PresetStore` round-trip.
 
+## Per-kind UI presets — the autowah branch (2026-12-15)
+
+AutoWah joins the per-kind preset layer with the kind itself (the wave's
+closeout): `presetCapture` captures all 8 kind params with `autowahMode`
+FIRST + `autowahDirection` SECOND (the positional-packer order); the factory
+table ships six rows (Default + Funk Swell/Talker/Deep Dive/Static Quack/
+Cathedral Bloom — the Default row == the fresh-insert NSDMI with the Quack
+default, see the Default-row law above); the preset-bar reveal rides the
+second chain's list. The strip's header also carries the Up|Down direction
+`CycleToggle` (the StudioComp latency recipe), which joins the
+`layoutStripKnobs` preset-bar SHIFT list — the bar moves right by the
+cycle's `preferredWidth() + 6` (the one content-sized entry) so the cycle
+sits between the mode button and Presets (the autowah6 overlap fix, pinned
+by bounding-box intersection expects). User presets land in
+`autowahPresets.json` via `t3k::presets::Store`. Law tests:
+`test/src/autowah_tests.cpp` `FactoryPresetsApplyAndRender` /
+`PresetStoreRoundTrip` duplicate the rows verbatim (private copies, the
+file-static-table convention) and apply through real `setBlockParam` at
+100% wet; UiTestbed pins `AutoWahStripShowsPresetBar` + the direction-cycle
+selftest. Engine/system detail: [autowah](autowah.md).
+
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
 `refreshModeLine` (`NodeView.cpp` — anchors move with kind additions,
@@ -391,9 +418,10 @@ per-kind mode-line/knob branches (juneChorus, bbdChorus, vibrato, uniMod,
 tapeEcho, bbdDelay), the second holds the reverb-family-style list that
 reveals the preset bar — the list as shipped: retroreverb, studioreverb,
 rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod,
-vibrato, **phaser**, **rackDelay** (phaser + rackDelay joined in the
-2026-12-15 Default-row wave). The four preset buttons are hidden by
-default (no-leak rule) and only a reveal branch shows them.
+vibrato, phaser, rackDelay, **autowah** (phaser + rackDelay joined in the
+2026-12-15 Default-row wave; autowah joined with the kind itself). The four
+preset buttons are hidden by default (no-leak rule) and only a reveal branch
+shows them.
 
 **The squash law (the bug class this closes):** a kind-branch reveal placed
 in the FIRST chain was historically squashed by the final `else` of the
@@ -405,8 +433,11 @@ tapeEcho does). UiTestbed pins prove the repaired state
 locate by test name): oceanReverb `:5837`, ampTremolo `:5924`, juneChorus
 `:5985`, bbdChorus `:6031`, vibrato `:6074` (the no-header-toggles kind
 has no clearance assertion), phaser `:6108` (added in the phaser wave),
-tapeEcho `:6143`, bbdDelay `:6196` — EIGHT pins, each proven to FAIL
-pre-fix.
+tapeEcho `:6143`, bbdDelay `:6196`, autowah `AutoWahStripShowsPresetBar`
+(added with the kind, 2026-12-15) — NINE pins, each proven to FAIL
+pre-fix. The autowah strip ALSO carries the direction CycleToggle, pinned
+by a second selftest (help/a11y/identity writes + the cycle-vs-Presets
+overlap regression).
 
 **Sibling repairs shipped in the same wave:** the juneChorus, bbdChorus,
 and bbdDelay preset bars were restored with their `layoutStripKnobs`

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:928002a28582ed416fdc2b58e6dc294a513d9ef1a289aa35087fa3f8e235a31e",
+  "claims": [
+    {
+      "id": "claim_d583b4bed4bd4234ae2300f667148f81",
+      "statement": "AutoWah's envelope->cutoff position uses a LOG drive law pos = clamp01(kAwSensLogGain * ln(1 + env * kAwSensDrive * sens)) with kAwSensDrive = 52.0 and kAwSensLogGain = 0.40 -- the pair is the law; it replaced the original linear 3.0 drive whose measured dead zone left quiet playing levels under a quarter-octave sweep.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/autowah/AutoWah.h#L217-L244",
+          "version": "repo-lines-v1:sha256:7ec6ce34f9b2d24eb6f6c513d4a3d64e1936c430314253e0ea2bcecbb664e6ee:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmYmVmNGE5OWQ2ODU0ZjgyYjNkYWMxZDljZWViMTFiZmU2MjAxMmQ1Zjg2NTIyYzM2YjJjZjJjNmUyMjA0MGUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU1MjUwOTA2MWRmZjA4YjFhYmIxZGQ2MzU5MGU5MzVkMDc1YTEyYjUwMTZhMjBmNTJkN2M3Y2U2ODhkYzkwZmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFiMDRmY2FhODY2ZDA1Nzc0M2NkNWNhYjQ0ZGRmMWMzMmYxNzVmMjQ2ZWZjYzI0NmEzNDMwZWU1MmM0YzUwYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc3N2JiM2JiOGUyNjJmMTkxNjZjMDhlMzFkN2Y0NDk0NWM2M2MzZDY4OGE4ZmEyYmM3YmI2Y2JlNzU1ZmEzNjIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_75e830cb7aea40aba4218b522f6926a3",
+      "statement": "The detector chain order is fixed: raw mono channel average -> 150 Hz one-pole feedforward high-pass (kAwDetectorHpHz, coefficient built in prepare) -> rectify -> attack/release envelope, so low strings cannot over-trigger the sweep.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/autowah/AutoWah.h#L246-L251",
+          "version": "repo-lines-v1:sha256:2da343e117f7fc309aca8892490e6f6c720c50a1460c4eb576734eabede54ccd:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDAxYTYyMGIyZjhhN2E1YjE5ZmI1NDJlMGVlZTBhMzk2NGYzNzFjNmUzMDY5NmM3NzE1NjhlYzQ4MzJiNDVmMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDA3M2RhMTBlNDM3NmU5NTQ0NTJjNzBhMWNmNzU5NjhhZDJiZjRmYWFmN2U3NjUxNzQzNzFlMWY3MWM0ZjE4NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZmY2RkMDgzZWUwMjg0Y2FhMmJlZjIwMTJhYmE3NWQxZDJmYzIxMGU1M2QxYWJlYzBlNjUxYTA5YzAzYTMxNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjZiMjMwOTIyZTg0OTYyYjljYmY1MTdlNmMxMDExNzE0M2U5OTQ0MjhiMDYwZWYxMjNhMjQ4MWE4N2ZjMjNhOCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/autowah/AutoWah.cpp#L307-L312",
+          "version": "repo-lines-v1:sha256:b9f3098fd0d2a7de0079702b4112b8fc5022b1d589f25c510eda4ad0df0e6aef:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDljNjNhMzliYzQyYzA1NDMwNGVkMzg0NzFhZTE1ZGY3MDhmZjM3MTQ2M2YxMjIyYzgzOTU4NTUyNTJiYjExZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGU4ZDczNTU1MTZjZjk2MDcwZTlhOTVhNDNlNjJkZGI2NzkxYzU3NDM5YTA1OWExZWIzNzljMzNiNzY0YWIwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDMyODcwMTJiNTk0NjA0NThmMDhmMDE2YTk1ODJjMzkwOWMyNTk2ZmZlMDU5N2ViZDNiMzcyYTQ5NGU0YjE0NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTI5MDgyYTMzODU2YWYyYTYyMTIzNWYzNzA3MjE5ODRlMDNlZmUzNjRlMmMxMWIwYjAwZmJjNTcyZjUyYWRmMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c80199fe1aa4a4b926f7469a94a427e",
+      "statement": "The output stage drives the per-mode wet makeup INTO the clipper -- out = kWetGain * smoothMakeup_ * tanh(kAwTanhMakeup * tap) with kAwTanhMakeup = 1.6 -- because the literal tanh-then-x1.6 order was measured to break the -1 dBFS knob-grid ceiling (house law precedence recorded in-source).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/autowah/AutoWah.cpp#L222-L236",
+          "version": "repo-lines-v1:sha256:095e49937b865072809afcff70082ed8343b7fe0203d8c431411c191d5b1a9d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg3Y2VhNzg5YjZlNDMxYzg0YzBkMGMzMjM4NmMyY2Q5NzA2ODhhMzUwOTIxYTMyYTgxZjVmMGQ3YjFhMjdiNmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZkMjI4ODNjNmVhNzI1OTgxZjVmODU4YzcwY2U3ODQxMTFhNDk0YjQ5YTI3M2NmMGE1ZDgxMjRlMDI4MTFkNjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVhMDg3MDNkMmIwYzZjZWM3ZWUxZjcyMTlhYmRjYWY2YzdhYzMyOGUwNWJkZDEwNDhmMjFlOGMwYmQxOTgzNzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQ3ZWQ5OTRmODViNDA3MTFlOWRkMGM3NGMxNjQ2NjJjN2QwNzRkMThmZTliNjkxMTY1ZTJmZTZjMjE2ZDRkMTQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_05ec583e5e26417697332637df85bdef",
+      "statement": "The fresh-insert default mode is Quack (AutoWah::Params NSDMI mode = kQuack, mirrored across every default carrier in one pass), while the mode INTS are the append-only save contract and never move -- Vowel stays 0.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1202-L1202",
+          "version": "repo-lines-v1:sha256:04f36b316ace84e56701602fcc857dc076832ad9820c46673709e833f946507f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRmMzZiMzE2YWNlODRlNTY3MDE2MDJmY2M4NTdkYzA3NjgzMmFkOTgyMGM0NjY3MzcwOWU4MzNmOTQ2NTA3ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDRmMzZiMzE2YWNlODRlNTY3MDE2MDJmY2M4NTdkYzA3NjgzMmFkOTgyMGM0NjY3MzcwOWU4MzNmOTQ2NTA3ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjRlODhhM2QwY2JlMWJiMDY3MGY0NDVjODg0M2Q2Y2E5NTQ2Mjc5ZmE3YWY1YjQ2ZDY3YjIzNDNhMGYwNDQ4ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGNjYjQ5MGJiMjM0YWEyOWViYjdjZDA1NzUxZmYwZDMwOTk3ODcxNzI5NTkyMzU2NGNlYWRkZDk2NjJmNjA2MSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/autowah/AutoWah.h#L158-L169",
+          "version": "repo-lines-v1:sha256:9176d88e18e3b8e6955c9c43a1906b5b2f1e9849bff6ae3a50d01afbd08354c1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMzZWFkMTcyMGJmNmFlMzM5ZjQ4MTU4ZThiMzNiNjBmYTQwMDdlYmNhNjgzYjQ1ZjUzNTgyMmZmODFmNGI1NTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI4ZTY0OTYzZmY5ZjA0YjU2MzlmOWVmNjhhMmRhYTZkNjljNGJlMjkxZGMzOTMwY2JiYmRlYjA0YjE5ZTY4ZGEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzYjQ4MzM4ZTc1YjY1YjI3ZDRkN2Q5ZGQ0NjBlNGZjNmE2OGU2Nzc4MDg4MzFjNDg3YTU5ZjY2ZjBmNTFiMWIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_04aac060738c4cc8b2970a5cb3f98067",
+      "statement": "AutoWah is on addEffectBlock's fully-wet kinds list: a fresh block starts at mix 1.0 (100% wet), superseding an earlier same-day 85% ruling; the engine itself stays wet-only (no internal Mix param).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L440-L457",
+          "version": "repo-lines-v1:sha256:ca5dcff2a5a0e63b6f213370fed41f41a57e0f35b3439ae1a850089c0e2ec5e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4YzRlNjFiNmE4MjZjYWIwYTc0MzRmY2JkMmQyMTlmMzRjMDRlZWRiYmI0Mzg4NzBhMGE4NWQxMTE2MWZkYTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkMGIzMzkwZjgwNWIwM2ZlYzNmOTMyODdjMzUzYTQyZTc5YTNiM2Q1NzlkZTcxMDkwNzBiZjA0MGIzN2I1M2YiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1ZjExMThlZmRhNThjOWYzNjMwNzZjN2I2MDg5ODQ3ODg4NDgwZWQxOWI4MjhkNWJiNjIzM2RhZGY4NjFmYTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjkwMDc3OTRlODhhNzQ0ZDNmY2YxZWU2NDBhNTE0MGVlMDNjZmY5YzIyYjZiNTQzNmY3YjFiOGNhZWU1NmM5ODMifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_fb1213ec99fe4c56a5b0d5ff64d87fe1",
+      "statement": "AutoWah joins the preset-bar shift list: the header row shifts the preset bar right by the direction CycleToggle's own preferredWidth() + 6 (the one content-sized entry among fixed 44-px slots), so the Up|Down cycle sits between the mode button and Presets without overlap -- without the shift the cycle landed on the Presets button (the autowah6 overlap bug).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3515-L3523",
+          "version": "repo-lines-v1:sha256:b98ccab83444516beddb5a1f065b4f70d70daa52148c3f0a6f35c246cf8d03e4:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGNmMTQzMDQxNDY0YjkzMTIwNDBjNWYxMWE5NTI0MWUyZTllNmU5OGE5Y2ZjODA1YWIxODQ2ZmRiMTk0MDUzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDFiZmI3YmIyOWNlZmUwNGE2MWFiMjIyNjhkOTdjNDQzN2ZmNTQ4YjhhYjcyOGU2Y2NhZTMxNTdjOGNiNzkwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODE1ZGFlNTU2Njc0YjQxMTA0NzViZjI5ODFjOTZjZjI1YjQ4NjBmZGE3MGZlODEyYzVjYTQwZGE1M2ZlODI3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWEyODg2YTA4MzZmZDY3ZTNhYTNiZTZiYzZmMmVmYmFjNTdjZDA4NWIzNjk3NmUzMTM1ZWE3NjQ2NTgxYjFiMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_6844d0f673f4418d81d27d898da4f0ad",
+      "statement": "The engine's cold member seeds stay on the Vowel face (mode_ = kVowel) even though the Params default is kQuack: a kQuack cold seed would turn the first setParams(mode=0) into a live mode edge, breaking the mode-0 bit-identity contract; setParams always precedes process on every real path.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/autowah/AutoWah.h#L326-L334",
+          "version": "repo-lines-v1:sha256:52dc932ffd96e382267aee38066fe1cd27daf589ad65e696fcbeb4e4455d409d:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmVmMDgwYzc5ODcwMDE1OGFkOTc3NDQyOGJmYjhmOTI1MjYxZDI4MTIwNTFkYmMyNGJkMzg3ZDQ0ZDM4ZDA4OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTVkNjg0MmZhZjIxNTFmMzQ5ZjdlYzBkNjkxYjljMTAzZjIzZTA2ZDExY2IyMzEzYzdhNmVkZTgzOWZmMTI0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTFlMjBlODI5NWUwYTQ4YjM5ZGIzNWE2YzhmOWI0ZDA1OTlmYWU5MTFlYmYzMDk5MDRiOGE4YTllNTlkMWNiOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmFmMzZhOWFmYzQ5YjJkNTMwN2JjMWJiZjRkMGNiNTdmZjIxNDZiMDE3OTJjYWQ3ZGRlMzNmODY4ZGM3YzRiMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_393ab4012a93498db1dba3c779eb407c",
+      "statement": "presetFactoryTable(\"autowah\") ships six rows (Default + Funk Swell/Talker/Deep Dive/Static Quack/Cathedral Bloom), all carrying all 8 kind params with autowahMode FIRST and autowahDirection SECOND; the Default row is byte-exact to the fresh-insert NSDMI (the Default-row law).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5736-L5748",
+          "version": "repo-lines-v1:sha256:33cd9085535fa335396e29b0cc281ba0ee46d177d0f70acfc4bf548d5457e854:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1YWQyMzQ2ZWFlZGQ1ZmJhMTJmODIxMjZmMjdkOWM4MzI2YzBhZjlkZDE2OGE3N2E3OGE4OTUzNTY4MmMxYzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUyY2NiNzRhZjA0N2M3Y2ZhZmJiMDIwNzU5NDAxNzA4NTc3YzBiOTYyNjFmMWE4NjUxNzc2NTk0NWEzOTUwNTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBmZjU1OGMyMGQwMzRlODRjNjNmOTNhNzVlZjBlNjFkM2Q3MzIyYmZlZmQ3MjNjNzJmMzdkYmYwODlkODMzYzAifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-16T05:45:50.909Z"
+  }
+}
