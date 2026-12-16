@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:5aaafe0576703e9a0cbf57c6243ac52a05100adfe7092fc15ecf37caa084130c",
+  "pageVersion": "sha256:ddb7425251fabcdadee7d9a868d3da3bb60d088b75889706b3dc2b2e2b4335db",
   "claims": [
     {
       "id": "claim_b8406c94345047a6b7e5c6c18fc5967c",
-      "statement": "BudgetConvolverCost gates (BENCHMARK tier, opt-in 2026-12-05 via script/test-dsp.sh BENCHMARK_TESTS, cap registration at :121): FlatPerBlockCostLongKernel measures a ~39 s stretched kernel @ 48 kHz (1.87M taps, M≈228 segments, K=ceil(M/32)) at block sizes 64/128/256 against caps max < 18000 µs / avg ≤ 2000 µs (policy 2026-12-05: Debug-calibrated worst ×2 — original 1.0 ms/75 µs caps were hardware-calibrated at a651e48 Release-only and flaked in Debug where max ~8.6 ms/avg ~836 µs; Release still measures max ~691 µs/avg ~48 µs so order-of-magnitude regressions are caught in both configs).",
+      "statement": "BudgetConvolverCost gates (BENCHMARK tier, opt-in 2026-12-05 via script/test-dsp.sh BENCHMARK_TESTS, cap registration at :127): FlatPerBlockCostLongKernel measures a ~39 s stretched kernel @ 48 kHz (1.87M taps, M≈228 segments, K=ceil(M/32)) at block sizes 64/128/256 against caps max < 18000 µs / avg ≤ 2000 µs (policy 2026-12-05: Debug-calibrated worst ×2 — original 1.0 ms/75 µs caps were hardware-calibrated at a651e48 Release-only and flaked in Debug where max ~8.6 ms/avg ~836 µs; Release still measures max ~691 µs/avg ~48 µs so order-of-magnitude regressions are caught in both configs).",
       "evidence": [
         {
-          "resource": "repo://script/test-dsp.sh",
-          "version": "repo-file-v1:sha256:d85d43b5ac771a360d62f83f9532591ec8c6f4f5a8dc9f61321d069d0041e29c"
+          "resource": "repo://script/test-dsp.sh#L102-L131",
+          "version": "repo-lines-v1:sha256:9b3d53cb0960ac5661b200acd142989cfb46dcdeda9b8412574dc1179a28ea98:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2NjMwNjM2MzI3MDRjNjViMjUxMjcyMzE3ZWRkMWM4MmUyMTM3OTVjOGE1OWFlN2ExY2QwNzkyZTM5ZTc4MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZmNhODllMzk3NzE5MzU1NTVmNzMyZjMwYzkxN2FlOWNhMDJhMjRlNTQ1NTUyOTYzNzk2YzExODRmMjI5ZTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMTUxYThlOTMwNTQ2ZmU4YmQ0YTExMTcxMWU0YTAxMDUyZWFmYzhkZTViNTM5ODM4OTFiYzY1ODEzZDE0OTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkNTMwNDUyZmQ4ODY1ZjA2YWU3NTkxOTVkYWFhOTY3ZGIwMDZkZDRkZjM0YzliZjA0NzkxN2IxZTg3Nzk1NmIifQ"
         }
       ]
     },
@@ -38,11 +38,11 @@
     },
     {
       "id": "claim_10be114328ac4f408cdd32e5e7732fd2",
-      "statement": "IR-is-ground-truth: ProcessorModelLoader derives the input channel count from the ACTUAL IR file as loaded (reader->numChannels, ProcessorModelLoader.cpp:369-375 and :1089) — the .meta sidecar is metadata only (2026-11-24 fix); NAM model JSON is read for shape detection (nam::a2::is_a2_shape, :142) and metadata.gear_type for the UI glyph (:189-196) but never overrides what the audio file contains.",
+      "statement": "IR-is-ground-truth: ProcessorModelLoader derives the input channel count from the ACTUAL IR file as loaded (reader->numChannels, ProcessorModelLoader.cpp:434-440 and :1221) — the .meta sidecar is metadata only (2026-11-24 fix); NAM model JSON is read for shape detection (nam::a2::is_a2_shape, :142) and metadata.gear_type for the UI glyph (:197-208) but never overrides what the audio file contains.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorModelLoader.cpp",
-          "version": "repo-file-v1:sha256:438d1727cf0e8cf961ddb641389e60c9b795051bc2bdc10e281452f6cd29e50b"
+          "version": "repo-file-v1:sha256:e71457421fdde9c481f54ffb9dc63f15e1eafd6331b0f7c66eaa72d76aef409b"
         }
       ]
     },
@@ -66,11 +66,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/conv/BudgetConvolver.h",
-          "version": "repo-file-v1:sha256:5d733abea7de381f27579122a2f4bf896aafe8cf3d14ba5261a894a4b26c3094"
+          "version": "repo-file-v1:sha256:9db85ff61fdda15acf4662c3445c948c0e97cdc031233e4c5bafecfd668cb6a1"
         },
         {
           "resource": "repo://plugin/src/effects/conv/BudgetConvolver.cpp",
-          "version": "repo-file-v1:sha256:0abde4ab2d966396bb638e14913c274bbe114a35fa7988bd5257b4058f853d21"
+          "version": "repo-file-v1:sha256:94745cfdd727fc685950d51a9f5732608496e3193baca8f643838b27e6407ec3"
         }
       ]
     },
@@ -117,10 +117,62 @@
           "version": "repo-file-v1:sha256:a055ccda6a7396876eb87802d5f286b334bdc8432b7b3dbb74a935b3f26c5764"
         }
       ]
+    },
+    {
+      "id": "claim_bfc1856ae6e84aea9527bcb1829a29bc",
+      "statement": "BudgetConvolver runs a true packed real-FFT route (commits b86a656f/373f628c, 2026-12-16): forwardRealToPacked packs kFrame=8192 reals into complex z[n]=x[2n]+i·x[2n+1] (upper half zero) and runs a juce::dsp::FFT order-13 complex-8192 core (fft_ order 13, not the cloaked real-only 16384), then unpacks via a one-shot 8193-entry twiddle table (r2cTwiddle_, +64 KB/instance) into the SAME kPacked=16385-float product layout; inversePackedToReal is the exact reverse. convolveAccumulate, storage (seg_/ring_/acc), schedule, and OLA are unchanged by the route, and per-call stack allocation is eliminated (the old JUCE cloak alloca'd ~128 KB per transform).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/conv/BudgetConvolver.h#L73-L137",
+          "version": "repo-lines-v1:sha256:162877342d64b07f268520eeefb4978a5e6f5ec23a7b8d0b7273ec1940ce1f67:eyJzZWxlY3RlZExpbmVDb3VudCI6NjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhYjk2YjY4ZTRhMzE1OWQwYzc5MjQ0YTU5ZDdlZWVlMTU3ZjQyODY4NDA2M2JiMDhlY2UzMWMzMmE0OThkOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkzYzhhZWQyNjg3ODEwMzA0NWJmOTQ1ZWVjZDM4NjQ5MTYzMTQ2ZDQyYmVhMmViMzIxMmVmMzNlOTA1Zjc4ODQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE5NTM5NWZiN2U3YWQxM2ZkYzlkNmY3MzQ2MGE0ZWE2ZjhlNWM3Yjg1OGM5YWQ0YjlkNTFkZTEwN2QyODU0ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlMTg5YzIzNzQ3ZmJiMDliY2Q2NzdjZjVmOTgzOGYyODRkOWExNjRjN2E5MDdmNjdmNDNlZjIzZWU1NmRiM2IifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/conv/BudgetConvolver.cpp#L102-L183",
+          "version": "repo-lines-v1:sha256:c78c398c089ecc6729658f86e394b8767ed83b7c8a44be99e5118fd36ab857df:eyJzZWxlY3RlZExpbmVDb3VudCI6ODIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVkNTk2ODUxMjZhYTk3ZDMzZmUzMmJhOTdiMThhNWJiZDE4MWI0OTA3YWU1M2Q5ZjU0MDNjMGNjYWIxYzU5YzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NzU4ODdmNTNkMmFkNmFiMjRhMzMwZGFjNjU3NmMyYWQwNjI4ZmI1YjEzODNjNTY0ZGU5ODlkMzI1YmM0YjciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU0OWMzN2RlYmYzNzRmYzIxNTU3NGFmODVkZGRkOTlhZTY3NTZmMGY5MGRkM2FmNDVlYzlkOTE0ODQ0ODU3ZmMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzMzJjZGVlZmIyNmMxZDg3Yjg5NjE1Mzg4MzdhMTEyYTRjOTJjOTA2NDc5OTVhOWYzZTE3MjIzNzc3N2I1YmYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_0e7258e9a9a349cdb0b04bc6e78e44ea",
+      "statement": "ConvDigestPin (test/src/conv_digest_pin_tests.cpp, commit b86a656f) is a permanent render-digest suite pinning BOTH IR consumers: 14 FNV-1a 64-bit digests over raw float bits (house pattern from rack_reverb_tests.cpp) — ConvolutionReverb ×8 (long 285600 stereo default+mod1, medium 71453, mono feed, short 24000, silence/DC/impulse edges) and IRCabinet ×6 — recorded on the pre-r2c engine c80f4455 and re-recorded as IDENTITY under 373f628c (all 14 bit-identical; the packed-route spectrum delta max rel ~8.4e-6 rounds back through the untouched product+inverse stage). The digests are engine-selection scoped: JUCE picks the FFT backend at runtime, so the hashes are valid on the pin machine's FFTFallback resolution.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/conv_digest_pin_tests.cpp",
+          "version": "repo-file-v1:sha256:e6f3c8570c5a5a4bafb84f36e91f74a9a0cca39baf4580a81585a5df07a85818"
+        }
+      ]
+    },
+    {
+      "id": "claim_c9042cd065be48618b62274112ed8a11",
+      "statement": "BudgetConvolver's cost profile is bursty, not per-call: transforms fire only at frame boundaries — one FWD in pushFrame and one INV in materialiseBlock per 8192-sample frame (per 64 calls at block 128, ×2 channels) — while IR-segment spectra are precomputed ONCE at construction (forwardRealToPacked per segment m for each channel). Measured 2026-12-16: per-call median 0.040 µs vs mean 11.1 µs tail-only; of that mean, FWD transforms 42.5%, INV+materialise 44.3%, convolveAccumulate products 8.5%, helpers/copies 2.2%. Consequence: memory-traffic optimizations on the product stage are sub-threshold by share alone.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/BudgetConvolver.cpp#L187-L291",
+          "version": "repo-lines-v1:sha256:5466fed0806a4c11418b7aa2072d43c64edf9a079ee421c7fd94da5620849bbc:eyJzZWxlY3RlZExpbmVDb3VudCI6MTA1LCJmaXJzdFNlbGVjdGVkTGluZUhhc2giOiJkNDk2MGExMDBmMWI5MGU4ZDA5ODYxZWRjODE1ZmQwMzE5MTY1YzY4MGRhYThjOGEwYTdmMzA4Yzg4MTA2MTY0IiwibGFzdFNlbGVjdGVkTGluZUhhc2giOiI1ZmMyZjAxYjUxNTU3OTBlYTRkMDcyMDU4Y2UxNDNkZmE4ODYzOTc4NWJmYzQyMzYwMzg4MGIxM2JkOGQzMmUxIiwicHJlY2VkaW5nQ29udGV4dExpbmVDb3VudCI6MywicHJlY2VkaW5nQ29udGV4dEhhc2giOiJlMzMyY2RlZWZiMjZjMWQ4N2I4OTYxNTM4ODM3YTExMmE0YzkyYzkwNjQ3OTk1YTlmM2UxNzIyMzc3NzdiNWJmIiwiZm9sbG93aW5nQ29udGV4dExpbmVDb3VudCI6MywiZm9sbG93aW5nQ29udGV4dEhhc2giOiI0ZjQxNTczNDRjYzQyNzM5MzhkZDkyZDA3N2E5YTVhNjllZWY1NGFiYzBjMzMyMGE0NGFjMTk4YTZkYzkyZDgxIn0"
+        },
+        {
+          "resource": "repo://plugin/src/effects/conv/BudgetConvolver.cpp#L71-L100",
+          "version": "repo-lines-v1:sha256:16483a0598ff35bbd59e7c8e7f227ce67b892ee836e5d5f9dee3215db370605b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU5ZjI0ZThlZmJmODg1MzY2NmQ1ZTJkOTRkOTNjZGRiMTNiZmYzZDY1MGY5MDZjMjhiOTUwZDNmNDc0MmZmYzMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkMWYxYWQ4MmJmZGRkZTNhY2RhNWM1YjdlY2Y4N2U0NWU2Y2QxYTdmYTZjZTFjNjY0ZDkzYTRhYjJkZDVkYzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMwM2Q4ZWYwZGJhYzU2ODk0ZWMzNjFiODMwZDE3ZmE4NmI4OWNiZTBlYTczYTNlY2QyMzU4OTRiNTRmZmQ4MjAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI5NTkxODIwYTkxOTMxYTMwMzgwYjYyNDg0YzI1ZjNiYjc4OTA0ZDcyN2I1YWE0YjlmNmNlNTc4NzJmYjE0ZTIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d8cd2617e4d74c518cc57def56e1a89d",
+      "statement": "The mono double-kernel waste (5.61 µs = 50% of the 5.95 s tail, measured 2026-12-16) is deferred, not fixed: one ConvolutionReverb State serves both 1-channel and 2-channel feeds with no width-rebuild trigger (state (re)builds at ConvolutionReverb.cpp:641-643/:702-703; engine feeds at :843/:984-985), so a mono-feed skip would defer-forever and corrupt the first stereo feed; fixing it needs a State width-rebuild design.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp#L639-L645",
+          "version": "repo-lines-v1:sha256:f6f115237e8f9a422f826b8f4d074b3845a9f5b92a818d3ab230afc421aa8733:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWU3ZjMxMTE0ZmQ4NDU3OWE0MWYwYjk5ZTdmZTNlMmI5YjQwODI5NmZiMjMyYTYwYzczMzZjNWFkOGM5MWY4NSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTdhMTk1N2RmMWIyYzRlOWQyYTlhZDgwYTk0NGM5Y2FhODgzZDhmMDgyNGM1MDkwOTY4M2RjYTkxYmRlMzg0NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMWIyMmEwZTRmY2ZlZjkzYjA1YWJhZDQ5OWFkOTYxNzEzM2I3YTliNzYwMmY2NmQwODk0ZmJhYmEzOWQ4NmViOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjc5ZjFjOWJiMDYzZDNkOWQwZWM4YTZkZWEyNjdjYWNhNDBkOWUzOGY5ZWYxODEwMjNhN2Q1MDgwNjBiNmQ4NyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/conv/ConvolutionReverb.cpp#L700-L705",
+          "version": "repo-lines-v1:sha256:896cadfda33e6a827f263835508727a66ce4d7494fe157ad9d378e5be27d060f:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDAwYThjM2JiNGIxZTU2YWVmMWQ0NTkyNGNjOWQxMTliZjJiNWZmYjg1NzBjZjFhZmI4YTI5MGY4ZmUzY2VkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2JjYWQxOGFkYTdlM2ZkNGEwYzg3N2VkZGUwNTEyODcyMTM4YjBiY2JjNWMxZmJkYThjMWY1OGI0M2IyZDcwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzJmNzMwZDk4MmRjOGIyMWRlNzA1MTVhMDA5N2E0YzA1MGRkMmU0MThkYTkwNGY5Y2E0Yzg0NzU1NDAzODE0NCJ9"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-16T18:08:53.110Z"
   }
 }
