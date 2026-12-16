@@ -5,6 +5,10 @@
 #include <cstdint>
 #include <vector>
 
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
+
 #include "DspUtils.h"   // cubicHermite (HF-lossless read) + MultiSineLFO (mode-smear)
 #include "SustainBandLimiter.h"
 
@@ -451,16 +455,20 @@ public:
                 // gb-local variant measurably drifted; see the bitnull-codegen memory).
                 if (susLimSlot_[b] == 0 || frozen_)
                 {
+                    // in-loop damping is unnecessary per band (the band IS the
+                    // spectral slice); just the decay gain + densifier APs.
+#if defined(__SSE2__)
+                    densifySlot0Sse2 (b, x);
+#else
                     for (int l = 0; l < kLines; ++l)
                     {
-                        // in-loop damping is unnecessary per band (the band IS the
-                        // spectral slice); just the decay gain + densifier APs.
                         float v = x[l] * g_[b];
                         v = allpass (b, l, 0, v);
                         v = allpass (b, l, 1, v);
                         if (kAllpassDelays[b][2] != 0) v = allpass (b, l, 2, v);
                         writeLine (b, l, v);
                     }
+#endif
                 }
                 else
                 {
@@ -609,6 +617,58 @@ private:
         bufr[static_cast<size_t> (w)] = v + k * y;
         return y;
     }
+
+#if defined(__SSE2__)
+    // Densifier SoA (WAVE 5): the 8 lines of a band are INDEPENDENT chains in
+    // the slot-0 path (per-line ring state only; apClock_ is read-only here and
+    // x[] is fully computed before this loop), so they run as two 4-wide groups
+    // with packed SSE2 FP. Per-lane IEEE-identical by construction: mulps /
+    // subps / addps are the per-lane mulss / subss / addss, the op order per
+    // lane is unchanged (d - k*v, then v + k*y), and the repo has no fast-math,
+    // so no contraction or reassociation can differ from the scalar loop.
+    // Loads/stores stay scalar gather/scatter because every line's apLen_ /
+    // apMask_ pow-2 cap differs (alen = base*rr*(1 + 0.13*l), prepare()) — an
+    // interleaved apBuf_ layout would need the same per-lane indices anyway,
+    // so the member layout is deliberately UNCHANGED (bit-null codegen law).
+    // The susLim branch keeps its own scalar loop verbatim (inactive at
+    // defaults; its mag accumulator must stay in l0..l7 order regardless).
+    void densifySlot0Sse2 (int b, const float* x)
+    {
+        const __m128 g4 = _mm_set1_ps (g_[b]);
+        const __m128 k4 = _mm_set1_ps (apCoeff_[b]);
+        const std::uint32_t clk = apClock_;
+        const bool third = kAllpassDelays[b][2] != 0;
+        for (int half = 0; half < 2; ++half)
+        {
+            const int l0 = half * 4;
+            __m128 v = _mm_mul_ps (_mm_loadu_ps (x + l0), g4);
+            for (int a = 0; a < 3; ++a)
+            {
+                if (a == 2 && !third) break;
+                int   w[4];
+                float dtmp[4];
+                for (int i = 0; i < 4; ++i)
+                {
+                    const int l  = l0 + i;
+                    const int m  = apMask_[b][l][a];
+                    const int wi = static_cast<int> (clk & static_cast<std::uint32_t> (m));
+                    w[i]    = wi;
+                    dtmp[i] = apBuf_[b][l][a][static_cast<size_t> ((wi - apLen_[b][l][a]) & m)];
+                }
+                const __m128 y = _mm_sub_ps (_mm_loadu_ps (dtmp), _mm_mul_ps (k4, v));
+                float wtmp[4];
+                _mm_storeu_ps (wtmp, _mm_add_ps (v, _mm_mul_ps (k4, y)));
+                for (int i = 0; i < 4; ++i)
+                    apBuf_[b][l0 + i][a][static_cast<size_t> (w[i])] = wtmp[i];
+                v = y;
+            }
+            float ytmp[4];
+            _mm_storeu_ps (ytmp, v);
+            for (int i = 0; i < 4; ++i)
+                writeLine (b, l0 + i, ytmp[i]);
+        }
+    }
+#endif
     static void hadamard8 (float* x)
     {
         for (int len = 1; len < 8; len <<= 1)
