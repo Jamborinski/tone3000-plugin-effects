@@ -1167,17 +1167,32 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
         freezeMech && (freezeGateF_ != 1.0f || freezeTarget_);
     if (!gateLoop) {
       for (int i = 0; i < n; ++i) {
-        modeScale_ += (scTarget - modeScale_) * glideA;
-        if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
-          modeScale_ = scTarget;  // settled: the table value, bit-exact
+        // tone3000 (CPU): settled-glide skip. Once modeScale_ == scTarget
+        // BITWISE the one-pole update is the identity -- (scTarget -
+        // modeScale_) == +0.0f, * glideA (positive) = +0.0f, += +0.0f is a
+        // no-op for any modeScale_ != -0.0f (x + +0.0f == x under RNE except
+        // -0.0f), and the snap re-assigns the same value. -0.0f is
+        // unreachable: every kModeInputScale entry is a positive gain (smallest
+        // 0.7688627; Room = 1.0) and the one-pole stays inside the convex
+        // hull of two positive values, so modeScale_ is always positive.
+        // scTarget only moves between blocks (setParams / mode switch); the
+        // per-sample equality check is the simplest exact guard -- during a
+        // glide the one-pole keeps evolving exactly as before.
+        if (modeScale_ != scTarget) {
+          modeScale_ += (scTarget - modeScale_) * glideA;
+          if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
+            modeScale_ = scTarget;  // settled: the table value, bit-exact
+        }
         inScratchL[i] = inLBase[offset + i] * modeScale_;
         inScratchR[i] = srcR[i] * modeScale_;
       }
     } else {
       for (int i = 0; i < n; ++i) {
-        modeScale_ += (scTarget - modeScale_) * glideA;
-        if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
-          modeScale_ = scTarget;
+        if (modeScale_ != scTarget) {  // settled: identity (see above)
+          modeScale_ += (scTarget - modeScale_) * glideA;
+          if (std::fabs(scTarget - modeScale_) <= 1e-7f * scTarget)
+            modeScale_ = scTarget;
+        }
         const float gT = freezeTarget_ ? 0.0f : 1.0f;
         float d = gT - freezeGateF_;
         if (d > gateStep_)
@@ -1310,9 +1325,15 @@ void RackReverb::process(juce::AudioBuffer<float>& buffer) {
     // pass (post-trim, post-fold: it bounds the actual output, width fold
     // included).
     for (int i = 0; i < n; ++i) {
-      modeGain_ += (mgTarget - modeGain_) * glideA;
-      if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
-        modeGain_ = mgTarget;  // settled: the table value, bit-exact
+      // tone3000 (CPU): settled-glide skip, same fixed-point argument as the
+      // pre-scale loop above -- every kModeGain entry is positive (smallest
+      // 0.564417), so modeGain_ is never -0.0f and the settled update is the
+      // identity. postGainBound is DATA-dependent and stays per-sample below.
+      if (modeGain_ != mgTarget) {
+        modeGain_ += (mgTarget - modeGain_) * glideA;
+        if (std::fabs(mgTarget - modeGain_) <= 1e-7f * mgTarget)
+          modeGain_ = mgTarget;  // settled: the table value, bit-exact
+      }
       outL[i] = postGainBound(outL[i] * modeGain_, peakKnee, peakSpan);
       outR[i] = postGainBound(outR[i] * modeGain_, peakKnee, peakSpan);
     }

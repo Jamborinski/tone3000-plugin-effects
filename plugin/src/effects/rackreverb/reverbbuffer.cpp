@@ -905,6 +905,23 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
     // vintage 24k branch keeps its one-pole character: both stay on the
     // one-pole path below, bit-identically.
     const bool hiFiSteep = (internalRate_ > 32000.0) && (hostSampleRate > 48000.0);
+    // tone3000 (Hall/Plate uniqueness pass B): per-comb gain taper (a linear
+    // output-gain ramp 1.0 -> combTaperEnd across the bank). combTaperEnd ==
+    // 1.0 -> flat (taperStep 0, every comb gains 1.0; x * 1.0f == x ->
+    // bit-identical).
+    // tone3000 (CPU): taperGain hoist. taperStep is a pure function of
+    // (combTaperEnd_, numCombs) -- a member and a call parameter, both
+    // invariant for the whole call (setters run between calls) -- and c is
+    // the loop index, so the per-comb gains are loop-invariant. Precompute
+    // the bank once: each entry is the SAME deterministic expression over
+    // the SAME values as the old in-loop computation, hence bit-identical;
+    // the hot loop drops one sub + one mul per comb per sample (the same
+    // bit-steady = free, bit-exact law as the combDampPre_ cache below).
+    const float taperStep = (numCombs > 1)
+        ? (combTaperEnd_ - 1.0f) / static_cast<float>(numCombs - 1) : 0.0f;
+    float taperGainPre[MAX_COMBS];
+    for (int c = 0; c < MAX_COMBS; ++c)
+        taperGainPre[c] = 1.0f + taperStep * static_cast<float>(c);
     for (int i = 0; i < numSamples; ++i)
     {
         const float drvL = leftIn[i] * driveGain_;
@@ -1144,13 +1161,6 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // audibly present on long (hall) combs and gently scaled on short
         // (plate) combs. lfoDepth_ 0 -> lfoPeak 0 (bit-identical).
         const float lfoPeak = (0.08f * static_cast<float>(baseSamp)) * lfoDepth_;
-        // tone3000 (Hall/Plate uniqueness pass B): per-comb gain taper (a linear
-        // output-gain ramp 1.0 -> combTaperEnd across the bank). combTaperEnd ==
-        // 1.0 -> flat (taperStep 0, every comb gains 1.0; x * 1.0f == x ->
-        // bit-identical).
-        const float taperStep = (numCombs > 1)
-            ? (combTaperEnd_ - 1.0f) / static_cast<float>(numCombs - 1) : 0.0f;
-
         // tone3000 (audit C2, Schroeder per-comb damping): scale each comb's
         // in-loop bandpass top corner with its delay length --
         // fc_c = fc_master * (D_min/D_c)^p. The master curve is
@@ -1252,7 +1262,9 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
                 combsL[c].setDelay(dL);
                 combsR[c].setDelay(dR);
             }
-            const float taperGain = 1.0f + taperStep * static_cast<float>(c);
+            // tone3000 (CPU): loop-invariant taper gain, hoisted above the
+            // sample loop (bit-identical -- see the taperGainPre comment).
+            const float taperGain = taperGainPre[c];
             // Audit C2: per-comb damping coefficient, precomputed above only
             // when its inputs changed (see the combDampPre_ comment -- the
             // hot loop must stay at one indexed load per comb).
