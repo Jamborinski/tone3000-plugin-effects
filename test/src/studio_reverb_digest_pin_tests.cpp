@@ -39,6 +39,14 @@
 // precedent: a 44.1 kHz render (rate path), a mono-feed render (the Haas
 // lane path), a Tight-space render (space 0 law), and a width=0 render
 // (mono stereo image). Recorded PRE-CHANGE at the WAVE 0 pin-first commit.
+//
+// Reproducibility scope: the hashes below are recorded on the pin machine's
+// GCC/Release toolchain at the repo's baseline codegen (no -march, no FMA,
+// no fast-math — same scope note as conv_digest_pin_tests.cpp:39-45, minus
+// its FFT-backend clause: StudioReverb picks no numeric backend at runtime).
+// A toolchain or compiler-flag change that alters codegen may legitimately
+// move these rows; such a move goes through the sanctioned re-record
+// protocol above (old->new table + justification), never a silent edit.
 
 #include <gtest/gtest.h>
 
@@ -220,7 +228,7 @@ TEST(StudioReverbDigestPin, EdgeStateVariants) {
 // counter is the only process-shared state; this pins that it never reaches
 // a voice's render, so the digests hold in any test order/filter context).
 TEST(StudioReverbDigestPin, FreshInstanceStabilityAcrossConstructions) {
-  for (const int mode : {0, 15, 24}) {  // AccurateHall, AccurateHall, ReverseRoom
+  for (const int mode : {0, 15, 24}) {  // Plate, Ambience, Reverse Swell
     const VoiceCase c{"stability", mode, 48000.0, 2, nullptr, 0x0ull};
     const DigestResult r1 = renderVoice(c);
     {
