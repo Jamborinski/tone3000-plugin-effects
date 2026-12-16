@@ -303,16 +303,95 @@ public:
             // Freeze mutes input injection so the lossless (g=1.0 when frozen) tank
             // HOLDS the existing tail instead of accumulating live input — the UI
             // freeze contract (matches FDNReverb's inputGain=0 when frozen).
+            // WAVE 2 (CPU campaign): the eight lines run the former per-line
+            // lineRead() chain STAGE-OUTER — read/inject → damping → hf-sustain →
+            // sustain limiter → loop allpasses. The lines are independent from the
+            // read through the loop allpasses (the only shared state is the two
+            // susLim accumulators, summed in line order exactly as the sequential
+            // lineRead calls did), so each line's per-sample FP op sequence is
+            // unchanged and the render stays bit-identical (digest pins gate).
+            // Staging hoists the shared octave coefficients out of the per-line
+            // cascade (5 loads per shelf per sample instead of 40), evaluates the
+            // per-sample gates once instead of eight times, and lets the compiler
+            // schedule the eight independent chains.
             float x[kN];
             const float il = frozen_ ? 0.0f : l, ir = frozen_ ? 0.0f : r;
-            x[0] = lineRead (0, +il, m1);
-            x[1] = lineRead (1, +il, -m1);
-            x[2] = lineRead (2, -il, m1);
-            x[3] = lineRead (3, -il, -m1);
-            x[4] = lineRead (4, +ir, -m2);
-            x[5] = lineRead (5, +ir, m2);
-            x[6] = lineRead (6, -ir, -m2);
-            x[7] = lineRead (7, -ir, m2);
+            const float mods[kN] = { m1, -m1, m1, -m1, -m2, m2, -m2, m2 };
+            const float inj[kN]  = { il,  il, -il, -il,  ir,  ir, -ir,  -ir };
+
+            // Stage R — delayed read + injection (former lineRead head).
+            for (int i = 0; i < kN; ++i)
+                x[i] = line_[i].getlast (mods[i]) + inj[i];
+
+            // Stage D — damping.
+            if (octaveActive_)
+            {
+                // Fork #2: per-octave GEQ damping (9 ISO octaves, independent T60),
+                // shelf-outer across the lines: every line still meets shelves
+                // 0..7 then the broadband gain, in that order.
+                for (int sh = 0; sh < OctaveBandDamping::kNumShelves; ++sh)
+                {
+                    const float b0 = octCoeffs_.b0[sh], b1 = octCoeffs_.b1[sh], b2 = octCoeffs_.b2[sh];
+                    const float a1 = octCoeffs_.a1[sh], a2 = octCoeffs_.a2[sh];
+                    for (int i = 0; i < kN; ++i)
+                        x[i] = octDamp_[i].processShelf (sh, x[i], b0, b1, b2, a1, a2);
+                }
+                for (int i = 0; i < kN; ++i)
+                    x[i] = octCoeffs_.broadbandGain * x[i];
+            }
+            else
+            {
+                // 3-band damping: split v into low/mid/high via two one-pole lowpasses
+                // (at lowX_, highX_), apply each band's own per-pass gain. Mid is the
+                // RT60 reference (midMul_=1 -> gMidB_=midG_), so the Decay knob reads
+                // true; bass/treble/mid tilt the per-band decay independently.
+                for (int i = 0; i < kN; ++i)
+                {
+                    lsf_[i] = lsf_[i] + lCoeff_ * (x[i] - lsf_[i]);          // lowpass < lowX_
+                    hsf_[i] = hsf_[i] + hCoeff_ * (x[i] - hsf_[i]);          // lowpass < highX_
+                    const float lowB  = lsf_[i];                          // < lowX_
+                    const float midB  = hsf_[i] - lsf_[i];                // lowX_ .. highX_
+                    const float highB = x[i] - hsf_[i];                      // > highX_
+                    x[i] = gLowB_ * lowB + gMidB_ * midB + gHighB_ * highB;
+                }
+            }
+
+            // Stage H — per-pass HF-sustain shelf (setHFSustain): 0 dB = skipped/bit-null.
+            if (hfSusGain_ > 0.0f && ! frozen_)
+                for (int i = 0; i < kN; ++i)
+                {
+                    hfSusLp_[i] += hfSusCoeff_ * (x[i] - hfSusLp_[i]);
+                    x[i] += hfSusGain_ * (x[i] - hfSusLp_[i]);
+                }
+
+            // Stage S — sustain-band limiter (in-loop; SustainBandLimiter.h): applies
+            // the shared per-slot reduction (advanced once per sample above) to each
+            // line's split band; accumulates |band| for the next advance, in line
+            // order exactly as the former per-line calls did. Off = skipped/bit-null.
+            if (susLimMidCfg_.active && ! frozen_)
+                for (int i = 0; i < kN; ++i)
+                {
+                    const float b = susLimMidSplit_[i].band (x[i], susLimMidCfg_);
+                    susLimMidAcc_ += std::abs (b);
+                    x[i] -= susLimMidRed_ * b;
+                }
+            if (susLimLowCfg_.active && ! frozen_)
+                for (int i = 0; i < kN; ++i)
+                {
+                    const float b = susLimLowSplit_[i].band (x[i], susLimLowCfg_);
+                    susLimLowAcc_ += std::abs (b);
+                    x[i] -= susLimLowRed_ * b;
+                }
+
+            // Stage A — per-line loop allpass diffusers (modulated), the in-loop
+            // density; three serial allpasses per line in the former order
+            // (opposite mod signs on the middle one double the echo density).
+            for (int i = 0; i < kN; ++i)
+            {
+                x[i] = loopAP_[i].process (x[i], mods[i]);
+                x[i] = loopAP2_[i].process (x[i], -mods[i]);
+                x[i] = loopAP3_[i].process (x[i], mods[i]);
+            }
 
             // 8-point Hadamard (in-place butterfly), normalized by sqrt(1/8).
             hadamard8 (x);
@@ -457,58 +536,6 @@ private:
             return d-kSG*in;
         }
         static constexpr float kSG=0.7f; };
-
-    // line i: read delayed sample (modulated), high-shelf + low-shelf decay,
-    // inject input, run through the per-line loop allpass diffuser.
-    float lineRead (int i, float inject, float mod)
-    {
-        float v = line_[i].getlast (mod) + inject;
-        if (octaveActive_)
-        {
-            // Fork #2: per-octave GEQ damping (9 ISO octaves, independent T60).
-            v = octDamp_[i].process (v, octCoeffs_);
-        }
-        else
-        {
-            // 3-band damping: split v into low/mid/high via two one-pole lowpasses
-            // (at lowX_, highX_), apply each band's own per-pass gain. Mid is the
-            // RT60 reference (midMul_=1 -> gMidB_=midG_), so the Decay knob reads
-            // true; bass/treble/mid tilt the per-band decay independently.
-            lsf_[i] = lsf_[i] + lCoeff_ * (v - lsf_[i]);          // lowpass < lowX_
-            hsf_[i] = hsf_[i] + hCoeff_ * (v - hsf_[i]);          // lowpass < highX_
-            const float lowB  = lsf_[i];                          // < lowX_
-            const float midB  = hsf_[i] - lsf_[i];                // lowX_ .. highX_
-            const float highB = v - hsf_[i];                      // > highX_
-            v = gLowB_ * lowB + gMidB_ * midB + gHighB_ * highB;
-        }
-        // Per-pass HF-sustain shelf (setHFSustain): 0 dB = skipped/bit-null.
-        if (hfSusGain_ > 0.0f && ! frozen_)
-        {
-            hfSusLp_[i] += hfSusCoeff_ * (v - hfSusLp_[i]);
-            v += hfSusGain_ * (v - hfSusLp_[i]);
-        }
-        // Sustain-band limiter (in-loop; SustainBandLimiter.h): applies the shared
-        // per-slot reduction (advanced once per sample in process()) to this line's
-        // split band; accumulates |band| for the next advance. Off = skipped/bit-null.
-        if (susLimMidCfg_.active && ! frozen_)
-        {
-            const float b = susLimMidSplit_[i].band (v, susLimMidCfg_);
-            susLimMidAcc_ += std::abs (b);
-            v -= susLimMidRed_ * b;
-        }
-        if (susLimLowCfg_.active && ! frozen_)
-        {
-            const float b = susLimLowSplit_[i].band (v, susLimLowCfg_);
-            susLimLowAcc_ += std::abs (b);
-            v -= susLimLowRed_ * b;
-        }
-        // per-line loop allpass diffusers (modulated) — the in-loop density.
-        // Two nested allpasses (opposite mod sign) double the echo density.
-        v = loopAP_[i].process (v, mod);
-        v = loopAP2_[i].process (v, -mod);
-        v = loopAP3_[i].process (v, mod);
-        return v;
-    }
 
     static void hadamard8 (float* x)
     {
