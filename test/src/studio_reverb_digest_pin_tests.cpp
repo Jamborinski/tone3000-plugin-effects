@@ -47,6 +47,28 @@
 // A toolchain or compiler-flag change that alters codegen may legitimately
 // move these rows; such a move goes through the sanctioned re-record
 // protocol above (old->new table + justification), never a silent edit.
+//
+// RE-RECORD RESULT (WAVE 1 COMMIT 2, VelvetTail kTapLanes=4 enablement,
+// 2026-12-16): exactly ONE row moved — sr-voice24-reverseswell (the only
+// voice that runs VelvetTail; per-variant isolation verified: the other 24
+// default rows and all 4 edge rows are UNMOVED).
+//   old 0x0862678d802c2267 -> new 0x9f0fde60c3fcf668
+// Cause: the dormant 4-lane batched tap path (kTapLanes=4) was enabled for
+// GCC/SSE2 builds (it was gated behind __FAST_MATH__, which this repo never
+// defines). It re-associates the per-sample tap sum into four interleaved
+// lane accumulators folded pairwise — a numeric reorder, NOT a semantic
+// change (same gains/positions; VelvetTail has no clamp/NaN/runaway path).
+// Measured B-vs-C per-sample over the full 2 s pinned render (192000
+// samples, identical LCG drive): max abs delta 1.79e-5 (-94.1 dBFS; at
+// t=1.4 s where |B|=3.1e-2, rel 5.8e-4); rms identical to 7 digits
+// (0.0196679); all samples finite on both engines; the delta grows smoothly
+// over the render (~6x, bounded — accumulated rounding noise, no chaotic
+// blowup). No-worse axis: identical rms, last-sample delta 6.4e-6,
+// allFinite asserted on every harness block (constant-drive) and in every
+// pin render; StudioReverb family + CPU guard green on the new engine.
+// Interleaved A/B (5 rounds, alternating side order, median-of-medians):
+// mode 24 49.13 -> 46.37 us/block (-2.76, -5.6%; C faster in 5/5 rounds,
+// -2.5..-3.1 us) — above the 2 us resolvability bar.
 
 #include <gtest/gtest.h>
 
@@ -203,7 +225,9 @@ TEST(StudioReverbDigestPin, VoiceRenderDigestsAtDefaults) {
       {"sr-voice21-nonlinear-medium", 21, 48000.0, 2, nullptr, 0x4baec7d7708667afull},
       {"sr-voice22-nonlinear-large", 22, 48000.0, 2, nullptr, 0x77bc82d93d59e3b0ull},
       {"sr-voice23-nonlinear-huge", 23, 48000.0, 2, nullptr, 0x3340bf55c80a1fb7ull},
-      {"sr-voice24-reverseswell", 24, 48000.0, 2, nullptr, 0x0862678d802c2267ull},
+      // Re-recorded at WAVE 1 COMMIT 2 (kTapLanes=4 enablement; old
+      // 0x0862678d802c2267 — see the header RE-RECORD RESULT block).
+      {"sr-voice24-reverseswell", 24, 48000.0, 2, nullptr, 0x9f0fde60c3fcf668ull},
   };
   static_assert(std::size(cases) == StudioReverb::kNumModes,
                 "the pin matrix must cover every StudioReverb voice");

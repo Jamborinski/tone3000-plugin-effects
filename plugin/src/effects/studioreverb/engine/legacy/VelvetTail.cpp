@@ -5,7 +5,7 @@ namespace
 // The shipping GCC/SSE release sums four interleaved tap sequences and
 // folds them pairwise. Scalar builds sum in tap order. Preserve that
 // rounding while batching across independent output samples.
-#if defined(__GNUC__) && !defined(__clang__) && defined(__SSE2__) && defined(__FAST_MATH__)
+#if defined(__GNUC__) && !defined(__clang__) && defined(__SSE2__)
 constexpr int kTapLanes = 4;
 #else
 constexpr int kTapLanes = 1;
