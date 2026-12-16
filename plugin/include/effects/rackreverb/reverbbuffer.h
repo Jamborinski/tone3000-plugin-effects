@@ -557,6 +557,22 @@ public:
     // to the pre-LFO FDN).
     static constexpr int kLfoGroups = 8;
     static constexpr int kLineDelay = 16;  // per-line delay-line size
+
+    // tone3000 (CPU): the per-sample LFO frame, computed ONCE per processed
+    // sample and shared by both FDN chains. fdnL_/fdnR_ carry BIT-IDENTICAL
+    // LFO state -- the same prepare(rate) derivation (identical internalRate_
+    // for both), phases start 0.0f in prepare and reset (both reset),
+    // setFdnLfoLevel sets both instances identically, and the phase advance
+    // is input-independent with both process calls adjacent under one gate --
+    // so the two instances' 8 wobble values are bit-equal every sample and
+    // one computation feeds both chains exactly (bit-identical to computing
+    // it per instance). readPos[g] is a pure function of wobble[g] (the same
+    // lround + clamps the per-line code ran 64x per channel): hoisted here
+    // it runs once per group instead of 128x per sample.
+    struct LfoFrame {
+        float wobble[kLfoGroups] = {0};   // lfoLevel_ * lfoMaxDepth_ * ms
+        int readPos[kLfoGroups] = {1};    // clamp(1 + lround(wobble))
+    };
     
     FdnDiffuser() { generateGains(g_); }
     
@@ -579,13 +595,17 @@ public:
     // The caller (ReverbBuffer::setFdnLfoLevel) passes the per-mode value.
     void setLfoLevel(float s) { lfoLevel_ = std::max(0.0f, std::min(1.0f, s)); }
     
-    // One internal-rate sample through the 64-line ring FDN. The input is
-    // injected into line 0 (the standard FDN convention); the output is the
-    // mean of all 64 line outputs (extra diffusion, 1/64 scale).
-    float process(float in)
+    // Advance this instance's per-group LFO phases by one internal sample
+    // and fill the frame (wobble + clamped read positions). Call EXACTLY
+    // ONCE per processed sample on ONE instance (fdnL_) and share the frame
+    // with both chains: the instances' LFO state is bit-identical (see
+    // LfoFrame), so a single phase advance reproduces what both instances'
+    // advances produced before, bit-for-bit. fdnR_'s phase state is unused
+    // from the shared call site on (reset()/prepare() still clear it).
+    // The lfoLevel_ == 0 gate is preserved: phases only advance when the
+    // level is > 0, and the wobble lands on exact zeros.
+    void fillLfoFrame(LfoFrame& frame)
     {
-        // Precompute per-group LFO wobble (0 when lfoLevel_ == 0).
-        float lfoW[kLfoGroups] = {0};
         if (lfoLevel_ > 0.0f)
         {
             for (int g = 0; g < kLfoGroups; ++g)
@@ -598,22 +618,45 @@ public:
                     lfoP1_[static_cast<size_t>(g)] -= kTwoPi;
                 const float ms = 0.5f * (std::sin(lfoP0_[static_cast<size_t>(g)])
                                        + std::sin(lfoP1_[static_cast<size_t>(g)]));
-                lfoW[g] = lfoLevel_ * lfoMaxDepth_ * ms;
+                frame.wobble[g] = lfoLevel_ * lfoMaxDepth_ * ms;
             }
         }
-        
+        else
+        {
+            for (int g = 0; g < kLfoGroups; ++g)
+                frame.wobble[g] = 0.0f;
+        }
+        // Group scalars: the per-line wobbleSamp/readPos computation, run
+        // once per group. lround on the same float value returns the same
+        // int (non-finite inputs stay implementation-defined EXACTLY as the
+        // per-line code left them -- same call sequence per value).
+        for (int g = 0; g < kLfoGroups; ++g)
+        {
+            const int wobbleSamp =
+                static_cast<int>(std::lround(frame.wobble[g]));
+            int readPos = 1 + wobbleSamp;
+            if (readPos < 1) readPos = 1;
+            if (readPos > kLineDelay - 1) readPos = kLineDelay - 1;
+            frame.readPos[g] = readPos;
+        }
+    }
+
+    // One internal-rate sample through the 64-line ring FDN, reading its LFO
+    // state from the shared frame (fillLfoFrame). The input is injected into
+    // line 0 (the standard FDN convention); the output is the mean of all 64
+    // line outputs (extra diffusion, 1/64 scale). Reference per-chain kernel
+    // (processStereoPair interleaves the two chains with the same op order).
+    float process(float in, const LfoFrame& frame)
+    {
         float out = 0.0f;
         for (int i = 0; i < LINES; ++i)
         {
             const int im1 = (i + LINES - 1) & (LINES - 1);  // LINES is a power of two
             const int ip1 = (i + 1) & (LINES - 1);
             const int grp = i >> 3;  // 8 lines per group
-            
+
             // Read position: 1 + wobble (wobble = 0 when lfoLevel_ == 0).
-            const int wobbleSamp = static_cast<int>(std::lround(lfoW[grp]));
-            int readPos = 1 + wobbleSamp;
-            if (readPos < 1) readPos = 1;
-            if (readPos > kLineDelay - 1) readPos = kLineDelay - 1;
+            const int readPos = frame.readPos[static_cast<size_t>(grp)];
             
             // Ring coupling: line i is fed by neighbours' previous outputs.
             const float yPrevIm1 = yLine_[static_cast<size_t>(im1)].read(readPos);

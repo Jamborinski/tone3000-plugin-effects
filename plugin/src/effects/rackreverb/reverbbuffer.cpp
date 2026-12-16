@@ -370,12 +370,25 @@ void SpringStage::process(float monoIn, float& outL, float& outR)
             coils_[static_cast<size_t>(prevIdx)].lastOut * xCouple_;
 
         // LFO (off when lfoRate_ == 0, which is the reference recipe).
+        // tone3000 (CPU): at lfoDepth_ == 0 the modDepthSamples derivation
+        // (base * 0.0f * pitch, all positive factors) puts EXACTLY +0.0f in
+        // coil.targetDepth, so lfo * targetDepth is +/-0.0f and targetDelay
+        // + (+/-0.0f) == targetDelay exactly (targetDelay is clamped >= 1):
+        // skipping the sin and keeping lfo = +0.0f reproduces the old
+        // modDelay bits (same int cast downstream). The guard keys on the
+        // same depth value the multiply consumes -- setModulation()/prepare()
+        // re-derive targetDepth from lfoDepth_ together, so lfoDepth_ == 0
+        // <=> targetDepth == 0 at every process() call. The PHASE ADVANCE
+        // stays unconditional: lfoPhase is state, and when a depth glide
+        // opens the gate (depth > 0) the first live sin must see the phase
+        // the old code would have carried.
         float lfo = 0.0f;
         if (lfoRate_ > 0.0f)
         {
             coil.lfoPhase += lfoRate_ / static_cast<float>(rate_);
             coil.lfoPhase -= std::floor(coil.lfoPhase);
-            lfo = std::sin(coil.lfoPhase * 6.283185307179586f);
+            if (lfoDepth_ != 0.0f)
+                lfo = std::sin(coil.lfoPhase * 6.283185307179586f);
         }
 
         // Modulated delay tap (integer, clamped to the allocated capacity).
@@ -1345,8 +1358,18 @@ void ReverbBuffer::processStereo(float* leftIn, float* leftOut,
         // advance).
         if (curFdn > 0.0f)
         {
-            lateL += curFdn * fdnL_.process(lateL);
-            lateR += curFdn * fdnR_.process(lateR);
+            // tone3000 (CPU): the 8-group LFO wobble + read-position clamps
+            // are computed ONCE per sample on fdnL_ and shared by both
+            // chains. Bit-identity: fdnL_/fdnR_ carry bit-identical LFO
+            // state (same prepare(rate)/reset()/setFdnLfoLevel mutators,
+            // input-independent phase advance, adjacent calls under this one
+            // gate), so the shared wobble/readPos values are exactly the
+            // ones each instance computed for itself before. fdnR_'s phase
+            // state is unused from here (reset/prepare still clear it).
+            FdnDiffuser::LfoFrame fdnFrame;
+            fdnL_.fillLfoFrame(fdnFrame);
+            lateL += curFdn * fdnL_.process(lateL, fdnFrame);
+            lateR += curFdn * fdnR_.process(lateR, fdnFrame);
         }
 
         // tone3000: "shimmer" detuning tail (Ambient mode): long feedback
