@@ -24,7 +24,7 @@
 - [Studio Chorus](studio-chorus.md)
 - [Studio Compressor (multi-character)](studio-compressor.md)
 - [Studio Delay](studio-delay.md)
-- [Studio ReVerb](studio-reverb.md)
+- [Studio ReVerb](studio-reverb.md) - The 25-voice StudioReverb system: the host/engine split, the 25-mode → engine table (voice-mode indices vs EngineType algo indices are separate spaces), freeze semantics, wrapper hardening, the CLOSED 2026-12 bit-identity per-voice CPU campaign (29+4 render-digest pins, 25-voice CPU guard cap 325 µs, six landed waves + honest null, voice24 sub-ULP re-record as the single exception), and the parked/open-decision ledger.
 - [Tape Echo](tape-echo.md)
 - [UniMod](uni-mod.md)
 - [Vibrato modulation effect](vibrato.md) - The dedicated Vibrato effect block (EffectKind::Vibrato): a wet-only modulated delay-line vibrato engine with four modes (Classic/Tape/Modern/Random), capped feedback, fixed-seed PRNGs, the full carrier/registration sweep, six brand-free factory presets, and the 34-test verification battery with pinned golden digests.

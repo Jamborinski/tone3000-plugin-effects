@@ -131,6 +131,97 @@ engines ("the legacy plugin keeps its engine", PresetCalibration.hpp).
 standalone slot is unused. **Algo 9 (ReverseRoom) left this set on
 2026-12-09** — it now serves mode 24 raw (no `kOwnEngineByName` remap).
 
+## Per-voice CPU campaign (2026-12 — CLOSED)
+
+The bit-identity per-voice CPU-optimization campaign: WAVE 0 preservation →
+six optimization waves + a final hygiene wave → closed at WAVE 6 with the
+fleet verdict **no measured ≥2 µs lever remains outside the sub-ULP
+re-record class**.
+
+**Preservation contract (WAVE 0).** `cb950067` pins render digests for all
+25 voices (`test/src/studio_reverb_digest_pin_tests.cpp` — 29 rows across
+`VoiceRenderDigestsAtDefaults` / `EdgeStateVariants` /
+`FreshInstanceStabilityAcrossConstructions`); `2fbef924` adds
+`ReverbCeiling.StudioReverbVoiceCpuGuard`
+(`test/src/reverb_ceiling_p0_tests.cpp` — all 25 voices, blk128 stereo
+48 kHz, median-of-3 passes × 256 blocks, warm 64, cap
+`kStudioReverbVoiceCeilingUs = 325.0` µs/block ≈ 3× the then-worst voice).
+Measurement protocol: the house harness drives engines IN-PLACE (buffer
+filled once, `process()` repeated → steady-state self-excitation; fine for
+FP-op-count costs, but tail/silence probes need real drive discipline);
+±2 µs resolvability floor with median-of-3 is mandatory — Nonlinear voices
+are bimodal ±30 µs whole-pass on this box.
+
+**Landed waves (every one digest-verified bit-identical):**
+
+- **WAVE 1 VelvetTail:** `2d9f313c` 4-wide sample steps, m24 −53.8 %
+  bit-identical; `9ee6814a` enabled the dormant 4-lane path, sub-ULP
+  re-record −5.6 % — voice24's hash re-recorded
+  (`0x0862678d802c2267` → `0x9f0fde60c3fcf668`), the single series
+  exception, with its no-worse-axis argument. Cumulative m24
+  106.9 → ~46.4 µs (2.26–2.3×). Global-diffuser candidate REVERTED
+  (null, −0.7 µs).
+- **WAVE 2 DenseHall stage-outer:** `77194dc8` bit-identical, m5 −10.2 % /
+  m7 −10.8 % / m8 −12.9 %. buildupDiffuser scoped out (null, IPC ~5);
+  AP-diffusion skipped at the gate.
+- **WAVE 3 HONEST NULL:** CoherentSineLFO was already `fastSin` since
+  Tier-B `226aff64`; the "per-sample std::sin" premise came from the stale
+  `DspUtils.h:265` comment (fixed in `841f9d3e`).
+- **WAVE 4 sparseField tap-outer:** `ca8ddfb4` bit-identical, m14
+  −9.30 µs + composites m5 −6.98 / m6 −7.25 / m7 −6.32 / m8 −5.91 /
+  m9 −4.28 / m12 −4.10 µs.
+- **WAVE 5 PMB densifier SoA slot-0:** `71721521` bit-identical, m12
+  −2.27 / m6 −1.62 µs; **explicit `<emmintrin.h>` SSE2 intrinsics under
+  `#if defined(__SSE2__)`** (NOT auto-vectorization — the record wording
+  was corrected by the WAVE 5 audit), member layout unchanged.
+- **WAVE 6 Hann-window LUT (Shimmer):** `87ddf747` bit-identical, m18
+  −3.25 / m19 −7.65 µs; 4096-entry prepare-time LUT, 224 KB contained
+  layout shift, pins confirm offset-invariance.
+- **Final hygiene wave:** `40ac583f` SparseEarlyField `n ≥ ringLen`
+  degenerate-fallback boundary hardening; `841f9d3e` stale-comment fixes;
+  `b3be3160` adds the `GatedDenseHallStageDigests` TEST (4 rows:
+  `sr-dhgate-*`) — engine-level direct-instantiation pins, the only
+  permanent coverage of stage S (the in-loop sustain-band limiter, which
+  is seam-unreachable with zero public callers). The WAVE 2 audit's P2
+  premise ("default pins never activate gated stages") was REFUTED: the
+  factory rows bake per-preset gate state (`kDenseHallOctaveT60ByName`,
+  `kHfSustainByName`) so stages D+H are live in the `sr-voice05/07/08/10`
+  pins — proven by empirical env flips (`SRVERB_DHOCT` / `SRVERB_HFSUS`
+  move pinned hashes).
+
+**Guarantees.** All 29 baseline hashes render EXACTLY on campaign baseline
+`f46c0649` (voice24's documented re-record is the single series exception);
+full suite 2054 ran / 2047 passed / 7 pre-existing skips / 0 failed; per-wave
+MinGW TU gates; Windows full-exe gate SUCCEEDED
+(`TONE3000-win-20261216-151724`, md5
+`a9d521ea83df48ff74985fdd357b605b`); all landed waves audited OK — zero
+required fixes across 7 audits.
+
+**Two index spaces (audit trap).** StudioReverb voice MODE indices (0–24,
+`kVoiceNames`) are a DIFFERENT space from the legacy `EngineType` algo
+indices: algo 15 = `ParallelMultiband` (served by the "Vocal Hall" /
+"Parallel Hall" presets, `FactoryVoices.hpp`) but **mode 15 = Ambience =
+algo 10 AccurateHall FDN** (factory row `FactoryVoices.hpp:1149`,
+`// algo 10 AccurateHall`). The WAVE 5 audit's "voice 15 routes to
+`EngineType::ParallelMultiband`" claim was this confusion (it read the
+`pmb_` member comment "algo 15", `SharedReverbEngine.h:600`); the mode
+table above is code-verified correct.
+
+**Parked (owner-sanction required).** DenseHall A2 SIMD octave damping
+(5–9 µs hypothesis, layout-shift risk, deferred — m5/m7/m8 no longer the
+worst); sub-ULP below-gate work (`QuadTank.h:108` StereoMod sin active on
+m9 depth 0.10, −1.17 µs, under the gate); GranularPitchShifter shared-LUT
+variant (14×16 KB per-instance → 1/14 memory; per-instance avoids
+static-init questions; do not change without a ticket).
+
+**Open product decisions (recorded, NOT actioned).** NonLinBurst modes
+20/21 Decay-knob clamp degeneracy (knob ≥ ~0.36 → `kMaxKneeMs` 2316.84 ms
+clamp; 64 % of knob travel = one sound; 20/21 render bit-identically;
+factory-row decays unreachable at defaults); silent-tail skip (gated/burst
+engines reach exact zero 0.8–4.8 s post-burst; NonLinBurst
+`zeroDecayedState` detects but never skips; tank modes never reach exact
+zero). Both await owner ruling.
+
 ## Reverse Swell (mode 24) — the dynamic gated reverse
 
 The 25th voice wires the legacy `ReverseRoomEngine` + `VelvetTail`
@@ -228,10 +319,13 @@ from the voice on every restore.
 (all 25 voices × 3 spaces × 11 knobs, liveness + bounded + tail-decay),
 `studio_reverb_voice_mod_tests.cpp`, `studio_reverb_state_restore_tests.cpp`
 (save-blob round trip, mod re-seed policy),
-`studio_reverb_small_room_wild_tests.cpp`. Run:
-`make -C build/test DspTests -j12` then
-`build/test/DspTests_artefacts/RelWithDebInfo/DspTests --gtest_filter='StudioReverb*'`
-(21 tests). UI regression for the node-strip cycle-strip leak fix lives
+`studio_reverb_small_room_wild_tests.cpp`,
+`studio_reverb_digest_pin_tests.cpp` (the campaign's 33 render-digest pin
+rows + gated-stage coverage), and `ReverbCeiling.StudioReverbVoiceCpuGuard`
+in `reverb_ceiling_p0_tests.cpp`. Run:
+`./script/test-dsp.sh 'StudioReverb*'` (24 tests, 7 suites) — the CPU
+guard is not in that filter; run
+`./script/test-dsp.sh 'ReverbCeiling.StudioReverbVoiceCpuGuard'` for it. UI regression for the node-strip cycle-strip leak fix lives
 in `plugin/ui/testbed/SelfTests.cpp` (compressor→studioreverb switch,
 zero visible cycle strips).
 Untested (known gaps): freeze behavior, NaN rejection, sample-rate
