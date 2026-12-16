@@ -16,6 +16,20 @@
 // FNV-1a 64-bit over the raw float bits of every rendered sample, plus rms
 // and last-sample echoes. Deterministic, fixed params, block-128 feeds.
 //
+// RE-RECORD RESULT (packed-r2c engine change, post pin-first commit
+// b86a656f): ALL 14 hashes below are BIT-IDENTICAL old -> new. The route
+// change moves the transform core sub-ULP at the spectrum level (measured
+// vs the old cloak: max rel ~8.4e-6 on the energy-carrying bins, exact
+// r2c->c2r round-trip worst rel 3.6e-7) and EVERY sample of the pin matrix
+// rounds back to the same float through the untouched product + inverse
+// stage: old-vs-new per-sample max abs/rel delta = 0.0 / 0.0 over all
+// rendered cases (measured by dumping the raw renders of both engines and
+// comparing bit-for-bit). No hash needed updating; this comment is the
+// re-record's justification side. Per-variant isolation: ConvolutionReverb
+// and IRCabinet were rendered/pinned/compared separately — both bit-
+// identical. The short-IR cases (24000) never reach BudgetConvolver and
+// are routing guards only.
+//
 // Determinism attestation: NEITHER engine render path contains an RNG —
 // grep-verified (no juce::Random / random_device / mt19937 / dither in
 // ConvolutionReverb.cpp/.h or IRCabinet.cpp/.h), so no setDitherSeed is
@@ -291,6 +305,12 @@ DigestResult renderCab(const CabCase& c) {
 // the old-hash side of the re-record: a re-record may ONLY replace these
 // values together with the old->new table + measured max-rel-delta +
 // per-variant isolation statement in the commit body (binding law 1).
+//
+// Re-record executed with the packed-r2c engine change: old -> new table is
+// the IDENTITY (all 14 hashes bit-identical; measured per-sample max abs /
+// rel delta = 0.0 / 0.0 over the whole matrix — see the file header for the
+// justification). The values below are therefore both the pre-change AND
+// the post-change pins.
 // ---------------------------------------------------------------------------
 
 TEST(ConvDigestPin, ConvolutionReverbRenderDigests) {

@@ -10,23 +10,33 @@
 // kHz). That is the measured multi-millisecond spike, and it scales with N
 // ("worse the longer the IR").
 //
-// This engine does the SAME per-pair math as JUCE (real-only FFT 16384 and
-// the very same packed-domain product, ConvolutionEngine::
+// This engine does the SAME per-pair math as JUCE (the very same
+// packed-domain product, ConvolutionEngine::
 // convolutionProcessingAndAccumulate / prepareForConvolution /
-// updateSymmetricFrequencyDomainData — copied here verbatim), with a
-// different SCHEDULE only:
+// updateSymmetricFrequencyDomainData layout), with a different SCHEDULE
+// only:
+//
+//   NUMERIC ROUTE (packed r2c re-record, sanctioned sub-ULP movement):
+//   the transform core is a true packed real FFT — the kFrame real samples
+//   are packed into kFFT/2 complex values and run through a complex-8192
+//   core (order 13), unpacked into the SAME kPacked product layout the
+//   cloaked full complex-16384 real-only route left behind (see
+//   forwardRealToPacked / inversePackedToReal). Mathematically the same DFT
+//   bins of the same zero-padded frame; float re-association differs sub-
+//   ULP. The product stage, storage layout and OLA are UNCHANGED. Pins and
+//   the old->new re-record table: test/src/conv_digest_pin_tests.cpp.
 //
 //   * one pending output block is accumulated into `acc` over many calls:
 //     its (N-1) "old" frame/segment products are drawn at a bounded
 //     per-call budget (<=K), never more than one 16384-bin product each,
 //     so no call carries more than K segment products.
-//   * the frame's FORWARD FFT + the "new" (frame * seg 0) product happen in
-//     the single boundary call; the INVERSE FFT happens in the NEXT call
-//     (first call of the following frame). Forward and inverse are thus in
-//     different audio calls and each is isolated, so the heaviest call is
-//     one 16384-point real transform (~0.35 ms 2-ch), well under the
-//     1.0 ms hard budget — JUCE, by contrast, pays FWD + N*products + IFFT
-//     in one call.
+//   * the frame's FORWARD transform + the "new" (frame * seg 0) product
+//     happen in the single boundary call; the INVERSE transform happens in
+//     the NEXT call (first call of the following frame). Forward and inverse
+//     are thus in different audio calls and each is isolated, so the
+//     heaviest call is one 8192-point complex (packed-r2c-core) transform
+//     per channel (~0.16 ms 2-ch), well under the 1.0 ms hard budget —
+//     JUCE, by contrast, pays FWD + N*products + IFFT in one call.
 //
 // Alignment (verified verbatim against JUCE's non-uniform path): the tail
 // delivers block b (b>=0) during frame (b+1); its first 8192 emitted
@@ -53,10 +63,12 @@
 class BudgetConvolver {
  public:
   // OLA grid (the house kIrNonUniformHeadSamples): input frame = kernel
-  // segment = 8192 samples, product FFT = 16384 (JUCE uses blockSize 8192,
-  // fftSize 16384 for the non-uniform tail with headSizeInSamples 8192).
+  // segment = 8192 samples, product (real-transform) size = 16384 (JUCE uses
+  // blockSize 8192, fftSize 16384 for the non-uniform tail with
+  // headSizeInSamples 8192). The transform CORE is the complex-8192 packed
+  // r2c (order 13); kFFT/kPacked remain the PRODUCT-domain sizes.
   static constexpr int kFrame = 8192;        // input frame / kernel segment
-  static constexpr int kFFT = 16384;         // product (real-only FFT) size
+  static constexpr int kFFT = 16384;         // product (real-transform) size
   static constexpr int kPacked = kFFT + 1;   // packed product-domain length
   // The house RT feed slices at most kIrConvolverMaxBlockSize samples per
   // call (ChainBlock.h); kept here so the engine stays self-contained.
@@ -107,14 +119,22 @@ class BudgetConvolver {
   BudgetConvolver& operator=(const BudgetConvolver&) = delete;
 
   // Packed-domain helpers mirroring juce_Convolution.cpp verbatim
-  // (ConvolutionEngine::prepareForConvolution /
-  // convolutionProcessingAndAccumulate / updateSymmetricFrequencyDomainData).
-  // `s` has kFFT+1 floats: [0..kFFT/2) = Re(bins 0..kFFT/2-1), kFFT/2 = 0,
-  // [kFFT/2+1..kFFT] = -Im(bins kFFT-1 .. 2), kFFT = Re(Nyquist).
-  void prepareForConvolution(float* s) const;
+  // (ConvolutionEngine::convolutionProcessingAndAccumulate). `s` has
+  // kPacked floats: [0..kFFT/2) = Re(bins 0..kFFT/2-1), kFFT/2 = 0,
+  // [kFFT/2+1..kFFT-1] = Im(bins 1..kFFT/2-1) (the JUCE packed convention
+  // stores -Im of the mirrored bins), kFFT = Re(Nyquist bin kFFT/2).
   void convolveAccumulate(float* out, const float* in,
                           const float* imp) const;
-  void unpackSymmetric(float* s) const;
+
+  // Packed r2c route (NUMERIC ROUTE CHANGE — re-record sanctioned; pins in
+  // test/src/conv_digest_pin_tests.cpp). forwardRealToPacked: pack the len
+  // (<= kFrame) real samples into the complex-8192 core layout, transform,
+  // unpack into the kPacked product layout above. inversePackedToReal: the
+  // exact reverse — re-pack a kPacked accumulator into the core, inverse-
+  // transform, and write the kFFT real time samples.
+  // (Non-const: they drive the ft_ scratch, like the schedule methods.)
+  void forwardRealToPacked(const float* x, int len, float* packedOut);
+  void inversePackedToReal(const float* packedIn, float* timeOut);
 
   // Forward-FFT an input frame (stored in inFrame_<c>) and store its packed
   // spectrum into the ring cell for frame `frame`.
@@ -149,7 +169,12 @@ class BudgetConvolver {
   std::vector<float> timeOut_[2]; // kFrame: current output block (+ overlap)
   std::vector<float> overlap_[2]; // kFrame: OLA tail carry
   std::vector<float> inFrame_[2]; // kFrame: current input frame fill
-  std::vector<float> ft_[2];      // 2*kFFT: real-only transform scratch
+  std::vector<float> ft_[2];      // 2*kFFT: complex-8192 transform scratch
+                                  // (FWD: z-in | Z-out halves; INV: Xc-in |
+                                  //  mirrored-Zr / time-out halves)
+  // Packed-r2c unpack twiddles: W_k = e^{-i*pi*k/(kFFT/2)} = (cos, -sin),
+  // k = 0..kFFT/2, interleaved (2 floats per k); built once in the ctor.
+  std::vector<float> r2cTwiddle_;
 
   // Shared stream state (one position drives emit + accumulate, JUCE-style).
   int pos_ = 0;            // samples advanced into the current frame (0..kFrame); also the emit position
@@ -160,7 +185,8 @@ class BudgetConvolver {
   int ringHead_ = 0;       // last frame pushed to the ring (>= 0)
   uint64_t nEmitted_ = 0;   // total output samples delivered (debug/limits)
 
-  juce::dsp::FFT fft_;      // real-only, order log2(kFFT)
+  juce::dsp::FFT fft_;      // complex core, order log2(kFFT/2) = 13
+                            // (packed r2c route — see forwardRealToPacked)
 
   bool isReady_ = false;
 };
