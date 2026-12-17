@@ -36,7 +36,7 @@
 // /tmp/zz_decomp_checkpoint.txt §1), the DIGITAL (mode 6) and PARALLEL
 // (mode 7) rows were measured on SILENCE, not the 440 Hz sine — silence is
 // branch-invariant in the detectors and reads ~13% cheaper than a real sine
-// (PARALLEL: 32.6 silent vs 38.8–39.0 fresh). Both tests below now take a
+// (PARALLEL: 32.6 silent vs 37.6 fresh). Both tests below now take a
 // FRESH makeStimulus() per configuration; the matrix table in the cap comment
 // is re-recorded on the fixed harness.
 
