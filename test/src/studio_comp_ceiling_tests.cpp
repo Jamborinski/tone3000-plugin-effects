@@ -28,6 +28,17 @@
 // BENCHMARK tier: both tests are registered in script/test-dsp.sh
 // BENCHMARK_TESTS (machine-dependent timing — they never gate the default
 // run; the guard's EXPECT_LE is the assertion, the baseline is print-only).
+//
+// C8 CONTAMINATION FIX (WAVE 1, test-only, 2026-12-16): the WAVE 0 harness
+// filled ONE stimulus buffer per test and reused it across all 24 configs.
+// Because the engine processes IN PLACE and STUDIO VCA (mode 5) drives the
+// buffer to exact silence (measured: peak 0.0000 after 350 in-place calls,
+// /tmp/zz_decomp_checkpoint.txt §1), the DIGITAL (mode 6) and PARALLEL
+// (mode 7) rows were measured on SILENCE, not the 440 Hz sine — silence is
+// branch-invariant in the detectors and reads ~13% cheaper than a real sine
+// (PARALLEL: 32.6 silent vs 38.8–39.0 fresh). Both tests below now take a
+// FRESH makeStimulus() per configuration; the matrix table in the cap comment
+// is re-recorded on the fixed harness.
 
 #include <gtest/gtest.h>
 
@@ -88,7 +99,9 @@ void setupStudioComp(StudioCompressor& e, int mode, int latencyMode) {
 }
 
 // The campaign stimulus buffer: 440 Hz sine @ 0.2, both channels identical,
-// kBlock samples (filled once; process() then runs in place on it).
+// kBlock samples (filled ONCE per configuration; process() then runs in place
+// on it — a NEW buffer per config is required, the engine can drive any
+// config's buffer to silence and contaminate the next config: the C8 fix).
 juce::AudioBuffer<float> makeStimulus() {
   const auto sine = makeSine(kBlock, 440.0, 0.2f, static_cast<double>(kFs));
   juce::AudioBuffer<float> buf(2, kBlock);
@@ -117,11 +130,13 @@ TEST(StudioCompCeiling, CpuBaselineMatrix) {
                "default Params, blk128, stereo, 48 kHz, 440 Hz sine @0.2; "
                "median-of-3-passes-of-256, warm 64; protocol run twice, the "
                "SECOND run pinned)\n";
-  const juce::AudioBuffer<float> buf = makeStimulus();
   for (int m = 0; m < StudioCompressor::kNumModes; ++m) {
     for (int lm = 0; lm < 3; ++lm) {
       StudioCompressor e;
       setupStudioComp(e, m, lm);
+      // C8 fix: fresh stimulus per config (the engine can silence the buffer
+      // in place — a shared buffer contaminates later configs).
+      const juce::AudioBuffer<float> buf = makeStimulus();
       const double med = measureWarmStudioCompUs(e, buf);
       const char* slug = lm == kLmNone ? "none" : lm == kLmStan ? "stan" : "hq";
       std::cerr << "  " << StudioCompressor::modeName(m) << " " << slug
@@ -134,55 +149,71 @@ TEST(StudioCompCeiling, CpuBaselineMatrix) {
 
 // Per-latency-family CPU ceiling guard (the campaign's regression net).
 //
-// CAP DERIVATION — measured 2026-12-16 on this machine (32-core, GCC
-// Release, -O3 baseline codegen, load average ~0.4 at measurement time;
-// ccache-hooked build) at the WAVE 0 baseline (engine UNMODIFIED at commit
-// 8b3a4dbc + the pin-first commit e40a6434, which touched no engine code).
-// Full measured matrix (medians, us/block, warm second run; the two
-// consecutive baseline runs agreed within <1% on every row — this box was
-// unusually quiet, load average 0.4-0.9):
-//   mode  latency   run1     run2
-//   0 OPTO       none  49.13    49.87   <- family worst (None)
-//   0 OPTO       stan  45.93    46.31   <- family worst (Stan)
-//   0 OPTO       hq    93.43    93.46   <- family worst (HQ)
-//   1 FET BLUE   none  20.11    20.13
-//   1 FET BLUE   stan  20.99    21.02
-//   1 FET BLUE   hq    40.52    40.50
-//   2 VCA        none   8.23     8.22
-//   2 VCA        stan   8.22     8.20
-//   2 VCA        hq    14.28    14.27
-//   3 BUS        none  16.55    16.50
-//   3 BUS        stan  21.26    21.18
-//   3 BUS        hq    24.67    24.61
-//   4 FET BLACK  none  19.24    19.24
-//   4 FET BLACK  stan  20.21    20.22
-//   4 FET BLACK  hq    39.78    39.77
-//   5 STUDIO VCA none   4.45     4.48
-//   5 STUDIO VCA stan   4.46     4.47
-//   5 STUDIO VCA hq     4.67     4.69
-//   6 DIGITAL    none   7.72     7.75
-//   6 DIGITAL    stan   7.72     7.75
-//   6 DIGITAL    hq    16.60    16.65
-//   7 PARALLEL   none  32.65    32.54
-//   7 PARALLEL   stan  32.63    32.52
-//   7 PARALLEL   hq    32.62    32.56
-// Cap law: 3x the worst measured median WITHIN each latency family (house
-// keep-efficient relaxation). Recon cross-check: the campaign recon measured
-// Stan/OPTO 46.0 us/blk default and a 95.0 us/blk worst HQ/OPTO; this
-// re-measurement lands at 45.93-46.31 (Stan/OPTO, -0.2%..+0.7% vs recon)
-// and 93.43-93.46 (HQ/OPTO, -1.6% vs recon) — within the brief's +/-30%
-// sanity band, so the matrix is authoritative.
-constexpr double kStudioCompCeilingNoneUs = 150.0;  // 3x worst None 49.87 = 149.6
-constexpr double kStudioCompCeilingStanUs = 140.0;  // 3x worst Stan 46.31 = 138.9
-constexpr double kStudioCompCeilingHqUs = 285.0;    // 3x worst HQ 93.46 = 280.4
+// CAP DERIVATION — cap law computed at the WAVE 0 baseline from the RECORDED
+// worst-per-family medians (49.87 none / 46.31 stan / 93.46 hq — all OPTO),
+// giving 150 / 140 / 285 us/block. The caps are NOT re-derived by the C8
+// re-record below (a test-only wave never loosens the net; the re-recorded
+// worst values still sit far under all three caps).
+//
+// RE-RECORDED TRUE MATRIX — measured 2026-12-16 on this machine (32-core,
+// GCC Release, -O3 baseline codegen, load average ~0.7) on the FIXED
+// C8 harness (fresh stimulus buffer per configuration; /tmp/zz_wave1_c8_rerun.txt).
+// The WAVE 0 table measured DIGITAL (mode 6) and PARALLEL (mode 7) on a
+// SILENT buffer: STUDIO VCA (mode 5) drives the shared in-place buffer to
+// exact silence, so the modes measured after it saw a zero signal — silence
+// is branch-invariant in the detectors and reads ~13% cheaper than the sine
+// (PARALLEL: 32.6 silent vs 37.6 fresh; DIGITAL hq 16.6 vs 18.0 fresh).
+// True fresh-sine values below; modes 0-5 were always measured on the real
+// sine (mode 0 runs first on the shared buffer) and agree with WAVE 0 except
+// the known machine-dependent rows.
+//   mode  latency   run1     run2     (WAVE 0 run1 for reference)
+//   0 OPTO       none  49.83    49.75    (49.13)
+//   0 OPTO       stan  56.09    57.77    (45.93)  <- machine-dependent row:
+//        this box's OPTO rows swing widely (the decomposition measured
+//        45.65-46.38 stan / 38.75 none HERE with the zz harness); the
+//        methodology is unchanged by C8 (mode 0 ran first on a fresh buffer
+//        in both harnesses). 3x today's worst (57.77) would be 173; the cap
+//        stays at the WAVE 0-recorded 140 — the strict side.
+//   0 OPTO       hq    92.42    92.19    (93.43)
+//   1 FET BLUE   none  20.23    20.07    (20.11)
+//   1 FET BLUE   stan  20.23    20.14    (20.99)
+//   1 FET BLUE   hq    40.71    40.54    (40.52)
+//   2 VCA        none   8.25     8.22     (8.23)
+//   2 VCA        stan   8.24     8.22     (8.22)
+//   2 VCA        hq    14.35    14.32    (14.28)
+//   3 BUS        none  21.04    21.19    (16.55) <- machine-dependent row
+//        (the decomposition's fresh-process D-matrix measured 22.16 here)
+//   3 BUS        stan  24.95    25.22    (21.26) <- same box drift
+//   3 BUS        hq    27.83    27.93    (24.67)
+//   4 FET BLACK  none  19.32    19.30    (19.24)
+//   4 FET BLACK  stan  19.32    19.32    (20.21)
+//   4 FET BLACK  hq    38.94    38.89    (39.78)
+//   5 STUDIO VCA none   4.51     4.48     (4.45)
+//   5 STUDIO VCA stan   4.49     4.48     (4.46)
+//   5 STUDIO VCA hq     4.73     4.71     (4.67)
+//   6 DIGITAL    none   8.82     8.84     (7.72  <- WAS MEASURED ON SILENCE)
+//   6 DIGITAL    stan   8.84     8.85     (7.72  <- WAS MEASURED ON SILENCE)
+//   6 DIGITAL    hq    17.98    17.89    (16.60 <- WAS MEASURED ON SILENCE)
+//   7 PARALLEL   none  37.60    37.58    (32.65 <- WAS MEASURED ON SILENCE)
+//   7 PARALLEL   stan  37.56    37.57    (32.63 <- WAS MEASURED ON SILENCE)
+//   7 PARALLEL   hq    37.57    37.59    (32.62 <- latency-invariant row,
+//        as expected: PARALLEL runs the native-rate path at any setting)
+// Cap law: 3x the worst measured median WITHIN each latency family at the
+// WAVE 0 recorded baseline (house keep-efficient relaxation); the caps below
+// are unchanged by the C8 re-record — every re-recorded row sits far under
+// its family cap (worst headroom: OPTO stan 57.77 vs 140 = 2.4x).
+constexpr double kStudioCompCeilingNoneUs = 150.0;  // 3x WAVE 0 worst None 49.87 = 149.6
+constexpr double kStudioCompCeilingStanUs = 140.0;  // 3x WAVE 0 worst Stan 46.31 = 138.9
+constexpr double kStudioCompCeilingHqUs = 285.0;    // 3x WAVE 0 worst HQ 93.46 = 280.4
 
 TEST(StudioCompCeiling, CpuGuardPerLatencyFamily) {
-  const juce::AudioBuffer<float> buf = makeStimulus();
   for (int m = 0; m < StudioCompressor::kNumModes; ++m) {
     for (int lm = 0; lm < 3; ++lm) {
       StudioCompressor e;
       setupStudioComp(e, m, lm);
       // House cold-start policy: run the protocol twice, guard the SECOND.
+      // C8 fix: fresh stimulus per config (see the C8 note at the top).
+      const juce::AudioBuffer<float> buf = makeStimulus();
       const double med = measureWarmStudioCompUs(e, buf);
       const double cap = lm == kLmNone   ? kStudioCompCeilingNoneUs
                          : lm == kLmStan ? kStudioCompCeilingStanUs
