@@ -195,6 +195,8 @@ struct RetroCase {
   int factor;  // chain oversampling x1/x2/x4/x8 (prepare accepts these only)
   uint64_t hash;  // recorded pre-change (pin-first, v0 baseline); re-recorded
                   // ONLY through the sanctioned protocol (see header).
+  bool alt = false;  // Alt voicing ON (stage-1 Alt matrix); NSDMI keeps the
+                     // existing 4-field positional initializers valid.
 };
 
 // WAVE 0 harness render protocol, verbatim: fresh engine, chain-rate prepare
@@ -211,6 +213,7 @@ DigestResult renderRetro(const RetroCase& c) {
   r.prepare(chainRate, kBaseBlock);
   RetroReverb::Params p;  // house defaults (the factory knob state)
   p.mode = c.mode;
+  p.alt = c.alt ? 1.0 : 0.0;
   r.setParams(p);
 
   const std::vector<float> drive = makeChainDrive(driveLen, 2);
@@ -266,6 +269,17 @@ uint64_t latencyDigest(int factor, int* firstNonZeroMode) {
   return h;
 }
 
+// Display-name slugs of record (RetroReverb::modeName, de-spaced). Namespace
+// scope: shared by the off-state matrix and the Alt matrix (one spelling).
+static const char* const kSlug[RetroReverb::kNumModes] = {
+    "smallhallb", "vocalplate",  "largehallb",   "acousticchamber",
+    "percussionplatea", "smallhalla", "concearthall", "brighthall",
+    "darkhall",   "plate",       "room",         "richchamber",
+    "smallroom",  "chamber",     "darkchamber",  "inverseroom",
+    "smallplate", "cdplatea",    "cdplateb",     "richplate",
+    "chorusecho", "resonantchords", "multibanddelay", "hallhall",
+    "plateplate", "platehall",   "platechorus",  "richsplit"};
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -293,20 +307,15 @@ TEST(RetroReverbDigestPin, LatencySamplesDigestTripwire) {
 // PRE-CHANGE on the unmodified engine (v0 baseline table in the header).
 // ---------------------------------------------------------------------------
 TEST(RetroReverbDigestPin, ModeRenderDigestsAtDefaults) {
-  // Display-name slugs of record (RetroReverb::modeName, de-spaced).
-  static const char* const kSlug[RetroReverb::kNumModes] = {
-      "smallhallb", "vocalplate",  "largehallb",   "acousticchamber",
-      "percussionplatea", "smallhalla", "concearthall", "brighthall",
-      "darkhall",   "plate",       "room",         "richchamber",
-      "smallroom",  "chamber",     "darkchamber",  "inverseroom",
-      "smallplate", "cdplatea",    "cdplateb",     "richplate",
-      "chorusecho", "resonantchords", "multibanddelay", "hallhall",
-      "plateplate", "platehall",   "platechorus",  "richsplit"};
+  // kSlug lives at namespace scope (shared with the Alt matrix below).
 
   // Recorded hashes (pin-first v0 baseline; re-record ONLY through the
   // sanctioned protocol — see the header). Rows 0 and 27 at x1 are the WAVE 0
   // legacy pins, reproduced exactly on the clean baseline before this commit.
-  static const std::array<uint64_t, RetroReverb::kNumModes> kHash{{
+  // Plain C array (lesson P2): std::size() of it is the INITIALIZER count, so
+  // the coverage static_assert below is compile-time-REAL (a std::array sized
+  // by kNumModes would make the assert tautological).
+  static const uint64_t kHash[] = {
       0xdeafd42d643a9daull,  // 0  Small Hall B      (WAVE 0 legacy)
       0x2079f47d69ef8a74ull,  // 1  Vocal Plate
       0xdeafd42d643a9daull,  // 2  Large Hall B      (bit-identical to mode 0 —
@@ -336,7 +345,7 @@ TEST(RetroReverbDigestPin, ModeRenderDigestsAtDefaults) {
       0x18eece705b3f0960ull,  // 25 Plate / Hall
       0x50717d0f7d5d9408ull,  // 26 Plate / Chorus
       0xbda888aaa16cc60bull,  // 27 Rich Split       (WAVE 0 legacy)
-  }};
+  };
 
   int row = 0;
   for (int m = 0; m < RetroReverb::kNumModes; ++m, ++row) {
@@ -348,6 +357,61 @@ TEST(RetroReverbDigestPin, ModeRenderDigestsAtDefaults) {
   static_assert(RetroReverb::kNumModes ==
                     static_cast<int>(std::size(kHash)),
                 "the pin matrix must cover every one of the 28 programs");
+}
+
+// ---------------------------------------------------------------------------
+// Pin 5 — Alt voicing digests (stage 1): the 22 extended programs with the
+// alternate voicing ON at x1, house-default Params otherwise (same render
+// protocol as Pin 2: fresh engine, 2 s chain-rate drive, FNV-1a-64 over the
+// float bits). NEW surface — no pre-change baseline exists — so these hashes
+// are a v1 record taken post-implementation (the pin-first protocol's
+// identity-table end state, see the header). Determinism attestation: the
+// stage-1 campaign double-rendered all 22 Alt rows in fresh instances
+// (22/22 bit-identical, mism=0) and the retroreverb engine carries no RNG.
+// The OFF-state rows (Pins 1-4) are the bit-identity proof that the Alt
+// hard-skip leaves every shipped render untouched.
+// ---------------------------------------------------------------------------
+TEST(RetroReverbDigestPin, AltRenderDigests) {
+  // Recorded hashes (v1 record, stage-1 Alt wave; see the block comment).
+  // Taken on the implemented tree with the FINAL locked table (campaign
+  // run6): m8 cap_alt=0.99, m19 cap_alt=0.93, m21 wet_gain_alt=0.35,
+  // m22 fb_cell_push=128; all other rows per the approved 22-row set.
+  static const uint64_t kAltHash[] = {
+      0xdeda97a3463f5ef7ull,  // 6  Concert Hall   "Grand"
+      0x2621ae08d94adb51ull,  // 7  Bright Hall    "Warm"
+      0x0c6c09147a462d10ull,  // 8  Dark Hall      "Deeper"   (cap_alt=0.99 campaign-measured)
+      0xf40f1e23b3d070ceull,  // 9  Plate          "Lush"
+      0xf343354b8ee1ea12ull,  // 10 Room           "Bigger"
+      0xc974a67a3958e9a6ull,  // 11 Rich Chamber   "Huge"
+      0x9b6c803eba8ee86dull,  // 12 Small Room     "Larger"
+      0x36602847cc1edb43ull,  // 13 Chamber        "Airy"
+      0xeceb5f5696bf16d9ull,  // 14 Dark Chamber   "Deep"
+      0x5ae3770255aacc28ull,  // 15 Inverse Room   "Inverted Lush" (E3 floor-only row — owner
+                             //     decision; re-recorded post-decision, run10)
+      0xb7880663b431334eull,  // 16 Small Plate    "Grand Plate"
+      0x3c72fdaffede7b3cull,  // 17 CD Plate A     "Motion+"
+      0xf8122eb18f6f58e5ull,  // 18 CD Plate B     "Wide"
+      0x2f80fa8ea5a20e77ull,  // 19 Rich Plate     "Lush"     (cap_alt=0.93 campaign-measured)
+      0xe3659163cf4ad5c6ull,  // 20 Chorus & Echo  "Echo+"
+      0x40363deaf850ccd1ull,  // 21 Resonant Chords "Ring+"   (wet_gain_alt=0.35 campaign)
+      0xd6428264194025faull,  // 22 Multiband Delay "Dub"    (fb_cell_push=128 campaign)
+      0xde9c43200c24522eull,  // 23 Hall / Hall    "Lush Dual"
+      0x980d66ac18785c53ull,  // 24 Plate / Plate  "Grand Dual"
+      0xd2ee62fd5c701d91ull,  // 25 Plate / Hall   "Wet Hall"
+      0xe260b96490ab15eeull,  // 26 Plate / Chorus "Chorus+"
+      0x43ce892020b74741ull,  // 27 Rich Split     "Split Wide"
+  };
+  static_assert(std::size(kAltHash) ==
+                    static_cast<size_t>(RetroReverb::kNumModes - 6),
+                "the Alt matrix must cover every one of the 22 extended programs");
+
+  int row = 0;
+  for (int m = 6; m < RetroReverb::kNumModes; ++m, ++row) {
+    char name[64];
+    std::snprintf(name, sizeof(name), "rr-alt-m%02d-%s-x1", m, kSlug[m]);
+    RetroCase c{name, m, 1, kAltHash[static_cast<size_t>(row)], true};
+    checkCase(c);
+  }
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,7 @@
 #pragma once
 #include "concert48.hpp"
 #include "bank.hpp"
+#include "alt_voicing.hpp"
 namespace retroreverb::xl {
 // One prepared native engine per extended character (22 graphs). Engines arm
 // LAZILY: prepareAll()/resetAll() only validate + remember the bank, and the
@@ -13,9 +14,12 @@ namespace retroreverb::xl {
 // (0..21), wet-only (the block's Mix adds the dry).
 // The fader values the block drives on an extended program. Mapped onto the
 // program's 48 raw fader slots + the separate dirt/diffusion/mod paths.
+// alt selects the curated alternate voicing (alt_voicing.hpp); false = the
+// program's base voice, and the Alt branch in setControlsImpl is hard-skipped.
 struct XlParams {
   float decay=0.5f, treble=0.5f, pre=0.2f, diffusion=0.15f, dirt=0.0f,
         mid=0.5f, bass=0.5f, modRate=0.5f, modDepth=0.5f;
+  bool alt=false;
 };
 // The program's factory fader state, rebuilt from its UI pages (cell -> raw).
 static std::array<uint8_t,48> factoryRaw(const ProgramData& prog) noexcept {
@@ -182,20 +186,57 @@ struct XLEngineSet {
   // Knob-event dirty check (mirrors the base engine's same_controls gate in
   // engine48.hpp): setControlsImpl recompiles the dynamics/filter/modulation
   // tables, and it runs under chainMutex with a blocking audio-thread
-  // fallback, so an event whose nine XlParams fields are bit-identical to the
+  // fallback, so an event whose ten XlParams fields are bit-identical to the
   // last applied set skips the recompile entirely. Changed params recompile
   // exactly as before — setControlsImpl is a deterministic function of
   // bank+index+params, so skipping a redundant call cannot change output.
   static bool sameParams(const XlParams& a,const XlParams& b) noexcept {
     return a.decay==b.decay && a.treble==b.treble && a.pre==b.pre
         && a.diffusion==b.diffusion && a.dirt==b.dirt && a.mid==b.mid
-        && a.bass==b.bass && a.modRate==b.modRate && a.modDepth==b.modDepth;
+        && a.bass==b.bass && a.modRate==b.modRate && a.modDepth==b.modDepth
+        && a.alt==b.alt;
   }
   template<Graph g, unsigned idx>
   static void setControlsImpl(Native48<g>& e, const Bank& bank, const XlParams& p) noexcept {
     const auto& prog=bank.programs[idx];
     auto raw=factoryRaw(prog);
     applyFaders(prog, raw, p);
+    // ---- Alt voicing (STAGE 1): the single hard-skip branch. When p.alt is
+    // false this block never executes and every value below keeps its pre-Alt
+    // expression, so the off-state render is bit-identical (the whole-term
+    // hard-skip law; the 32 digest pins are the proof). All deltas are
+    // control-side: raw cells land before apply_static + set_native_controls,
+    // the diffusion floor and the mod deltas at their own call sites, and the
+    // cap/wet trims ride set_native_controls' cap_alt/wet_gain_alt params.
+    float cap_alt=0.0f, wet_gain_alt=0.0f;
+    unsigned diffusion_floor=0;
+    unsigned mod_borrow=0xFF;
+    unsigned mod_rate_x16=16;
+    unsigned mod_step_add=0;
+    if (p.alt) {
+      const AltVoicing& cand=alt_voicings[idx];
+      if (cand.present) {
+        // Decay remap: the fader maps onto [decay_lo, decay_hi] raw instead of
+        // [0, 254] (identity at the defaults, so rows without a remap are
+        // value-identical). decay_dual also remaps the second-side decay cells
+        // (6/7 low/mid on the dual programs 23/24/27).
+        const uint8_t d=(uint8_t)(cand.decay_lo+p.decay*(float)(cand.decay_hi-cand.decay_lo));
+        raw[0]=d; raw[1]=d;
+        if (cand.decay_dual) { raw[6]=d; raw[7]=d; }
+        // Multiband Delay feedback-cell push: cells 36/37 exist in the bank
+        // (filter slots on rows 2/3) but the wrapper never drives them; the
+        // approved Dub row pushes a campaign-measured raw into both. 0 = keep
+        // the factory values.
+        if (cand.fb_cell_push!=0) { raw[36]=cand.fb_cell_push; raw[37]=cand.fb_cell_push; }
+        cap_alt=cand.cap_alt;
+        wet_gain_alt=cand.wet_gain_alt;
+        diffusion_floor=cand.diffusion_floor;
+        mod_borrow=cand.borrow_mod;
+        mod_rate_x16=cand.mod_rate_x16;
+        mod_step_add=cand.mod_step_add;
+      }
+    }
+    // ---- end Alt block ----
     // Enable the program's dynamics profile so the process path actually
     // applies the compiled control state (set_native_controls alone leaves
     // dynamics_profile_ disabled and the fader changes are discarded).
@@ -208,13 +249,17 @@ struct XLEngineSet {
     // set_native_controls.
     auto settings=prog.settings<g>();
     prog.controls.apply_static(settings, raw);
-    e.set_native_controls(settings, prog.controls, raw, false);
+    e.set_native_controls(settings, prog.controls, raw, false, cap_alt, wet_gain_alt);
     e.set_dirt(p.dirt);
     // Drive the diffusion LEVEL from the user's Diffuse knob (1..63, matching
     // the base-6 convention) while keeping the program's allpass PROFILE
     // (the shape). Previously used prog.diffusion_index (factory), which
     // silently dropped the user's Diffuse control on the extended programs.
-    e.set_diffusion(prog.diffusion, uint8_t(1 + p.diffusion * 62.0f));
+    // The Alt diffusion floor lifts the index to max(current, floor); 0 = keep.
+    uint8_t diffusion_index=uint8_t(1 + p.diffusion * 62.0f);
+    if (diffusion_index < diffusion_floor)
+      diffusion_index=(uint8_t)diffusion_floor;
+    e.set_diffusion(prog.diffusion, diffusion_index);
     // modRate/ModDepth -> the program's modulation rate + step (the engine
     // wobble). The XL modulation is off by default; enable it when the program
     // has a real modulation (flags&15 > 0) so the knobs do something. modRate
@@ -222,7 +267,12 @@ struct XLEngineSet {
     // value (the reference modulator misbehaves past ~2x, so keep the knobs in
     // a safe band). The five bare programs (no native mod) borrow the
     // modulation of the closest same-type program that has one (the fallback
-    // table below) so the knobs work on every program.
+    // table below) so the knobs work on every program. The Alt deltas ride the
+    // same scaled copy: rate x mod_rate_x16/16 (16 = identity), step +
+    // mod_step_add under the same 32 cap, and borrow_mod overrides the
+    // fallback target - the flags&15 > 0 gate below still decides whether a
+    // modulator is wired at all, so the Alt never wires one where the design
+    // has none.
     {
       // prog 13 (Rich Plate) now carries its OWN native 8-tap modulation profile
       // (see bank_data_xl.inc), so it no longer borrows Plate's (prog 3) 1-tap
@@ -234,7 +284,8 @@ struct XLEngineSet {
         0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,4,
         0xFF,0xFF,0xFF,0xFF,0xFF,14,14,0xFF,0xFF,0xFF,
         0xFF,20};
-      const unsigned fb=(idx<22u)?modFallback[idx]:0xFFu;
+      unsigned fb=(idx<22u)?modFallback[idx]:0xFFu;
+      if (mod_borrow!=0xFFu) fb=mod_borrow;
       const auto& src=(fb!=0xFFu)?bank.programs[fb]:prog;
       const auto& m=src.modulation;
       const unsigned count=m.flags&15u;
@@ -246,7 +297,11 @@ struct XLEngineSet {
         // knobs inside a narrower safe band than the 0.5x..2x that was tried
         // first. The clamp in modulation.hpp still bounds the phase.
         mod.rate_tenths=(uint32_t)std::min(100000.0,(double)m.rate_tenths*(0.5+p.modRate*1.0));
+        if (mod_rate_x16!=16u)
+          mod.rate_tenths=(uint32_t)std::min(100000.0,(double)mod.rate_tenths*mod_rate_x16/16.0);
         mod.step=(uint8_t)std::min(32.0,(double)m.step*(0.5+p.modDepth*1.0));
+        if (mod_step_add!=0u)
+          mod.step=(uint8_t)std::min(32.0,(double)mod.step+mod_step_add);
         if(mod.step<1u) mod.step=1u;
         e.set_modulation(mod,src.initial_modulation,true);
       }
@@ -292,6 +347,36 @@ struct XLEngineSet {
     }
     controls_applied_[index] = true;
     applied_params_[index] = p;
+  }
+  // Diagnostic seam (Alt stability tests, not audio path): the cumulative
+  // in-loop saturation count of the engine at `index`. A not-yet-armed engine
+  // reports 0 (its counter starts at 0 on arm/reset anyway).
+  uint64_t saturationCount(unsigned index) const noexcept {
+    switch (index) {
+      case 0: return e0.concert().saturation_count();
+      case 1: return e1.concert().saturation_count();
+      case 2: return e2.concert().saturation_count();
+      case 3: return e3.concert().saturation_count();
+      case 4: return e4.concert().saturation_count();
+      case 5: return e5.concert().saturation_count();
+      case 6: return e6.concert().saturation_count();
+      case 7: return e7.concert().saturation_count();
+      case 8: return e8.concert().saturation_count();
+      case 9: return e9.concert().saturation_count();
+      case 10: return e10.concert().saturation_count();
+      case 11: return e11.concert().saturation_count();
+      case 12: return e12.concert().saturation_count();
+      case 13: return e13.concert().saturation_count();
+      case 14: return e14.concert().saturation_count();
+      case 15: return e15.concert().saturation_count();
+      case 16: return e16.concert().saturation_count();
+      case 17: return e17.concert().saturation_count();
+      case 18: return e18.concert().saturation_count();
+      case 19: return e19.concert().saturation_count();
+      case 20: return e20.concert().saturation_count();
+      case 21: return e21.concert().saturation_count();
+      default: return 0;
+    }
   }
 };
 } // namespace

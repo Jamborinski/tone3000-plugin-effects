@@ -367,6 +367,15 @@ TEST(RetroReverbTest, ZeroLatency) {
 // edges: decay {0, .5, 1} x dirt {0, 1}.
 TEST(RetroReverbTest, AllProgramsBoundedFinite) {
   const auto in = burstThenSilence(0.4f, 256, 8192);
+  // Saturation ceilings (MEASURED, stage-1 Alt wave): with this test's own
+  // excitation the loop-sum clamp fired on exactly two programs in both
+  // states — mode 8 (max 996: Alt-on decay=1 dirt=1; off-state max 221) and
+  // mode 21 (max 2); the other 26 programs stayed at 0. The ceiling is
+  // >= 10x the worst measured count (10000 / 996 = 10.04x) and covers both
+  // states; a runaway loop trips it by orders of magnitude. Campaign
+  // cross-check (run6 peak sweep, decay=0.5 amp=0.5 window): m8=343, m21=51,
+  // all others 0 — same two programs, same order.
+  constexpr uint64_t kSatCeiling = 10000;
   for (int mode = 0; mode < RetroReverb::kNumModes; ++mode) {
     for (double decay = 0.0; decay <= 1.0001; decay += 0.5) {
       for (double dirt = 0.0; dirt <= 1.0001; dirt += 1.0) {
@@ -381,6 +390,30 @@ TEST(RetroReverbTest, AllProgramsBoundedFinite) {
         for (float s : out)
           EXPECT_TRUE(std::isfinite(s)) << "mode=" << mode;
         EXPECT_LT(peak(out), 100.0f) << "mode=" << mode;
+        EXPECT_LT(d.saturationCount(mode), kSatCeiling) << "mode=" << mode;
+      }
+    }
+  }
+  // Alt dimension (stage 1): the 22 extended programs with the alternate
+  // voicing ON — the same bounded/finite contract, the same saturation
+  // ceiling, both states checked (the seam counts the engine's in-loop
+  // sum-clamp events since arm/reset).
+  for (int mode = 6; mode < RetroReverb::kNumModes; ++mode) {
+    for (double decay = 0.0; decay <= 1.0001; decay += 0.5) {
+      for (double dirt = 0.0; dirt <= 1.0001; dirt += 1.0) {
+        RetroReverb d;
+        d.prepare(kFs);
+        RetroReverb::Params p;
+        p.mode = mode;
+        p.alt = 1.0;
+        p.decay = decay;
+        p.dirt = dirt;
+        d.setParams(p);
+        const auto out = render(d, in);
+        for (float s : out)
+          EXPECT_TRUE(std::isfinite(s)) << "mode=" << mode << " alt";
+        EXPECT_LT(peak(out), 100.0f) << "mode=" << mode << " alt";
+        EXPECT_LT(d.saturationCount(mode), kSatCeiling) << "mode=" << mode << " alt";
       }
     }
   }
@@ -567,14 +600,15 @@ TEST(RetroReverbTest, BareProgramModIsLive) {
 // a fallback program (the Rich Plate, mode 19).
 TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
   const double kFsT = 48000.0;
-  const int mode = 19;  // Rich Plate (bare: uses the Plate (3) fallback mod)
   const double in[] = {0.0, 0.25, 0.5, 0.75, 1.0};
   // Returns the peak and reports finiteness via `finiteOut` -- no sentinel:
   // a -1.0 "non-finite" return would silently double as a legitimate
   // (silent-but-finite) zero peak and conflate the two failure messages.
-  auto renderMod = [&](double modRate, double modDepth, bool& finiteOut) -> double {
+  auto renderMod = [&](int mode, bool altOn, double modRate, double modDepth,
+                       bool& finiteOut) -> double {
     RetroReverb d; d.prepare((int)kFsT);
     RetroReverb::Params p; p.mode = mode;
+    p.alt = altOn ? 1.0 : 0.0;
     p.modRate = modRate; p.modDepth = modDepth;
     d.setParams(p);
     const int total = (int)(kFsT * 1.0);
@@ -596,9 +630,11 @@ TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
     }
     return peak;
   };
+  // The original pin: mode 19 (Rich Plate, bare: uses the Plate (3) fallback
+  // mod), Alt off.
   for (double r : in) for (double dp : in) {
     bool finite = true;
-    const double peak = renderMod(r, dp, finite);
+    const double peak = renderMod(19, false, r, dp, finite);
     std::cout << "  [mod-grid] rate=" << r << " depth=" << dp << " peak=" << peak << std::endl;
     EXPECT_TRUE(finite) << "the mod output must stay FINITE (no runaway) at rate=" << r << " depth=" << dp;
     // The peak must be bounded (a runaway would blow to a huge value).
@@ -607,6 +643,20 @@ TEST(RetroReverbTest, ModStaysFiniteAcrossGrid) {
     // regressions that are finite but silent).
     EXPECT_GT(peak, 0.0) << "the mod output must be non-silent at rate=" << r << " depth=" << dp;
   }
+  // Alt dimension (stage 1): the same 5x5 rate/depth grid with the alternate
+  // voicing ON for all 22 extended programs. Every one of the 22 has a wired
+  // modulator (its own profile or the fallback/borrow table — the Alt deltas
+  // only rescale the existing gated path and redirect the borrow source; they
+  // never wire a modulator where the design has none).
+  for (int m = 6; m < RetroReverb::kNumModes; ++m)
+    for (double r : in) for (double dp : in) {
+      bool finite = true;
+      const double peak = renderMod(m, true, r, dp, finite);
+      std::cout << "  [mod-grid-alt] mode=" << m << " rate=" << r << " depth=" << dp << " peak=" << peak << std::endl;
+      EXPECT_TRUE(finite) << "the Alt mod output must stay FINITE (no runaway) at mode=" << m << " rate=" << r << " depth=" << dp;
+      EXPECT_LT(peak, 10.0) << "the Alt mod output must stay bounded at mode=" << m << " rate=" << r << " depth=" << dp;
+      EXPECT_GT(peak, 0.0) << "the Alt mod output must be non-silent at mode=" << m << " rate=" << r << " depth=" << dp;
+    }
 }
 
 // BENCHMARK tier (2026-12-05 shard wave): 21.5 s SUCCEED()-only calibration table printer
@@ -1135,11 +1185,13 @@ TEST(RetroReverbTest, AllProgramsCornerExtremesBounded) {
   // other cap-branch corner is >= 11x and every decay-branch corner >= 270x.
   // Renders are bit-deterministic, so these margins are fixed, not flaky.
   const auto inDecay = burstThenSilence(0.5f, 4096, 6 * kFs);
-  auto checkDecayZero = [&](const std::string& what, int m, bool allZero) {
+  auto checkDecayZero = [&](const std::string& what, int m, bool allZero,
+                            bool altOn) {
     RetroReverb d;
     d.prepare(kFs);
     RetroReverb::Params p;
     p.mode = m;
+    if (altOn) p.alt = 1.0;
     if (allZero) {
       for (const auto& f : faders())
         f.set(p, 0.0);
@@ -1176,7 +1228,7 @@ TEST(RetroReverbTest, AllProgramsCornerExtremesBounded) {
             "mode=" + std::to_string(m) + " " + f.name + "=" + std::to_string(corner);
         check(what, render(d, in));
         if (std::strcmp(f.name, "decay") == 0 && corner == 0.0)
-          checkDecayZero(what, m, false);
+          checkDecayZero(what, m, false, false);
       }
     }
     for (const double corner : {0.0, 1.0}) {
@@ -1191,7 +1243,49 @@ TEST(RetroReverbTest, AllProgramsCornerExtremesBounded) {
           "mode=" + std::to_string(m) + " all-" + std::to_string((int)corner);
       check(what, render(d, in));
       if (corner == 0.0)
-        checkDecayZero(what, m, true);
+        checkDecayZero(what, m, true, false);
+    }
+  }
+  // Alt dimension (stage 1): the same corner battery with the alternate
+  // voicing ON for the 22 extended programs. alt is NOT a fader (it is a
+  // mode-like toggle), so it is an explicit pass, not a faders() entry.
+  // MEASURED margins (campaign, bit-deterministic): the tightest Alt decay=0
+  // corners are mode 22 "Dub" (fb_cell_push=128: decay-knob-0 late=3.4e-5 and
+  // all-0 late=3.8e-5 vs the 1e-4 cap — 2.6x/2.9x; its echo loop rings down
+  // slowly exactly like the off-state mode-22 corners above) and mode 8
+  // "Deeper" (cap_alt=0.99: decay-knob-0 late=7.9e-5 vs first=4.4e-2 — 550x).
+  // Every other Alt corner is >= 10x on its branch.
+  for (int m = 6; m < RetroReverb::kNumModes; ++m) {
+    for (const auto& f : faders()) {
+      for (const double corner : {0.0, 1.0}) {
+        RetroReverb d;
+        d.prepare(kFs);
+        RetroReverb::Params p;
+        p.mode = m;
+        p.alt = 1.0;
+        f.set(p, corner);
+        d.setParams(p);
+        const std::string what =
+            "alt mode=" + std::to_string(m) + " " + f.name + "=" + std::to_string(corner);
+        check(what, render(d, in));
+        if (std::strcmp(f.name, "decay") == 0 && corner == 0.0)
+          checkDecayZero(what, m, false, true);
+      }
+    }
+    for (const double corner : {0.0, 1.0}) {
+      RetroReverb d;
+      d.prepare(kFs);
+      RetroReverb::Params p;
+      p.mode = m;
+      p.alt = 1.0;
+      for (const auto& f : faders())
+        f.set(p, corner);
+      d.setParams(p);
+      const std::string what =
+          "alt mode=" + std::to_string(m) + " all-" + std::to_string((int)corner);
+      check(what, render(d, in));
+      if (corner == 0.0)
+        checkDecayZero(what, m, true, true);
     }
   }
 }
@@ -1204,11 +1298,12 @@ TEST(RetroReverbTest, AllProgramsCornerExtremesBounded) {
 TEST(RetroReverbTest, LongSoakStaysFinite) {
   const int burst = kFs;          // 1 s excitation
   const int soakSec = 30;         // >= 30 s of tail (task floor)
-  for (const int mode : {0, 6, 13, 19, 27}) {
+  auto soakCell = [&](int mode, bool altOn) {
     RetroReverb d;
     d.prepare(kFs);
     RetroReverb::Params p;
     p.mode = mode;
+    if (altOn) p.alt = 1.0;
     p.decay = 1.0;
     p.dirt = 1.0;
     p.modDepth = 1.0;
@@ -1239,7 +1334,8 @@ TEST(RetroReverbTest, LongSoakStaysFinite) {
     double maxSoFar = prev;
     for (int w = 1; w < soakSec; ++w) {
       const double cur = rms(out, burst + w * kFs, kFs);
-      std::cout << "  [soak] mode=" << mode << " win=" << w << " rms=" << cur << std::endl;
+      std::cout << "  [soak] mode=" << mode << (altOn ? " alt" : "")
+                << " win=" << w << " rms=" << cur << std::endl;
       EXPECT_LE(cur, maxSoFar * 1.25 + 1e-9)
           << "mode=" << mode << " window " << w << " exceeded the running max "
           << maxSoFar << " -> " << cur;
@@ -1249,8 +1345,16 @@ TEST(RetroReverbTest, LongSoakStaysFinite) {
     EXPECT_LE(prev, first * 2.0 + 1e-9)
         << "mode=" << mode << " net growth over the soak: last window " << prev
         << " vs first " << first;
-    std::cout << "  [soak] mode=" << mode << " windowMax=" << maxSoFar << std::endl;
-  }
+    std::cout << "  [soak] mode=" << mode << (altOn ? " alt" : "")
+              << " windowMax=" << maxSoFar << std::endl;
+  };
+  for (const int mode : {0, 6, 13, 19, 27}) soakCell(mode, false);
+  // Alt dimension (stage 1): the heaviest corner with the alternate voicing
+  // ON for all 22 extended programs (measured +26 s wall; the 30 s floor is
+  // the task contract, kept). The campaign's 60-s Alt soaks at this corner
+  // (run1-run5 evidence) showed net decay or flat limit-cycle floors on every
+  // row — no Alt row grows.
+  for (int mode = 6; mode < RetroReverb::kNumModes; ++mode) soakCell(mode, true);
 }
 
 // (d) Block-size invariance. Base programs run a purely per-sample path (the

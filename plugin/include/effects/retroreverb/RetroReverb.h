@@ -83,6 +83,10 @@ class RetroReverb {
   static constexpr int kMaxHaasSamples = 12;
 
   static const char* modeName(int index);
+  /** The curated alternate-voicing name for `index` ("" for base modes and
+      programs without an Alt row). Stage-2 UI reads this for the mode-line
+      suffix; the table itself lives in xl/alt_voicing.hpp. */
+  static const char* altName(int index);
 
   struct Params {
     int mode = 0;          // 0..27 (kNumModes): 0..5 base, 6..27 extended
@@ -97,6 +101,7 @@ class RetroReverb {
     double modDepth = 0.4;   // 0..1 -> modulation step 1..64
     double dirt = 0.0;       // 0..1 -> converter dirt
     double width = 0.5;      // 0..1 -> M/S width (0=mono, 0.5=unity, 1=extended)
+    double alt = 0.0;        // 0=off, >=0.5=alternate voicing; XL modes 6..27 only until the base wave lands (base modes ignore it)
   };
 
   /** Prepare at the chain rate. The engine is native 48 kHz: a chain rate of
@@ -120,6 +125,11 @@ class RetroReverb {
   int latencySamples() const { return 0; }
   const Params& params() const { return params_; }
   bool ready() const { return prepared_; }
+  /** Diagnostic seam (Alt stability tests, not the audio path): cumulative
+      in-loop saturation count of the engine at `mode` since the last
+      prepare()/reset(). Non-const: the base-mode path reads engine_.hall(),
+      which is non-const; the XL path forwards to XLEngineSet::saturationCount. */
+  uint64_t saturationCount(int mode);
 
  private:
   static const retroreverb::ProgramBank* sharedBank();

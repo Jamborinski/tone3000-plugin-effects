@@ -75,6 +75,18 @@ const char* RetroReverb::modeName(int index) {
   return retroreverb::program_names[retroreverb::program_count - 1];
 }
 
+const char* RetroReverb::altName(int index) {
+  if (index < 6 || index >= kNumModes) return "";
+  const auto& av = retroreverb::xl::alt_voicings[static_cast<unsigned>(index - 6)];
+  return av.present ? av.name : "";
+}
+
+uint64_t RetroReverb::saturationCount(int mode) {
+  if (mode < 0 || mode >= kNumModes) return 0;
+  if (mode >= 6) return xl_.saturationCount(static_cast<unsigned>(mode - 6));
+  return engine_.hall().saturation_count();
+}
+
 void RetroReverb::prepare(double sampleRate, int maxBlockFrames) {
   prepared_ = false;
   // The engine runs at its native 48 kHz (the house 48k chain domain). The
@@ -162,6 +174,7 @@ void RetroReverb::setParams(const Params& next) {
   params_.modDepth = juce::jlimit(0.0, 1.0, params_.modDepth);
   params_.dirt = juce::jlimit(0.0, 1.0, params_.dirt);
   params_.width = juce::jlimit(0.0, 1.0, params_.width);
+  params_.alt = juce::jlimit(0.0, 1.0, params_.alt);
   // Per-lane Haas offset (1ch / stereo-chain width, the BBD law): 0 at
   // width=0, kMaxHaasSamples at width=1. The L lane reads the wet δ samples
   // earlier (the R lane reads the current wet), so the two 1-ch lanes
@@ -174,7 +187,10 @@ void RetroReverb::setParams(const Params& next) {
   // coefficients produces a transient - but zeroing it on every setParams
   // (e.g. an unrelated decay move mid-tail) ticks the tail by itself. The
   // dirty-compare covers the wrapper post-filter inputs: mode (base <-> XL
-  // switches the filter chain on/off) + treble/crossover/bass.
+  // switches the filter chain on/off) + treble/crossover/bass. alt is
+  // deliberately NOT here: its LPF-floor/shelf deltas ride the smoothing
+  // block in process(), so an Alt toggle ramps like any coefficient move
+  // instead of ticking the filter state with a reset.
   const bool coefChanged = params_.mode != coefParams_.mode ||
                            params_.treble != coefParams_.treble ||
                            params_.crossover != coefParams_.crossover ||
@@ -203,6 +219,9 @@ void RetroReverb::setParams(const Params& next) {
     xp.bass = static_cast<float>(params_.bass);
     xp.modRate = static_cast<float>(params_.modRate);
     xp.modDepth = static_cast<float>(params_.modDepth);
+    // Alt maps on the extended programs ONLY (base modes 0..5 keep their
+    // pre-Alt path until the base wave lands; they ignore params_.alt).
+    xp.alt = params_.alt >= 0.5;
     if (auto* b = loadSharedXlBank()) xl_.setControls(mode - 6, *b, xp);
     return;
   }
@@ -255,15 +274,31 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   const bool shape = (g != 1.0f) && numChannels > 1;
   const bool isXl = params_.mode >= 6;
   const unsigned xlIndex = static_cast<unsigned>(params_.mode - 6);
+  // Alt voicing (STAGE 1, XL modes only): the curated row's wrapper-side
+  // deltas — the LPF floor and the bass-shelf shift — are looked up once per
+  // block here and feed the smoothing below (click-free ramp, like any
+  // coefficient move). The engine-side deltas (decay remap, cap/wet trims,
+  // diffusion floor, mod deltas, fb-cell push) ride setControlsImpl instead.
+  // nullptr = off / base mode / no table row: every use below is value-
+  // identical to the pre-Alt expression (hard-skip law).
+  const retroreverb::xl::AltVoicing* altV = nullptr;
+  if (isXl && params_.alt >= 0.5) {
+    const auto& cand = retroreverb::xl::alt_voicings[xlIndex];
+    if (cand.present) altV = &cand;
+  }
   // Post low-pass for the treble (extended programs only): the in-feedback
   // high-cut of the ported network is dead (its delay-line taps are empty),
   // so drive a one-pole LPF on the wet output. A treble cut removes the
   // highs, so this is a low-pass: the default (0.5) and up are neutral
   // (~20 kHz, no cut) so they don't fight the mid shelf; the lower half
-  // ramps the cutoff down to a 3 kHz floor (darkest).
+  // ramps the cutoff down to a 3 kHz floor (darkest). The Alt row may raise
+  // that floor (lpf_floor_alt, Hz; 0 = keep 3000) — value-identical when the
+  // row is absent because the floor then IS 3000.0f in the same expression.
+  const float lpfFloor = (altV && altV->lpf_floor_alt != 0)
+                             ? static_cast<float>(altV->lpf_floor_alt) : 3000.0f;
   float lpfFc;
   if (params_.treble >= 0.5) lpfFc = 20000.0f;
-  else lpfFc = 3000.0f * std::pow(20000.0f / 3000.0f, static_cast<float>(params_.treble * 2.0));
+  else lpfFc = lpfFloor * std::pow(20000.0f / lpfFloor, static_cast<float>(params_.treble * 2.0));
   float lpfA = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * lpfFc / 48000.0f);
   // Crossover: a unity-gain one-pole HPF that trims the low-end rumble. 0.5
   // and up are neutral (~20 Hz, no cut); the lower half ramps the cutoff up
@@ -278,7 +313,10 @@ void RetroReverb::process(juce::AudioBuffer<float>& buffer) {
   // -6..+6 dB (0 = tighter lows, 1 = more rumble). A low-pass extracts the
   // lows; the gain boosts/cuts them. Stable by construction (one pole).
   {
-    const float shDb = static_cast<float>((params_.bass - 0.5) * 12.0);
+    float shDb = static_cast<float>((params_.bass - 0.5) * 12.0);
+    // The Alt row may shift the shelf target (shelf_db_shift, dB; 0 = keep).
+    if (altV && altV->shelf_db_shift != 0)
+      shDb += static_cast<float>(altV->shelf_db_shift);
     shGain_ = std::pow(10.0f, shDb / 20.0f);
     const float shFc = 200.0f;
     shA_ = 1.0f - std::exp(-2.0f * static_cast<float>(juce::MathConstants<double>::pi) * shFc / 48000.0f);

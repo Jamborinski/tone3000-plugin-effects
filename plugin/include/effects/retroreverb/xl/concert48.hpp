@@ -49,12 +49,19 @@ public:
         dynamics_profile_=profile;dynamics_.reset(initial);slow_clock_=fast_clock_=0;
     }
     void set_native_controls(const Settings& base,const ControlProfile& controls,const std::array<uint8_t,48>& raw,
-        bool optimization) noexcept {
+        bool optimization, float cap_alt=0.0f, float wet_gain_alt=0.0f) noexcept {
         if constexpr(rich_chorus_graph(graph)) {
             if(control_profile_) {
                 control_profile_=&controls;control_base_=base;control_values_=raw;
                 dynamic_enabled_=(raw[42]&1)!=0;optimization_enabled_=optimization;
-                rich_.request(raw,optimization);return;
+                rich_.request(raw,optimization);
+                // The rich-chorus early-return skips the normal-path trim block
+                // below, so the Alt loop/output trims must be applied here too
+                // (Rich Plate's measured cap_alt/wet_gain_alt land on an Alt
+                // toggle). cap_alt/wet_gain_alt == 0 keeps the base values, so
+                // this is idempotent and render-identical when Alt is inactive.
+                apply_loop_trims(cap_alt,wet_gain_alt);
+                return;
             }
         }
         const bool rebuild_size=controls.size.enabled && (!control_profile_ ||
@@ -69,6 +76,18 @@ public:
         if constexpr(rich_chorus_graph(graph))
             rich_.reset(dynamics_profile_,controls,raw,dynamics_.state(),concert_.settings(),0,dynamic_enabled_,optimization);
         if(rebuild_size) concert_.recompile_modulation();
+        apply_loop_trims(cap_alt,wet_gain_alt);
+    }
+    // Loop-gain trim + per-program wet output gain, shared by the normal and
+    // the rich-chorus early-return control paths. cap_alt/wet_gain_alt are the
+    // Alt-voicing overrides (0 = keep the program's constexpr base); they are
+    // applied AFTER the base selection so an Alt toggle re-trims mid-session.
+    // The two-trim law holds: the wet gain never touches loop gain. The
+    // WAVE-2 identity skip keeps working - set_loop_cap still sets
+    // loop_cap_unit_=(cap==1.0f), so the 20 base-1.0 graphs skip the per-row
+    // trim multiply whenever the effective cap is 1.0 (Alt inactive, or Alt
+    // active on a graph whose cap_alt is 0).
+    void apply_loop_trims(float cap_alt, float wet_gain_alt) noexcept {
         // Loop-gain trim: Rich Plate + Dark Hall have a loop gain > 1 (they run
         // away) and use a CONSTANT trim. Rich Plate runs away at ALL decay
         // levels (0.88); Dark Hall at high decay (0.98). A constant trim (not a
@@ -77,6 +96,7 @@ public:
         float cap = 1.0f;
         if constexpr (graph==Graph::rich_plate) cap = 0.88f;
         else if constexpr (graph==Graph::dark_hall) cap = 0.98f;
+        if (cap_alt != 0.0f) cap = cap_alt;
         concert_.set_loop_cap(cap);
         // Per-program WET output gain: level-matches the 22 programs (measured
         // peak at decay 0.5) to a common median. Resonant Chords is near-clip
@@ -88,6 +108,7 @@ public:
         else if constexpr (graph==Graph::multiband_delay) wet_gain = 1.37f;
         else if constexpr (graph==Graph::chamber) wet_gain = 1.29f;
         else if constexpr (graph==Graph::small_room) wet_gain = 1.18f;
+        if (wet_gain_alt != 0.0f) wet_gain = wet_gain_alt;
         wet_gain_ = wet_gain;
     }
     const DynamicsState& dynamics_state() const noexcept {

@@ -1,0 +1,122 @@
+#pragma once
+#include <array>
+#include <cstdint>
+
+namespace retroreverb::xl {
+// CONTROL-SIDE ONLY curated alternate voicings for the 22 extended programs
+// (modes 6..27; table index = mode - 6). No bank data, no topology: every
+// field is a delta XLEngineSet::setControlsImpl applies to the raw fader
+// cells / diffusion index / modulation copy BEFORE apply_static +
+// set_native_controls, plus two wrapper-side post-filter shifts
+// (shelf_db_shift, lpf_floor_alt) applied in RetroReverb::process().
+// The OFF path (Params.alt == 0) never reads this table - whole-term
+// hard-skip law: zero new float ops when Alt is inactive.
+//
+// Conventions:
+//  - decay remap: the decay fader maps onto [decay_lo, decay_hi] raw instead
+//    of [0, 254] (defaults 0/254 = identity). The approved "decay remap"
+//    is decay_lo=127 / decay_hi=254.
+//  - diffusion floor: the set_diffusion index becomes
+//    max(current index, diffusion_floor); 0 = keep. Approved floor = 24.
+//  - cap_alt / wet_gain_alt: 0 = keep the program's constexpr base value
+//    (concert48.hpp). Nonzero ONLY for the measured programs (modes 8, 19,
+//    21) - every measured value + fallback is documented in the Alt commit
+//    body and the campaign evidence dir.
+//  - mod deltas ride the existing scaled ModulationProfile copy:
+//    rate x mod_rate_x16/16 (16 = identity), step + mod_step_add clamped to
+//    the existing 32 cap. borrow_mod overrides the modFallback entry
+//    (0xFF = keep); the existing flags&15 > 0 gate still decides whether a
+//    modulator is wired at all - the Alt never wires one where the design
+//    has none.
+struct AltVoicing {
+    bool present=false;
+    const char* name="";
+    uint8_t decay_lo=0, decay_hi=254;
+    uint8_t diffusion_floor=0;
+    float cap_alt=0.0f;
+    float wet_gain_alt=0.0f;
+    uint8_t mod_rate_x16=16, mod_step_add=0;
+    uint8_t borrow_mod=0xFF;
+    bool dynamics_force=false;  // reserved in the approved design; no stage-1 row sets it
+    int8_t shelf_db_shift=0;
+    uint16_t lpf_floor_alt=0;
+    // Stage-1 extensions beyond the scout sketch (both documented in the
+    // commit body): the approved row set needs a both-sides decay remap and
+    // a Multiband Delay feedback-cell push, which the sketch's fields cannot
+    // express per-row.
+    bool decay_dual=false;      // also remap the second-side decay cells 6/7 (modes 23/24/27)
+    uint8_t fb_cell_push=0;     // mode 22: raw pushed into the feedback filter cells 36/37
+                                // (exist in the bank, the wrapper never drives them);
+                                // 0 = keep factory
+};
+
+// The owner-approved 22-row set, verbatim (mode 6 -> idx 0 ... 27 -> idx 21).
+// All rows present=true. Measured fields (cap_alt, wet_gain_alt,
+// fb_cell_push) carry the campaign-measured values; 0.0f/0 means "keep the
+// program's base" - the documented fallback for every measured row.
+inline constexpr std::array<AltVoicing, 22> alt_voicings {{
+    // 6 Concert Hall "Grand": decay remap + diffusion floor.
+    {true, "Grand", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 7 Bright Hall "Warm": brighter shelf, darker LPF floor, more diffusion.
+    {true, "Warm", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 3, 2000, false, 0},
+    // 8 Dark Hall "Deeper": measured cap (campaign), decay remap + floor.
+    {true, "Deeper", 127, 254, 24, 0.99f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 9 Plate "Lush".
+    {true, "Lush", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 10 Room "Bigger".
+    {true, "Bigger", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 11 Rich Chamber "Huge".
+    {true, "Huge", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 12 Small Room "Larger" (size axis off - decay only).
+    {true, "Larger", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 13 Chamber "Airy": slower mod wobble.
+    {true, "Airy", 127, 254, 24, 0.0f, 0.0f, 12, 0, 0xFF, false, 0, 0, false, 0},
+    // 14 Dark Chamber "Deep": +2 dB shelf.
+    {true, "Deep", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 2, 0, false, 0},
+    // 15 Inverse Room "Inverted Lush": diffusion-floor-only row (owner
+    // decision 2026-12-17). The approved "more mod step" delta
+    // (mod_step_add=4) + the 127..254 decay remap are MEASURED-UNSTABLE on
+    // this program: step+4 drove the heaviest-corner soak beating to 1.61x
+    // the running max (contract 1.25x), and raw-127 x floor-24 rang the
+    // all-0 decay corner (late 0.077 vs first 0.0029). The floor-24-only
+    // config passes both contracts (all-0 late=2.1e-37; bounded soak) —
+    // floor 24 also STABILIZES the pre-existing m15 mod-LFO x loop beating
+    // (the floor-0 config is a value-no-op vs off-state at the soak corner
+    // and fails it: pre-existing engine behavior, recorded as a follow-up
+    // finding in the campaign evidence, not fixed in this wave). Row stays
+    // audition-amendable — the owner can re-curate m15's character without
+    // engine rework. Full matrix: evidence run logs + commit body.
+    {true, "Inverted Lush", 0, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 16 Small Plate "Grand Plate".
+    {true, "Grand Plate", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 17 CD Plate A "Motion+": faster + wider mod, longer decay.
+    {true, "Motion+", 127, 254, 0, 0.0f, 0.0f, 12, 8, 0xFF, false, 0, 0, false, 0},
+    // 18 CD Plate B "Wide": wider + faster mod, more diffusion (decay untouched).
+    {true, "Wide", 0, 254, 24, 0.0f, 0.0f, 14, 4, 0xFF, false, 0, 0, false, 0},
+    // 19 Rich Plate "Lush": measured cap (campaign; the 0.88 base chokes the
+    // runaway at ALL decays) + decay remap + floor + wet-gain re-trim.
+    {true, "Lush", 127, 254, 24, 0.93f, 2.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 20 Chorus & Echo "Echo+": slower + wider mod, more diffusion.
+    {true, "Echo+", 0, 254, 24, 0.0f, 0.0f, 10, 4, 0xFF, false, 0, 0, false, 0},
+    // 21 Resonant Chords "Ring+": measured wet-gain lift (campaign), borrowed
+    // Chorus & Echo mod with an extra step.
+    {true, "Ring+", 0, 254, 0, 0.0f, 0.35f, 16, 4, 14, false, 0, 0, false, 0},
+    // 22 Multiband Delay "Dub": feedback-cell push (campaign-measured raw),
+    // borrowed Chorus & Echo mod, decay remap.
+    {true, "Dub", 127, 254, 0, 0.0f, 0.0f, 16, 0, 14, false, 0, 0, false, 128},
+    // 23 Hall / Hall "Lush Dual": both-side decay remap + floor.
+    {true, "Lush Dual", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, true, 0},
+    // 24 Plate / Plate "Grand Dual": both-side decay remap + floor.
+    {true, "Grand Dual", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, true, 0},
+    // 25 Plate / Hall "Wet Hall": one-side decay remap + floor (the approved
+    // row scopes this program to side A even though its bank also has 6/7
+    // decay cells - owner curation as given).
+    {true, "Wet Hall", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 26 Plate / Chorus "Chorus+": slower + wider mod, longer decay.
+    {true, "Chorus+", 127, 254, 0, 0.0f, 0.0f, 12, 4, 0xFF, false, 0, 0, false, 0},
+    // 27 Rich Split "Split Wide": both-side decay remap + floor, explicit
+    // borrow of the Plate / Chorus modulator (the existing fallback target).
+    {true, "Split Wide", 127, 254, 24, 0.0f, 0.0f, 16, 0, 20, false, 0, 0, true, 0},
+}};
+static_assert(alt_voicings.size() == 22, "the Alt table covers exactly the 22 extended programs");
+}  // namespace retroreverb::xl
