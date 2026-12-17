@@ -189,6 +189,23 @@ are bimodal ±30 µs whole-pass on this box.
   pins — proven by empirical env flips (`SRVERB_DHOCT` / `SRVERB_HFSUS`
   move pinned hashes).
 
+- **A2 DenseHall SoA octave damping (post-campaign addendum, 2026-12-16,
+  `b591a6a2`):** the parked A2 landed as a bit-identical extension of WAVE
+  2 — the fork-#2 octave-shelf state went SoA `octZ1_/octZ2_[shelf][line]`
+  (2x256 B, class end; the 8x228 B per-line `OctaveBandDamping` bank and
+  its `processShelf` removed) so each 4-line group runs as packed SSE2
+  (`stageDOctavePackedSse2`, WAVE 5 idiom; per-lane DF1 sequence verbatim,
+  `stageDOctaveScalar` fallback). 5-round interleaved house-protocol A/B:
+  m5 Bright Hall 87.701 → 84.901 µs (−2.80), m7 Cathedral 80.211 → 77.581
+  (−2.63), m8 78 Digital 62.951 → 60.031 (−2.92); zero base/new overlap on
+  the targets in every round; 22 non-target voices ≤ ±0.16 µs. 33/33 pin
+  rows unmoved, family 26/26, guard 25/25 under 325 µs, full suite 2056 ran
+  / 0 failed; MinGW: 29 dependent TUs at release flags, zero vfmadd/vfmsub
+  in every DenseHallReverb function. (The one suite-run `WaveChain.
+  StateSaveRestorePreservesWaveFields` failure seen mid-campaign was a
+  timing flake — Wave-only chain, no reverb; baseline suite, isolated run,
+  and the fresh in-suite run all pass.)
+
 **Guarantees.** All 29 baseline hashes render EXACTLY on campaign baseline
 `f46c0649` (voice24's documented re-record is the single series exception);
 full suite 2054 ran / 2047 passed / 7 pre-existing skips / 0 failed; per-wave
@@ -207,9 +224,9 @@ algo 10 AccurateHall FDN** (factory row `FactoryVoices.hpp:1149`,
 `pmb_` member comment "algo 15", `SharedReverbEngine.h:600`); the mode
 table above is code-verified correct.
 
-**Parked (owner-sanction required).** DenseHall A2 SIMD octave damping
-(5–9 µs hypothesis, layout-shift risk, deferred — m5/m7/m8 no longer the
-worst); sub-ULP below-gate work (`QuadTank.h:108` StereoMod sin active on
+**Parked (owner-sanction required).** ~~DenseHall A2 SIMD octave damping~~
+**LANDED 2026-12-16 `b591a6a2`** (see the A2 row above); sub-ULP below-gate
+work (`QuadTank.h:108` StereoMod sin active on
 m9 depth 0.10, −1.17 µs, under the gate); GranularPitchShifter shared-LUT
 variant (14×16 KB per-instance → 1/14 memory; per-instance avoids
 static-init questions; do not change without a ticket).
