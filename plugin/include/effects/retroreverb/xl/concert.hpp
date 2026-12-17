@@ -132,7 +132,16 @@ public:
     void set_dark_stability(float original) noexcept {
         if constexpr(graph==Graph::dark_hall) {stability_.amount(original);stability_.update(settings_);}
     }
-    void set_loop_cap(float cap) noexcept { loop_cap_ = cap; }
+    // WAVE-2 hoist: loop_cap_unit_ tracks whether loop_cap_ is exactly 1.0f.
+    // node() skips the float round-trip while the cap is unity — for
+    // |operand| <= 262144 (int16 register * 8; the dark_hall stability rows
+    // sit behind a 0.98 cap and keep the expression) float(operand) is exact
+    // (< 2^24), x * 1.0f is exact, and the int32_t round-trip is exact, so
+    // the skip is the value identity. Any cap != 1.0f (rich_plate 0.88,
+    // dark_hall 0.98, or a future runtime value) clears the flag and runs
+    // the original expression verbatim — set_loop_cap semantics are
+    // unchanged for every input.
+    void set_loop_cap(float cap) noexcept { loop_cap_=cap; loop_cap_unit_=(cap==1.0f); }
     uint32_t dark_stability_gain() const noexcept {return stability_.gain();}
     void reset() noexcept {
         settings_=base_settings_;
@@ -252,7 +261,7 @@ private:
         auto operand=int32_t(registers_[RA])*8;
         if constexpr(graph==Graph::dark_hall && (Row==41 || Row==42 || Row==94 || Row==95))
             operand=decltype(operand)(stability_.apply(operand));
-        operand=int32_t(float(operand)*loop_cap_);
+        if(!loop_cap_unit_) operand=int32_t(float(operand)*loop_cap_);
         const float scaled=float(operand)*kSoftClipDrive/262144.0f;
         operand=int32_t(soft_clip_tanh(scaled)*(262144.0f/kSoftClipDrive));
         edge(previous_magnitude_&3,previous_negative_,!Shift,operand,false);
@@ -270,6 +279,7 @@ private:
     bool coeff_smoothing_=true;
     std::array<bool,rows> is_mod_row_{};
     float loop_cap_ = 1.0f;
+    bool loop_cap_unit_ = true;  // set_loop_cap mirror: skip the identity multiply
     DarkHallStability stability_;
     ModulationProfile modulation_{};
     ModulationState initial_modulation_{};
