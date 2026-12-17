@@ -527,6 +527,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::retroReverbDirt},
         {&scales::fraction01(), "retroReverbWidth", "Width", b.retroReverbWidth,
          help::Key::retroReverbWidth},
+        // Alt: the 0/1 alternate-voicing toggle (the studioDelay T1-T4
+        // onOff pattern). XL modes 6..27 only -- the engine ignores it on the
+        // base programs until the base wave lands.
+        {&scales::onOff(), "retroReverbAlt", "Alt", b.retroReverbAlt,
+         help::Key::retroReverbAlt},
     };
   if (k == "rackreverb")
     return {

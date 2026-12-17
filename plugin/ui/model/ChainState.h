@@ -426,6 +426,7 @@ struct ChainItem {
   double retroReverbModDepth = 0.4;  // 0..1
   double retroReverbDirt = 0.0;      // 0..1
   double retroReverbWidth = 0.5;   // 0..1 (M/S width)
+  double retroReverbAlt = 0.0;     // 0/1 (alternate voicing; XL modes only)
   // RackReverb (EffectKind::RackReverb): 80s studio-rack reverb. The mode is
   // a preset loader; the continuous fields default to the mode-5 (Hall)
   // preset values, the character controls to bit-identity defaults.

@@ -407,6 +407,20 @@ const std::map<std::string, std::string>& exemptTable() {
       // reads p.scHp (only the other six cases feed an SC HPF).
       {"StudioCompressor:studioCompressorScHp@mode1",
        "FET BLUE detector is internal; setParams case 1 never reads p.scHp"},
+      // RetroReverb Alt on the BASE modes: dead BY DESIGN, not a dead knob.
+      // Stage-1 engine law: Params.alt maps only on mode >= 6 (RetroReVerb.cpp
+      // setParams' XL branch -- xp.alt; the base path never reads it), so the
+      // base renders are bit-identical at the sweep's 3 knob positions
+      // (measured: "DEAD: bit-identical at all 3 knob positions"). The
+      // node-view Alt button is DISABLED (greyed) on modes 0..5 for the same
+      // reason; the base wave lands later (owner ruling pending). Live on the
+      // 22 extended programs (pinned by RetroReverbTest.Alt* + the 22
+      // kAltHash digest rows); this kind's sweep passes are base modes 0/1
+      // (modeCount=6), hence the per-mode exemptions.
+      {"RetroReverb:retroReverbAlt@mode0",
+       "base mode ignores alt by design (stage-1 engine law); UI disabled on 0..5; XL liveness pinned by RetroReverbTest.Alt*"},
+      {"RetroReverb:retroReverbAlt@mode1",
+       "base mode ignores alt by design (stage-1 engine law); UI disabled on 0..5; XL liveness pinned by RetroReverbTest.Alt*"},
       // Convolution window params: the kernel rebuild is COALESCED TO THE
       // MESSAGE THREAD (ConvolutionReverb.cpp:603 juce::Timer), so the sweep
       // pumps the message loop after each param write. The params ARE applied

@@ -1044,6 +1044,7 @@ TEST(RetroReverbTest, ParamsRoundTripThroughState) {
       {"retroReverbModDepth", 0.79},
       {"retroReverbDirt", 0.18},
       {"retroReverbWidth", 0.91},      // the fix-wave addition: must persist
+      {"retroReverbAlt", 1.0},         // stage-2: the Alt toggle must persist (mode 19 is XL: Alt maps)
   };
   const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
 
@@ -1099,7 +1100,7 @@ TEST(RetroReverbTest, ParamsRoundTripThroughState) {
   if (auto* v = dst.getParameters().getRawParameterValue("gateEnabled"))
     *v = 0.0f;  // the blob already carries gate=0; belt-and-braces
 
-  // Value round-trip: every one of the 12 comes back exactly.
+  // Value round-trip: every one of the 13 comes back exactly.
   const auto srcRow = chainBlockRow(src, id);
   const auto dstRow = chainBlockRow(dst, id);
   ASSERT_TRUE(static_cast<bool>(srcRow)) << "src chain row missing";
@@ -1858,4 +1859,350 @@ TEST(RetroReverbTest, XlProgramFadersLiveAllPrograms) {
           << "mode=" << m << " modDepth became live on a program measured"
           << " disconnected - bank changed; revisit this audit";
   }
+}
+
+// ---------------------------------------------------------------------------
+// STAGE 2 — the Alt toggle's user-facing carrier path + per-Alt liveness.
+//
+// The UI carrier lands on RetroReverb::Params.alt (ChainBlock::retroReverbParams
+// binds .alt; ProcessorChain's setBlockParam "retroReverbAlt" handler writes the
+// field and re-pushes the packer). These tests drive the engine the way the
+// base-fader liveness tests do (XlDecayIsLive / DecayIncreasesTail shapes) and
+// pin each curated Alt's INTENDED DIRECTION (table: xl/alt_voicing.hpp). Every
+// render stays bounded + finite. Measured values are in the comments + the
+// campaign evidence dir (~/.pi/agent/campaign-evidence/zz_retroreverb_alt/).
+// ---------------------------------------------------------------------------
+
+// The lush family + the three rows that share the decay-remap mechanism but
+// were not in the brief's lush list (m6 Grand, m8 Deeper, m13 Airy): every
+// remap row maps decay onto [127,254] instead of [0,254], so at EQUAL decay
+// the Alt tail holds more energy than off. Measured tail RMS (off -> alt):
+// m6 .0147->.0201, m8 .0582->.0817, m9 .0154->.0213, m10 .0154->.0209,
+// m11 .0080->.0139, m12 .0236->.0287, m13 .0330->.0348, m16 .0154->.0213,
+// m19 .0048->.0137, m23 .0196->.0221, m24 .0324->.0359, m25 .0122->.0138,
+// m27 .0095->.0148 — all strictly rising (min margin m13 1.055x).
+TEST(RetroReverbTest, AltLushProgramsGrowTheTail) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  auto renderAlt = [&](int mode, double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = mode;
+    p.alt = alt;
+    d.setParams(p);
+    return render(d, in);
+  };
+  for (int mode : {6, 8, 9, 10, 11, 12, 13, 16, 19, 23, 24, 25, 27}) {
+    SCOPED_TRACE(mode);
+    const auto outOff = renderAlt(mode, 0.0);
+    const auto outAlt = renderAlt(mode, 1.0);
+    const double rmsOff = tailRms(outOff);
+    const double rmsAlt = tailRms(outAlt);
+    std::cout << "  [alt-lush] mode=" << mode << " off=" << rmsOff
+              << " alt=" << rmsAlt << std::endl;
+    EXPECT_GT(rmsOff, 1e-6) << "mode=" << mode << " off-state tail must not be silent";
+    EXPECT_GT(rmsAlt, rmsOff)
+        << "mode=" << mode << " Alt must grow the tail at equal decay";
+    for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(outAlt), 100.0f);
+  }
+}
+
+// Warm/dark (m7 Bright Hall "Warm" +3 dB shelf, m14 Dark Chamber "Deep"
+// +2 dB): the Alt lifts the bass low-shelf, so the tail's HF/low band-energy
+// ratio DROPS. Metric: the mean 8-bin DFT amplitude of 3-8 kHz over
+// 150-900 Hz — the multi-bin band ratio (a single 6k/500 bin is null-
+// fragile: the single-bin metric flips m7's direction on a 500 Hz null).
+// Measured ratios (off -> alt): m7 1.347 -> 1.049, m14 0.446 -> 0.342.
+TEST(RetroReverbTest, AltWarmDarkDropTheHighBand) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  auto renderAlt = [&](int mode, double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = mode;
+    p.alt = alt;
+    d.setParams(p);
+    return render(d, in);
+  };
+  auto bandAmp = [](const std::vector<float>& v, float lo, float hi, int from) {
+    double e = 0;
+    constexpr int kBins = 8;
+    for (int b = 0; b < kBins; ++b) {
+      const float f =
+          lo + (hi - lo) * (static_cast<float>(b) + 0.5f) / static_cast<float>(kBins);
+      e += static_cast<double>(dftAmp(v, f, from));
+    }
+    return e / kBins;
+  };
+  for (int mode : {7, 14}) {
+    SCOPED_TRACE(mode);
+    const auto outOff = renderAlt(mode, 0.0);
+    const auto outAlt = renderAlt(mode, 1.0);
+    const double ratioOff = bandAmp(outOff, 3000.0f, 8000.0f, kBurstLen) /
+                            bandAmp(outOff, 150.0f, 900.0f, kBurstLen);
+    const double ratioAlt = bandAmp(outAlt, 3000.0f, 8000.0f, kBurstLen) /
+                            bandAmp(outAlt, 150.0f, 900.0f, kBurstLen);
+    std::cout << "  [alt-warm] mode=" << mode << " ratioOff=" << ratioOff
+              << " ratioAlt=" << ratioAlt << std::endl;
+    EXPECT_LT(ratioAlt, ratioOff)
+        << "mode=" << mode << " Alt must drop the HF/low band-energy ratio";
+    for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(outAlt), 100.0f);
+  }
+}
+
+// Motion family (m17 Motion+, m18 Wide, m20 Echo+, m26 Chorus+). The stage-2
+// brief's uniform "modulation-side variance rises" claim is MEASURED-FALSE:
+// 8 metric variants (envelope window-RMS variance abs/rel at 2 window scales
+// and 2 diffusion settings, second-difference energy, spectral flux, 10 kHz
+// HF floor) show the envelope FALLS or stays flat under Alt on these programs
+// (full matrix: campaign evidence motion_family_matrix.txt; supervisor ruling
+// 2026-12-17: pins record measured truth, never a false law). What holds with
+// large margin is LIVENESS: the Alt's mod deltas (+4..+8 step, rate scale)
+// measurably change every motion render — tail diffRms 0.21..0.70x baseRms
+// (m17 0.0073/0.0346, m18 0.0274/0.0406, m20 0.0117/0.0168, m26 0.0098/0.0163).
+// Pin that (diffRms > 0.1x baseRms — 2-7x margin); the 22 kAltHash digest rows
+// already pin each motion Alt's exact render. The rows stay audition-amendable
+// (table-only) if the owner re-curates the "more movement" character later.
+TEST(RetroReverbTest, AltMotionProgramsStayLive) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  auto renderAlt = [&](int mode, double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = mode;
+    p.alt = alt;
+    d.setParams(p);
+    return render(d, in);
+  };
+  for (int mode : {17, 18, 20, 26}) {
+    SCOPED_TRACE(mode);
+    const auto outOff = renderAlt(mode, 0.0);
+    const auto outAlt = renderAlt(mode, 1.0);
+    const double baseRms = tailRms(outOff);
+    const double diff = tailDiffRms(outOff, outAlt);
+    std::cout << "  [alt-motion] mode=" << mode << " baseRms=" << baseRms
+              << " diffRms=" << diff << std::endl;
+    EXPECT_GT(baseRms, 1e-6) << "mode=" << mode << " off-state tail must not be silent";
+    EXPECT_GT(diff, 0.1 * baseRms)
+        << "mode=" << mode << " Alt must measurably change the motion program";
+    for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+    EXPECT_LT(peak(outAlt), 100.0f);
+  }
+}
+
+// Ring (m21 Resonant Chords "Ring+"): the measured wet-gain lift
+// (wet_gain_alt 0.35 vs the 0.25 base — campaign run2/3 linear 1.4x) raises
+// the wet level. Measured tail RMS: 0.0237 -> 0.0331 = 1.396x (the gain
+// ratio itself — the two-trim law held: wet never touched the loop).
+TEST(RetroReverbTest, AltRingRaisesTheWetLevel) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  auto renderAlt = [&](double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 21;
+    p.alt = alt;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outOff = renderAlt(0.0);
+  const auto outAlt = renderAlt(1.0);
+  const double rmsOff = tailRms(outOff);
+  const double rmsAlt = tailRms(outAlt);
+  std::cout << "  [alt-ring] off=" << rmsOff << " alt=" << rmsAlt << std::endl;
+  EXPECT_GT(rmsOff, 1e-6);
+  EXPECT_GT(rmsAlt, 1.1 * rmsOff)
+      << "Alt must lift the wet level (measured 1.40x = the 0.35/0.25 gain ratio)";
+  for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(outAlt), 100.0f);
+}
+
+// Dub (m22 Multiband Delay "Dub"): the feedback-cell push (raw 128 into the
+// bank's filter cells 36/37, campaign-measured) raises feedback/depth. The
+// effect lives at the HEAVY corner, not the defaults (the campaign grid: the
+// default-knob effect is ~0; the corner late-tail rises ~9x in the campaign's
+// geometry). Measured here at the all-1 corner (every fader maxed, the
+// campaign's corner family), campaign burst geometry (256 burst, 8192 tail,
+// late = last 2048): off 4.06e-4 -> alt 1.40e-2 = 34.6x. Assert 2x (17x
+// margin) + the bounded/finite contract (the corner is a stability-proven
+// site — stage-1 corner-extremes covers it).
+TEST(RetroReverbTest, AltDubRaisesTheFeedbackAtTheHeavyCorner) {
+  const auto in = burstThenSilence(0.5f, 256, 8192);
+  auto renderDub = [&](double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 22;
+    p.alt = alt;
+    // The all-1 corner: every fader maxed (the campaign's effect site).
+    p.decay = p.pre = p.diffusion = p.crossover = p.treble = p.mid = p.bass =
+        p.modRate = p.modDepth = p.dirt = p.width = 1.0;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outOff = renderDub(0.0);
+  const auto outAlt = renderDub(1.0);
+  const double lateOff = rms(outOff, static_cast<int>(outOff.size()) - 2048, 2048);
+  const double lateAlt = rms(outAlt, static_cast<int>(outAlt.size()) - 2048, 2048);
+  std::cout << "  [alt-dub] lateOff=" << lateOff << " lateAlt=" << lateAlt << std::endl;
+  EXPECT_GT(lateOff, 1e-7);
+  EXPECT_GT(lateAlt, 2.0 * lateOff)
+      << "Alt must raise the dub feedback/depth at the heavy corner (measured 34.6x)";
+  for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(outAlt), 100.0f);
+}
+
+// Inverse Room (m15 "Inverted Lush"): the E3 floor-only row (owner decision
+// 2026-12-17 — the approved step+4/decay-remap measured-unstable on this
+// program). Its character delta is the diffusion floor 24, which lifts the
+// default diffusion index (1+0.15*62 ~ 10) to 24 — the Alt render must be
+// DISTINCT from off (the PreDelayIsLive liveness shape). Measured:
+// baseRms 0.0187, diffRms 0.0155 = 0.83x (16x margin over the 0.05 bar).
+TEST(RetroReverbTest, AltInverseRoomDiffersFromOff) {
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
+  auto renderAlt = [&](double alt) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 15;
+    p.alt = alt;
+    d.setParams(p);
+    return render(d, in);
+  };
+  const auto outOff = renderAlt(0.0);
+  const auto outAlt = renderAlt(1.0);
+  const double baseRms = tailRms(outOff);
+  const double diff = tailDiffRms(outOff, outAlt);
+  std::cout << "  [alt-m15] baseRms=" << baseRms << " diffRms=" << diff << std::endl;
+  EXPECT_GT(baseRms, 1e-5);
+  EXPECT_GT(diff, 0.05 * baseRms)
+      << "the E3 floor-only row must differ from off (measured 0.83x)";
+  for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(outAlt), 100.0f);
+}
+
+// Click/transient: flipping Alt mid-tail must not discontinuity the output —
+// the XL path is ramp-smoothed (the wrapper post-filter coefficients ride the
+// kSmoothTauSeconds=0.15 s per-sample ramp; the engine-side deltas ride
+// setControlsImpl's dynamics path; the Alt is deliberately NOT a filter-state
+// reset — RetroReverb.cpp setParams' coefChanged comment). Mode 9 (Plate
+// "Lush" — decay-remap + diffusion-floor deltas only, no wet/cap/shelf/LPF
+// delta) toggled at a block boundary mid-tail. Assertions (measured margins
+// in comments):
+//  - per-sample boundedness: max |dx| in the toggle window <= 4x the max
+//    |dx| of the preceding block (measured 0.46x — a true step would be
+//    orders of magnitude above the local smooth delta);
+//  - block-envelope continuity: the per-block RMS ratio across the toggle
+//    stays within [0.2, 2.0] (measured 0.51/0.67 — the natural decay trend;
+//    a level jump would break the 2.0 bound in one block);
+//  - the toggle is not vacuous: the post-toggle tail differs from a matched
+//    no-toggle control render.
+TEST(RetroReverbTest, AltToggleMidTailIsRampSmoothed) {
+  constexpr int kTotal = kBurstLen + 16 * kBlock;
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTotal - kBurstLen);
+  constexpr int kToggleBlock = 6;  // mid-tail, on a block boundary
+  const int kToggleSample = kToggleBlock * kBlock;
+
+  auto renderToggle = [&](bool toggle) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 9;
+    d.setParams(p);
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(kTotal));
+    for (int blk = 0; blk * kBlock < kTotal; ++blk) {
+      if (toggle && blk == kToggleBlock) {
+        RetroReverb::Params p2;
+        p2.mode = 9;
+        p2.alt = 1.0;
+        d.setParams(p2);
+      }
+      juce::AudioBuffer<float> buf(2, kBlock);
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const size_t idx = static_cast<size_t>(blk * kBlock + i);
+        const float s = idx < in.size() ? in[idx] : 0.0f;
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < kBlock; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+  const auto out = renderToggle(true);
+  const auto control = renderToggle(false);
+  ASSERT_EQ(out.size(), control.size());
+  for (float s : out) EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(out), 100.0f);
+
+  auto maxDelta = [&](const std::vector<float>& v, int from, int to) {
+    double m = 0;
+    for (int i = std::max(1, from); i < std::min(static_cast<int>(v.size()), to); ++i)
+      m = std::max(m, std::abs(static_cast<double>(v[static_cast<size_t>(i)]) -
+                               v[static_cast<size_t>(i - 1)]));
+    return m;
+  };
+  const double preDelta =
+      maxDelta(out, kToggleSample - kBlock, kToggleSample);
+  const double toggleDelta =
+      maxDelta(out, kToggleSample - 64, kToggleSample + kBlock);
+  std::cout << "  [alt-click] preDelta=" << preDelta << " toggleDelta=" << toggleDelta
+            << std::endl;
+  EXPECT_GT(preDelta, 1e-9);
+  EXPECT_LE(toggleDelta, 4.0 * preDelta)
+      << "the Alt toggle must not step the output (measured 0.46x of the local "
+         "smooth delta; a discontinuity would sit orders of magnitude above)";
+
+  // Block-envelope continuity across the toggle.
+  const double envPrev = rms(out, (kToggleBlock - 1) * kBlock, kBlock);
+  const double envAt = rms(out, kToggleBlock * kBlock, kBlock);
+  const double envNext = rms(out, (kToggleBlock + 1) * kBlock, kBlock);
+  const double r1 = envPrev > 0 ? envAt / envPrev : 1.0;
+  const double r2 = envAt > 0 ? envNext / envAt : 1.0;
+  std::cout << "  [alt-click] envRatio=" << r1 << "/" << r2 << std::endl;
+  EXPECT_GE(r1, 0.2);
+  EXPECT_LE(r1, 2.0);
+  EXPECT_GE(r2, 0.2);
+  EXPECT_LE(r2, 2.0);
+
+  // Not vacuous: the post-toggle tail differs from the no-toggle control.
+  const double postDiff = tailDiffRms(
+      std::vector<float>(out.begin() + kToggleSample, out.end()),
+      std::vector<float>(control.begin() + kToggleSample, control.end()));
+  std::cout << "  [alt-click] postToggleDiffRms=" << postDiff << std::endl;
+  EXPECT_GT(postDiff, 1e-5) << "the mid-tail Alt toggle must actually change the tail";
+}
+
+// Preset law: the kRetroPresets Default row must equal the fresh-insert state
+// (the ChainBlock NSDMI defaults) — including Alt = 0.0 (the factory rows
+// predate the toggle; the missing-key default IS the fresh-insert state). The
+// packer binding is pinned both ways: a fresh ChainBlock's retroReverbParams()
+// matches the Default row field-for-field, and a set retroReverbAlt field
+// reaches the Params (the UI carrier path lands on the same struct).
+TEST(RetroReverbTest, DefaultPresetRowMatchesFreshInsertState) {
+  ChainBlock blk("retro-default-law", ChainBlockType::EFFECT);
+  const auto p = blk.retroReverbParams();
+  // The Default row of kRetroPresets (NodeView.cpp) verbatim.
+  EXPECT_EQ(p.mode, 0);
+  EXPECT_DOUBLE_EQ(p.decay, 0.50);
+  EXPECT_DOUBLE_EQ(p.pre, 0.20);
+  EXPECT_DOUBLE_EQ(p.diffusion, 0.15);
+  EXPECT_DOUBLE_EQ(p.crossover, 0.50);
+  EXPECT_DOUBLE_EQ(p.treble, 0.50);
+  EXPECT_DOUBLE_EQ(p.mid, 0.50);
+  EXPECT_DOUBLE_EQ(p.bass, 0.50);
+  EXPECT_DOUBLE_EQ(p.modRate, 0.25);
+  EXPECT_DOUBLE_EQ(p.modDepth, 0.40);
+  EXPECT_DOUBLE_EQ(p.dirt, 0.00);
+  EXPECT_DOUBLE_EQ(p.width, 0.50);
+  EXPECT_DOUBLE_EQ(p.alt, 0.00) << "Default row == fresh insert: Alt off";
+  // The carrier path: the field reaches the packer (the UI writes the field,
+  // the packer binds .alt — a renamed/removed field fails to compile).
+  blk.retroReverbAlt = 1.0;
+  EXPECT_DOUBLE_EQ(blk.retroReverbParams().alt, 1.0);
 }

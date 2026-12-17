@@ -1954,7 +1954,38 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "oceanReverb") {
     modeLine = OceanReverb::modeName(b.oceanReverbMode);
   } else if (k == "retroreverb") {
-    modeLine = RetroReverb::modeName(b.retroReverbMode);
+    // Alt toggle (stage 2): the curated alternate voicing for the 22 XL
+    // characters. DISABLED on the base modes 0..5 (the engine ignores alt
+    // there until the base wave lands -- owner ruling pending): greyed with
+    // setEnabled(false)+setAlpha(0.4f), the overdrive Germanium precedent.
+    // The mode line carries the Alt suffix when lit ("<Mode> · Alt: <word>",
+    // the bbdDelay tap-summary idiom); refreshModeLine owns the resync so a
+    // chain revision or state restore can't leave a stale highlight.
+    const int rmode = juce::jlimit(
+        0, RetroReverb::kNumModes - 1, (int)std::lround(b.retroReverbMode));
+    const bool altOn = b.retroReverbAlt >= 0.5;
+    if (altOn)
+      modeLine = juce::String(RetroReverb::modeName(rmode)) +
+                 juce::String(juce::CharPointer_UTF8(" \u00b7 Alt: ")) +
+                 juce::String(RetroReverb::altName(rmode));
+    else
+      modeLine = RetroReverb::modeName(rmode);
+    juce::TextButton* tb = &st.tapA();
+    tb->setClickingTogglesState(true);
+    tb->setButtonText("Alt");
+    tb->setToggleState(altOn, juce::dontSendNotification);
+    tb->setHelpText(help::text(help::Key::retroReverbAlt));
+    tb->onClick = [this, btn = tb]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(juce::String("Alt") + (on ? ": On" : ": Off"));
+      services_.chain.setBlockParam(
+          model_.selectedId, juce::String("retroReverbAlt"), on ? 1.0 : 0.0);
+    };
+    const bool altDisabled = b.retroReverbMode < 6;
+    tb->setEnabled(!altDisabled);
+    tb->setAlpha(altDisabled ? 0.4f : 1.0f);
+    tb->setVisible(true);
+    st.addAndMakeVisible(*tb);
   } else if (k == "rackreverb") {
     modeLine = RackReverb::modeName(b.rackReverbMode);
     // The 24k + Vint buttons sit beside the mode bar (before the preset bar)
@@ -3512,6 +3543,8 @@ void NodeView::layoutStripKnobs() {
         px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
         px += 3 * 44 + 6;
+      if (blk0 && blk0->isEffect && blk0->effectKind == "retroreverb")
+        px += 44 + 6;      // Alt holds the header slot (the retro branch below lays it out)
       // AutoWah: the Up/Down direction CycleToggle holds the header slot
       // beside the mode button (the 2026-12-15 cycle wave). It is the ONE
       // content-sized header control in this block (the others are fixed
@@ -3557,6 +3590,10 @@ void NodeView::layoutStripKnobs() {
     // positioned here WITHOUT the !presetB guard (the preset bar is shifted
     // right to make room; see above).
     const bool rev = blk && blk->isEffect && blk->effectKind == "rackreverb";
+    // RetroReverb: the Alt toggle rides this header slot (the bbdChorus Clean
+    // single-button pattern; refreshModeLine owns label/state/enabled).
+    const bool retro =
+        blk && blk->isEffect && blk->effectKind == "retroreverb";
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
     const bool bcChorus =
         blk && blk->isEffect && blk->effectKind == "bbdChorus";
@@ -3597,6 +3634,11 @@ void NodeView::layoutStripKnobs() {
       const int tx = 14 + nameW + 8;
       for (int i = 0; i < 2; ++i)
         tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+    } else if (retro) {
+      // RetroReverb: the Alt toggle right of the mode button (the bbdChorus
+      // Clean single-button slot; the preset bar shifts right around it --
+      // the +44+6 entry above).
+      st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
     } else if (bd) {
       // BBD Delay: T1 / T2 / T3 tap toggles (3 x 44-px buttons, the june/rev
       // header slot; refreshModeLine owns their labels/state/onClick). Same
@@ -4739,7 +4781,7 @@ struct RetroPreset {
   const char* name;
   int mode;
   double decay, pre, diffusion, crossover, treble, mid, bass, modRate, modDepth, dirt,
-      width;
+      width, alt;
 };
 // The ten built-in presets: a Default (the factory knob positions) plus the
 // nine curated starters. Each is mode/program dependent — it sets the program
@@ -4747,16 +4789,18 @@ struct RetroPreset {
 // reference character list and cast onto this block's control set (the reference's
 // seconds/Hz/ms units are mapped onto the 0..1 knob ranges).
 static const RetroPreset kRetroPresets[] = {
-    {"Default",                0, 0.50, 0.20, 0.15, 0.50, 0.50, 0.50, 0.50, 0.25, 0.40, 0.00, 0.50},
-    {"Small Hall A",           5, 0.49, 0.30, 0.71, 0.37, 0.65, 0.42, 0.31, 0.40, 0.53, 0.00, 0.50},
-    {"Small Hall B",           0, 0.70, 0.16, 0.51, 0.43, 0.51, 0.51, 0.61, 0.67, 0.93, 0.00, 0.50},
-    {"Large Hall",             2, 0.85, 0.43, 0.64, 0.32, 0.56, 0.78, 0.89, 0.53, 0.50, 0.00, 0.80},
-    {"Plate A",                4, 0.21, 0.07, 0.95, 0.29, 0.81, 0.20, 0.10, 0.13, 1.00, 0.00, 0.50},
-    {"Plate B",                1, 0.35, 0.36, 0.79, 0.34, 0.60, 0.27, 0.16, 0.27, 0.40, 0.30, 0.50},
-    {"Constant Density Plate", 3, 0.28, 0.12, 0.87, 0.25, 0.74, 0.16, 0.12, 0.20, 0.40, 0.00, 0.50},
-    {"Chamber",                3, 0.56, 0.18, 0.50, 0.37, 0.68, 0.24, 0.25, 0.27, 0.50, 0.00, 0.80},
-    {"Room",                   3, 0.42, 0.03, 0.71, 0.32, 0.70, 0.04, 0.05, 0.07, 0.80, 0.00, 0.50},
-    {"Chorus",                 1, 0.30, 0.49, 0.50, 0.25, 0.90, 0.44, 0.00, 0.30, 0.17, 0.00, 1.00},
+    // alt = 0.00 on every row: the factory rows predate the Alt toggle, and
+    // the Default row must equal the fresh-insert NSDMI state (preset law).
+    {"Default",                0, 0.50, 0.20, 0.15, 0.50, 0.50, 0.50, 0.50, 0.25, 0.40, 0.00, 0.50, 0.00},
+    {"Small Hall A",           5, 0.49, 0.30, 0.71, 0.37, 0.65, 0.42, 0.31, 0.40, 0.53, 0.00, 0.50, 0.00},
+    {"Small Hall B",           0, 0.70, 0.16, 0.51, 0.43, 0.51, 0.51, 0.61, 0.67, 0.93, 0.00, 0.50, 0.00},
+    {"Large Hall",             2, 0.85, 0.43, 0.64, 0.32, 0.56, 0.78, 0.89, 0.53, 0.50, 0.00, 0.80, 0.00},
+    {"Plate A",                4, 0.21, 0.07, 0.95, 0.29, 0.81, 0.20, 0.10, 0.13, 1.00, 0.00, 0.50, 0.00},
+    {"Plate B",                1, 0.35, 0.36, 0.79, 0.34, 0.60, 0.27, 0.16, 0.27, 0.40, 0.30, 0.50, 0.00},
+    {"Constant Density Plate", 3, 0.28, 0.12, 0.87, 0.25, 0.74, 0.16, 0.12, 0.20, 0.40, 0.00, 0.50, 0.00},
+    {"Chamber",                3, 0.56, 0.18, 0.50, 0.37, 0.68, 0.24, 0.25, 0.27, 0.50, 0.00, 0.80, 0.00},
+    {"Room",                   3, 0.42, 0.03, 0.71, 0.32, 0.70, 0.04, 0.05, 0.07, 0.80, 0.00, 0.50, 0.00},
+    {"Chorus",                 1, 0.30, 0.49, 0.50, 0.25, 0.90, 0.44, 0.00, 0.30, 0.17, 0.00, 1.00, 0.00},
 };
 
 namespace {
@@ -5101,6 +5145,7 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
       {"retroReverbModDepth", b.retroReverbModDepth},
       {"retroReverbDirt", b.retroReverbDirt},
       {"retroReverbWidth", b.retroReverbWidth},
+      {"retroReverbAlt", b.retroReverbAlt},
   };
 }
 
@@ -5936,6 +5981,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"retroReverbModDepth", p.modDepth},
         {"retroReverbDirt", p.dirt},
         {"retroReverbWidth", p.width},
+        {"retroReverbAlt", p.alt},
     };
     out.push_back(std::move(pr));
   }

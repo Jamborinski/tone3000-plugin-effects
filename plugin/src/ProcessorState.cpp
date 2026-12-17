@@ -302,6 +302,7 @@ juce::ValueTree TONE3000Processor::serializeBlockSettings(const ChainBlock& bloc
       blockState.setProperty("retroReverbModDepth", block.retroReverbModDepth, nullptr);
       blockState.setProperty("retroReverbDirt", block.retroReverbDirt, nullptr);
       blockState.setProperty("retroReverbWidth", block.retroReverbWidth, nullptr);
+      blockState.setProperty("retroReverbAlt", block.retroReverbAlt, nullptr);
       // StudioCompressor (EffectKind::StudioCompressor) -- all stored 0..1 except mode.
       blockState.setProperty("studioCompressorMode", block.studioCompressorMode, nullptr);
       blockState.setProperty("studioCompressorThreshold", block.studioCompressorThreshold, nullptr);
@@ -881,6 +882,9 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.retroReverbDirt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbDirt", 0.0)));
       // Width: 0.5 (unity) for saves made before the knob existed.
       block.retroReverbWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbWidth", 0.5)));
+      // Alt: 0 (off) for saves made before the toggle existed -- the
+      // missing-key default IS the fresh-insert NSDMI state.
+      block.retroReverbAlt = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("retroReverbAlt", 0.0)));
       // StudioCompressor (all 0..1 except mode).
       block.studioCompressorMode = juce::jlimit(0, StudioCompressor::kNumModes - 1, static_cast<int>(blockState.getProperty("studioCompressorMode", 0)));
       block.studioCompressorThreshold = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("studioCompressorThreshold", 0.5)));

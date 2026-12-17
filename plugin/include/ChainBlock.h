@@ -843,6 +843,7 @@ struct ChainBlock {
   double retroReverbModDepth = 0.4; // 0..1 (modulation step depth)
   double retroReverbDirt = 0.0;     // 0..1 (output dirt / darkening)
   double retroReverbWidth = 0.5;    // 0..1 (M/S width: 0=mono, 0.5=unity, 1=extended)
+  double retroReverbAlt = 0.0;      // 0/1 (alternate voicing; XL modes 6..27 only -- base modes ignore it until the base wave)
   RetroReverb::Params retroReverbParams() const {
     // Designated initializers bind by NAME, not position: a field added or
     // reordered in RetroReverb::Params cannot silently swap values here (the
@@ -860,7 +861,8 @@ struct ChainBlock {
         .modRate = retroReverbModRate,
         .modDepth = retroReverbModDepth,
         .dirt = retroReverbDirt,
-        .width = retroReverbWidth};
+        .width = retroReverbWidth,
+        .alt = retroReverbAlt};
   }
   // StudioCompressor (EffectKind::StudioCompressor): the 8-character studio
   // compressor (see effects/studiocompressor/StudioCompressor.h). All params

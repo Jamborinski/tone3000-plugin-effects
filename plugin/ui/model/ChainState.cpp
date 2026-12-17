@@ -465,6 +465,7 @@ ChainItem parseItem(const juce::var& v) {
     item.retroReverbModDepth = num(v["params"], "retroReverbModDepth", 0.4);
     item.retroReverbDirt = num(v["params"], "retroReverbDirt", 0.0);
     item.retroReverbWidth = num(v["params"], "retroReverbWidth", 0.5);
+    item.retroReverbAlt = num(v["params"], "retroReverbAlt", 0.0);
     // RackReverb block controls: the 6-preset selector (a preset loader) +
     // the 9 continuous fields (defaults = the mode-5 Hall preset values) +
     // the character controls (bit-identity defaults).
