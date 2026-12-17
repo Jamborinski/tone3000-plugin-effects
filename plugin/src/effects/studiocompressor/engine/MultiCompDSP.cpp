@@ -2978,6 +2978,24 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
                 std::fill_n(bands[static_cast<size_t>(band)][static_cast<size_t>(ch)].begin(), nSamples, 0.0f);
                 std::fill_n(sidechainBands[static_cast<size_t>(band)][static_cast<size_t>(ch)].begin(), nSamples, 0.0f);
             }
+    // C2 frequency caches (see the skip comment at the split loop): one cache
+    // entry per setFrequency call site — split: [boundary][channel] per
+    // polarity; phase all-passes: [band][boundary][channel] mirroring
+    // multibandPhase / sidechainMultibandPhase. Local to this block: the NaN
+    // sentinel forces the first call of every block through, where the
+    // object's own 0.001 Hz guard decides — cross-block behavior is the
+    // guard's, unchanged.
+    const float kFreqCacheMiss = std::nanf("");
+    std::array<std::array<float, kMaxChannels>, 3> audioSplitFreqCache{}, scSplitFreqCache{};
+    std::array<std::array<std::array<float, kMaxChannels>, kMultiCompBands - 1>,
+               kMultiCompBands - 1>
+        audioPhaseFreqCache{}, scPhaseFreqCache{};
+    for (auto& row : audioSplitFreqCache) row.fill(kFreqCacheMiss);
+    for (auto& row : scSplitFreqCache) row.fill(kFreqCacheMiss);
+    for (auto& plane : audioPhaseFreqCache)
+        for (auto& row : plane) row.fill(kFreqCacheMiss);
+    for (auto& plane : scPhaseFreqCache)
+        for (auto& row : plane) row.fill(kFreqCacheMiss);
     for (int ch = 0; ch < nCh; ++ch)
     {
         for (int i = 0; i < nSamples; ++i)
@@ -2985,8 +3003,27 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
             for (int boundary = 0; boundary < 3; ++boundary)
             {
                 const float frequency = crossoverCurves[static_cast<size_t>(boundary)][static_cast<size_t>(i)];
-                crossoverForBoundary(boundary, ch, false).setFrequency(frequency);
-                crossoverForBoundary(boundary, ch, true).setFrequency(frequency);
+                // C2 frequency cache (bit-identical): skip the call when the
+                // value equals the last one passed to THIS call site. After
+                // the last call passing f_c, either it redesigned
+                // (currentFrequency == sanitized f_c, so a call with f_c
+                // early-returns on the 0 <= 0.001 guard) or it early-returned
+                // (the guard still holds for sanitized f_c, hence for the
+                // equal f). nyquistSafeDesignHz is pure, so equal raw values
+                // take equal sanitized values: skipping is exactly the
+                // guard's early-return path. During ramps the curve moves
+                // every kCrossoverCoefficientInterval samples and the cache
+                // misses exactly then, preserving the design cadence.
+                if (audioSplitFreqCache[static_cast<size_t>(boundary)][static_cast<size_t>(ch)] != frequency)
+                {
+                    audioSplitFreqCache[static_cast<size_t>(boundary)][static_cast<size_t>(ch)] = frequency;
+                    crossoverForBoundary(boundary, ch, false).setFrequency(frequency);
+                }
+                if (scSplitFreqCache[static_cast<size_t>(boundary)][static_cast<size_t>(ch)] != frequency)
+                {
+                    scSplitFreqCache[static_cast<size_t>(boundary)][static_cast<size_t>(ch)] = frequency;
+                    crossoverForBoundary(boundary, ch, true).setFrequency(frequency);
+                }
             }
             float running = input[ch][i];
             for (int stage = 0; stage < numActiveStages; ++stage)
@@ -3000,7 +3037,12 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
                     float phaseLow, phaseHigh;
                     const size_t boundary = static_cast<size_t>(stageBoundaryIndices[static_cast<size_t>(later)]);
                     auto& phase = multibandPhase[band][boundary][static_cast<size_t>(ch)];
-                    phase.setFrequency(crossoverCurves[boundary][static_cast<size_t>(i)]);
+                    const float phaseFreq = crossoverCurves[boundary][static_cast<size_t>(i)];
+                    if (audioPhaseFreqCache[band][boundary][static_cast<size_t>(ch)] != phaseFreq)
+                    {
+                        audioPhaseFreqCache[band][boundary][static_cast<size_t>(ch)] = phaseFreq;
+                        phase.setFrequency(phaseFreq);
+                    }
                     phase.processStandard(low, phaseLow, phaseHigh);
                     low = phaseLow + phaseHigh;
                 }
@@ -3025,7 +3067,12 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
                         float phaseLow, phaseHigh;
                         const size_t boundary = static_cast<size_t>(stageBoundaryIndices[static_cast<size_t>(later)]);
                         auto& phase = sidechainMultibandPhase[band][boundary][static_cast<size_t>(ch)];
-                        phase.setFrequency(crossoverCurves[boundary][static_cast<size_t>(i)]);
+                        const float phaseFreq = crossoverCurves[boundary][static_cast<size_t>(i)];
+                        if (scPhaseFreqCache[band][boundary][static_cast<size_t>(ch)] != phaseFreq)
+                        {
+                            scPhaseFreqCache[band][boundary][static_cast<size_t>(ch)] = phaseFreq;
+                            phase.setFrequency(phaseFreq);
+                        }
                         phase.processStandard(low, phaseLow, phaseHigh);
                         low = phaseLow + phaseHigh;
                     }
