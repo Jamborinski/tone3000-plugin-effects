@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:13e186eef8b7015c31994ec273dbe47b93130e7c85d346b64d3c215a5c30c672",
+  "pageVersion": "sha256:93fa91fee5d85d87ccdd159ca892ff8ec9fd8535850a4a18a2830bf518e65b88",
   "claims": [
     {
       "id": "claim_eab7c763316f4c038ee7364375d1974e",
@@ -47,10 +47,46 @@
           "version": "repo-file-v1:sha256:7ac3ab6fc31977c601a3f118bed7e975f147ecfa04ced4f2539f963d9c0cef36"
         }
       ]
+    },
+    {
+      "id": "claim_afe2af6fb529420880279d581e9327b1",
+      "statement": "CPU-optimization campaign (2026-12-16→17, 11 commits 8b3a4dbc..f5e9bf5c, all audited commit-scoped) landed entirely in the bit-identical class: OPTO stan 45.93→32.02 µs/blk (−30%) and hq 93.43→67.79 (−27%); FET BLUE hq 40.52→31.91 (−21%); FET BLACK hq 39.78→28.9 (−27%); PARALLEL 37.5→29.67 (−21%); VCA/BUS/STUDIO VCA/DIGITAL had no ≥2 µs lever (honest nulls). PDC latency: zero movement (latency law held; pinned digests none=0x171bb79dc8e18503, stan=0x7c942b0475a50030, hq=0x3f0a6af4d518e8eb). CPU ceiling caps none 150 / stan 140 / hq 285 µs/blk (3×-worst law; min guard headroom 4.21× OPTO hq). Final cumulative-parity check: the campaign pin suite renders byte-identical on the 8b3a4dbc baseline engine (26-row digest table + 31 FNV-1a tokens identical; evidence ~/.pi/agent/campaign-evidence/zz_cumulative_parity/).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/studiocompressor/engine/MultiCompDSP.cpp",
+          "version": "repo-file-v1:sha256:3369dd9331b50543b630da95cc873ad0dec46958d8aa96425519a820cc8e9372"
+        },
+        {
+          "resource": "repo://test/src/studio_comp_ceiling_tests.cpp",
+          "version": "repo-file-v1:sha256:5cbe6bc1340a051debc781cccb68538826dbdd560ddf3a4d2f1564774069e6e0"
+        },
+        {
+          "resource": "repo://test/src/studio_comp_digest_pin_tests.cpp",
+          "version": "repo-file-v1:sha256:0f7c1760118b23bae6efcdeed0e038772c1d2cea240fac36151306702e7a1f67"
+        }
+      ]
+    },
+    {
+      "id": "claim_9c16896e139e47b9920a710477f4d011",
+      "statement": "Campaign dead ends and the open owner-ruling item (recorded 2026-12-17, do not retry blindly): WAVE 3's x86 pair-path ABI restructure and force-inline prepare were measured NULLS and reverted — an INLINING TRAP (OPTO law fns are force-inline → wholesale inlining, 18.6-22 KB clones, spill cost ≥ ABI saving; stan +0.41 / hq +1.38 zero-overlap regressions); C5 statically and dynamically dead (c5pow=0.0); C6 parked (59-66 cyc/blk ≈ 0.014 µs, GCC unswitches+DSEs it). Cross-arch divergence predating the campaign: the aarch64 NEON curve4 arm ROUNDS its spline float→int index (MultiCompOptoOutputCurve.hpp:143 vcvtq_s32_f32) while the scalar reference TRUNCATES (:80) — owner ruling requested on whether to align NEON to truncation (product-behavior question); the x86 SSE2 arm deliberately follows the scalar via round-then-correct at :218-222 because _mm_cvtps_epi32 rounds (MXCSR) while static_cast<int> truncates.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompLanes.hpp",
+          "version": "repo-file-v1:sha256:31c58040b98add3d1d4f5774095e08418fc6709da9bfb8e24523473d354919c5"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompOptoCell.hpp",
+          "version": "repo-file-v1:sha256:9a16260ea2bd0a29f1206eebeea5d7db7f26a8e5cbd85c593f3d7d1caa21f4ad"
+        },
+        {
+          "resource": "repo://plugin/include/effects/studiocompressor/engine/MultiCompOptoOutputCurve.hpp",
+          "version": "repo-file-v1:sha256:31846c676c45e299db09d240fbb7c0e4b98efdcd16d488d2a1789b602db057bc"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-09T22:11:11.926Z"
+    "at": "2026-12-17T15:26:44.629Z"
   }
 }

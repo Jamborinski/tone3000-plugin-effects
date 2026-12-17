@@ -133,7 +133,7 @@
 ## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
-See .pi/lessons.md for 240 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+See .pi/lessons.md for 254 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
 
 ## Session lessons (2026-12-15 amp-tremolo wave)
 - **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
@@ -141,3 +141,11 @@ See .pi/lessons.md for 240 timestamped gotchas & lessons learned; read the match
 - **New-kind preset wiring = 4 places:** presetCapture + presetFactoryTable (zero-seed, all params, real units) + reveal branch + verbatim-rows law test (.pi/lessons.md 2026-12-15 07:39).
 - **UiTestbed pins are outside test-dsp.sh/CI** — they drift silently; run them explicitly after UI waves (.pi/lessons.md 2026-12-15 07:39).
 - **prepare() resets DSP state, never param identity** (the restore funnel pushes before prepare) (.pi/lessons.md 2026-12-15 07:39).
+
+## Session lessons (2026-12-17 StudioCompressor CPU-campaign closeout)
+- **Capture gate-line suite counts from the COMMITTED tree after zz-cleanup** — worker runs carrying temp tests produced stale totals twice in this campaign (.pi/lessons.md 2026-12-17 07:25).
+- **SIMD float→int ports: `_mm_cvtps_epi32` ROUNDS (MXCSR), scalar `static_cast` TRUNCATES, NEON `vcvt` rounds** — round-then-correct + fuzz vs the scalar baseline; pre-existing cross-arch divergence (NEON rounds vs scalar truncates, MultiCompOptoOutputCurve.hpp:143 vs :80) is an owner-ruling report item, never a silent fix (.pi/lessons.md 2026-12-17 07:25).
+- **DSP-cell A/B: burn in on a THROWAWAY engine instance (8192 blocks) before measuring** — never burn the measured engine in place (dark-history accumulators settle to a different attractor: prepare +29%/advance −19%); median-of-per-block-times, not means (.pi/lessons.md 2026-12-17 07:25).
+- **Campaign/audit evidence primary copy: `~/.pi/agent/campaign-evidence/`** — /tmp is ephemeral (a host reboot wiped a campaign's evidence mid-audit); subagent runs do not survive reboots either (resume → "Async run not found" → re-dispatch fresh) (~/.pi/agents.md 2026-12-17 07:25).
+- **Source-level ABI/call restructuring of force-inlined per-pair law fns is an x86 INLINING TRAP** (measured null ×2, 18.6-22 KB clones) — restructure only across real call boundaries (~/.pi/agents.md 2026-12-17 07:25).
+- **Perf-ruling precedent: sub-target-but-RESOLVED (zero distribution overlap under interleaving) = commit with honest documentation**; the NULL/revert clause reverts only within-noise-or-negative (~/.pi/agents.md 2026-12-17 07:25).
