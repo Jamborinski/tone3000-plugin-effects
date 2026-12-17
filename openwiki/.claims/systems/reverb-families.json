@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:2c86fd68f6de41da6815b1dda9f9f7c37e04ef9cd04ce7d6de48331a9e737f9e",
+  "pageVersion": "sha256:78c376b4b0b4000f5df4cbf6b7c5786ee16f5101387ba8ed1eec02b7819efc4b",
   "claims": [
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
@@ -21,7 +21,7 @@
           "version": "repo-lines-v1:sha256:a0eeb5069f88c15ec1f721d244c86fc177649b4aaddd5987e80e6c4a419830d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTBlZWI1MDY5Zjg4YzE1ZWMxZjcyMWQyNDRjODZmYzE3NzY0OWI0YWFkZGQ1OTg3ZTgwZTZjNGE0MTk4MzBkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDczNjQyODVkYjg4YTA1NTg3NWUwMmZjZDY1MzU1M2MxYjQzNjdkNTg4NTFjNDhmZTNjMzkzZWNhYTAyZjhiNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzdkYWZkZGI1MjI2NDhlMmVlZjllOThlZjczZDM0MmMzNjk4YWQ4YTFhZWU5MjdhOTlmNGI0ZTVjOTFkMWIxOCJ9"
         },
         {
-          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L241-L266",
+          "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp#L242-L267",
           "version": "repo-lines-v1:sha256:651d7e18d1c4fb97f8ab68d893b87b47bc861d70174f89f2ec64b7a30abcc426:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRmMzBlMzAwYzE1MzM3YTBmZWNkZmQ5YWRhNDg4ODAyYzc4MGZjOWRjZTk2NTNjNDEwMTFjYWRlY2M5NDBkMDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJkNmIxNzA3OWU4MGY4M2U1MTUxMGJjYjY4OTZkZjc1MDExMGIwODZhNWIzNDA2N2ZjZWRkNDg5MWU0NWE2NzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM0MGZiNzBhMzljYzUzMzFjMTc0YzIwYTUxNjk2Y2Y5YTE5NTI5NjJiMjNmODIxN2QyZTZkNzk5OWE3OWMwYTciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZjk4YTk4NzNlZjZkZGFkZjU1NGNiOTg3ZWQ0ZDUzYzQ5NGQyM2RmMjA0MmYxNzQyMWQzMDg3Y2YyYjMwZTMifQ"
         }
       ]
@@ -31,7 +31,7 @@
       "statement": "RetroReverb runs native 48 kHz integer engines but prepare(double sampleRate, int maxBlockFrames) accepts chain rates 48 kHz × {1,2,4,8}: at ×2/×4/×8 each buffer round-trips through the house ChainOversampler base-rate island (decimate → native engine → interpolate) with island capacity = base block × factor; chain rates outside that set stay dry passthrough with a DBG log (the pre-2026-12-09 silent disable was bug B1). Pinned by OversamplingIslandWetTail and OversamplingChainMatchesBaseRate.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L837-L842",
+          "resource": "repo://plugin/src/Processor.cpp#L878-L883",
           "version": "repo-lines-v1:sha256:bd739b1fdc194bd5559804400ac4c50e7129ce811334b302b72010c67081b332:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBkODM3NjU2NjViYmUyM2YwNzJhZTllMjMzYjI3YTQzNjQ5ODZjY2NjYjA1ZThkNTZmNjMwODM4NTdmMGJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI5ZWMyNzExMTgyZWFkMDBhZTUxZDIyODQ1MjZjYzM2YzJlYWEzMjgwMDZiYTk2YjM3YTkxYmJhMTg2ZmNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1MDY2N2UwYWJlMTc0ODA3NjA3MGMyZGFhNTcxNTYyNjg3NTI3MjUxNWE3ZWU3MzlkZGE5OTcxMWEwMWEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1YTAzMDk1MjI3NTdkYTE4OTllMjllYjIxOTc5MTM5ZmNiOGM2NGZiNGZmODUzNDgxYjZmMTkwMTFjNmUzOCJ9"
         },
         {
@@ -87,11 +87,11 @@
       "statement": "RetroReverb parameter state laws: retroReverbWidth is persisted in ProcessorState save/restore with backward-compatible 0.5 default; setParams dirty-checks the filter-coefficient inputs {mode, treble, crossover, bass} before zeroing XL post-filter states (unconditional zeroing caused per-move ticks); coefficient smoothing is time-constant (k = 1 − exp(−n/(sr·0.15s))) so fader ramp speed is block-size invariant.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L300-L300",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L304-L304",
           "version": "repo-lines-v1:sha256:c74cfc0bba03bd04b59abc274fcd631b46c0c81d7f8882747d767382c0bbef25:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTYwMDkxOGQ5NmM0ZThkNzhlYTk3NmFlNDAzMThlMmZjODIxNTIwODIxZmIxYzIyMjU1NTliNDhjZmQ1Njg5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOTNiMWEwNWI5MzFjNTZiMDJmMDM5N2I0Nzk5MmJkZGVkMjA1ZWU5NTFmOTZiYTZiNjI3Mzc5OTE5NDhkMyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L828-L829",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L883-L884",
           "version": "repo-lines-v1:sha256:d1002c94ea084c13fa3a3f8d8bdd17cdb0101378ef461c2e70fbf5a6f8586cd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
         },
         {
@@ -142,13 +142,57 @@
         },
         {
           "resource": "repo://test/src/reverb_ceiling_p0_tests.cpp",
-          "version": "repo-file-v1:sha256:ddbf045bcd83c7e9de1145ea3ba6b85f37865d6274f5c3b9262df974e5718240"
+          "version": "repo-file-v1:sha256:1a189c7fc85cade9304a10f210b5d35860d342cae24d885be1ab829121420f31"
+        }
+      ]
+    },
+    {
+      "id": "claim_c1f28ed903fd43559e3f015c508c9e7c",
+      "statement": "RetroReverb XL loop-cap identity skip (campaign WAVE 2, 54756ceb): set_loop_cap sets a runtime loop_cap_unit_ flag on a bitwise cap==1.0f compare; node() skips the per-row int32→float→int32 loop-gain trim round-trip only when that flag is set. The 20 of 22 graphs whose per-graph constexpr cap is 1.0f take the skip (operand = int16×8 ≤ 2¹⁸ < 2²⁴, an exact value identity with no float NaN path at the skip point); rich_plate (0.88) and dark_hall (0.98) execute the byte-identical old expression. Measured −7.5..−11.2 µs/blk on the five heaviest XL programs, base modes flat, all 32 digest rows bit-identical.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp#L135-L144",
+          "version": "repo-lines-v1:sha256:b62d5c3493721da1394ce949dba0dba9e5ebcb9160fd2a659694ecb32da1c7e2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVmYzdlZWI2ODBiMGY0ZmFhODhlYTQ5MzMwYzI1NzRjZjdkNDFiZmY0ZDgwOTJjYmU0YzM1ZjM0MGYxMzcyNWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM2NWU3YzIzYzA3NjczODVjYjIwYmM5MzdhYWJiNmUzY2Y0NTU2NWNlNmI5YmU3YTAwM2I2MWQ4OWY1NTZhYmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkN2NmM2Y3NWUwYmRhMTQ2NDE4YzBiZTUwNWY0MTBhYzE2Nzg0YzRmZGI4MWJlNGU0N2EwYzEzZmZjYWNhNDEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzZDM1YTQ3N2UwOTBlYTJmNzkzMmI2NDAwZWM4ODEzZGFjNjU5ZjA4ZmMwYTM0NzBmYzk2MzZjZjlkOTNjYmIifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp#L262-L266",
+          "version": "repo-lines-v1:sha256:8ec055689ea859d3aacd9c14d1671d6da2115b8978db06c955dcebade2fa1cdb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTY2ZTc5YThhY2Y3MTZmMDNhYmFhMGM1OTI3MGNhYzljODE2MDQ1NjE2NjhjNWI0ZjM0OTFlZDE2ZWMzMmY4ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThiN2I2ZWQ2NDY2NWQ2MDgxMzQ1MGY5MzdmYWRiYTYxYzRhYzUwMGNhYTFlMzA3M2M1ZTFkYTkyN2ZhZjU3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2U5Njc3NzY4MTA2OTY3MzA4Mzg2OWU0YzZiODVhNjIyZTllN2U5NzFjYTlhMjA2OTA1ZjI0OWUzNDNkM2ZkNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTRmNTU5NjQ5YjU5MmJjZTI2OTQ5ODNmMzY3ZTM2NWI4OWY4ODQ0NWU3OTcyMzFjYjRjM2U0ZTJlN2U1YTMzOCJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp#L281-L282",
+          "version": "repo-lines-v1:sha256:37dc3d14e0e40e59f560876595b87c431a508fc7d5770a08306781248c79b3b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMwNWMwZWUyODdiMTFjMjJiOTNkYzFkMGRjZjI0MWQxN2U1MmQxYzhiOWEyNjIyMGFmMjYwZWQwNmE5Zjk1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZkMjk4NDQzMzM1ZDM3YmQyNDEzN2VjOTYxYjQ3M2FhYjkxZTM5MjU4ZDQxYjg2ZWUxODRiZWZkNDliYjA2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzM2N2JlYWJmNGM5NTczOTUwZDQwM2I0ZTI5OTA4YTU3M2RmNTYyN2NmMGYwZTgwYzA1MjYyZGUxMWUyZTIzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM3MTRjOGYyOTcyMTcxMTZkZTc1MDUyNmM5MjkzZmUwMGEwOWFiM2MyMmQzNzdhODUyYTVmYmExZmQxZTQ3ZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp#L77-L80",
+          "version": "repo-lines-v1:sha256:461e1039edacf45b85cbe3e17eda49a539d5858aec4b5f6257a0b7657634a89e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUzMzhhNjU2MzEwZjNhZDgwNWQ3NDRmMjljYmNlZjRjZDA0ODg3YTJhMzMyMzk0OGRkZDA2MDkzMTBjNTk1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE5NzJiNWI1ZDA2MGVmODAzYTMxZTIxOWMxZDhmNGQ1Y2FiNmFlOWNiZGZjOTc4YzVkNTg3ZjdkMzcyZjhmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjk3ZTIwNjViM2VjMThkNmE5YTA4YjFmZGJkZjM0OGI1NTk2ZTk0MjUyYzNiNzFmNmJmYzkxNTdjNTMxZmI0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTI0ZjQyMmZmY2RiMGE1MzNhNWZkOTg0ZWYwZjkwZDk3ZTM3NzdjNjgxZWI5NzEyYmFlOWQyMjU5ZTY2ZDJiYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ccfc5b9007804bea97e0cdd696f91e65",
+      "statement": "RetroReverbDigestPin (test/src/retro_reverb_digest_pin_tests.cpp, WAVE 1, 00efb308) is the standing bit-identity gate for RetroReverb engine changes: a latency tripwire (FNV-1a-64 over the 28-mode latencySamples() vector == 0x43899d1d0dde10c3, identical at ×1/×2/×4/×8 because latencySamples() returns 0 for every mode — the island is minimum-phase), a 28-mode ×1 render-digest matrix (modes 0≡2 bit-identical — both run network 0), island rows m0×8 + m27×2/×4/×8, and a fresh-instance stability check. Render drive: deterministic LCG band noise (seed 0x1234567 + 0x9E3779B9·ch, amp 0.1, 2 s window), engine-level in-place; no RNG exists in the retroreverb tree, so renders are deterministic across fresh engines.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h#L126-L132",
+          "version": "repo-lines-v1:sha256:b59b0fbc2cbcb49202a1366892e83568a1b20d9c89c445eee40213ede049e0c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTRjNmM4NzRhZGIyZTc5YzVjMzM4YTA5OTE5MjkxZDA1YzNlNmJhYWMxN2MwYTM4MzhlZmQxZDY3MDZjYjI3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNmYzdjMzYxYjFiYWE4NWIzNDY1MTZlMWNlYTY3ZTNkMDIzYjFmZGQ0ZjlmY2ZjMDVlMmUxOTQyM2UwZjJhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGExMzIyNzFhNTVhMjE1MTY0Y2JhYmI3ZTc5YzUyZDhkZGM5ZGM3YmY2NGY5NDMzNDlmZmJhNTQzMDUxNjk3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMzYTk5NGVmYTUyZGIwZGM4YTQ4MDc0YjgwNzBiMzFjYzg5ZmZjM2QyNTUwNDEwZDczYjg5N2MyMDgwYzc4OSJ9"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L100-L130",
+          "version": "repo-lines-v1:sha256:b77662f46f16bd43feea9bb55d24ef11fa1cc975169b34be7460184e68318d83:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYmI5YzYwZjU5NGUyN2M4MjhhMjVkNzgzM2FlNzdiYmNlYWQwZThiZjkxMWEzODBlMTY2ZmNhMDBmN2I2NDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxN2YxYzU2MWY1MjQ5NTAxM2U0M2M3YzQyNTVkNzAwYjhlNGEzOTM3ODA3MTIwYjBkZDAyOGJiYTc1MjZiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyOWE5Mjk2NTYwZDc5MGNiM2Q3MjJmYTc2MTdhMDRjMzdiMWY0YzQxNzc4Njk2YTMwNDI1ZmFiYjI0OTVmNmQifQ"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L240-L260",
+          "version": "repo-lines-v1:sha256:739c8a5b0b6b5aa7d3e241108a4a3d92c019edda34a0345a6ccea8c839755cbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0Y2ZjMGZiMjRlMTNhN2YxNmJmYzAwNTY0OTQxZjc3NmFiN2M0Y2Q2YzU5Mjc1NDhjMjIzYjY2YjFhOGE3MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMWRjOTZlNjllZWI5Njc0MzU5MTMyMmYzZWY3YTE4MDUzMjU1NGJlNzFjOTNjZTI3NDJhMDczY2RkNGNmNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlM2JmMTUxN2JhMTE0YWJiY2QwZjBiZGE5ZDQxOTQxZGJlNjI0ODhjNGQwMGFkNWFkZGYxMGIxYzVlMWVlNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4ZWFhZWVjNjM5ODYxYjczMTEyM2IyYjBkZTYwM2RmMTAzODFlNmIxZjIwOGUzNmJmY2RjNTEyOGY4ZDhlYTgifQ"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L340-L370",
+          "version": "repo-lines-v1:sha256:1e6b70ae5c0d5a8ba8e1e9e0564bf4d80ed0a24732cb02f03150297f068f3d3b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkMjI0MGU0MDBkYjdlOWNiZTFhN2U2OGQ2NmFkNDc0YzIzMzFkMjc1YjYxY2QwZDQxMjBmOWFhNGIyNjY3MTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NTcyNjk5YzUxZGQ5NTU1MDg1MDUyYjAzMmEzYmYxNzFiMDY1ODJjMjc1NTczODc3MTljM2FlOWIyNWRlOWYifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-13T18:43:16.058Z"
+    "at": "2026-12-17T18:20:23.357Z"
   }
 }

@@ -1,5 +1,7 @@
 # Custom Agent Rules
 
+See .pi/lessons.md for timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+
 ## Windows build
 - **"windows build" means use the Windows helper script: `bash script/win-standalone.sh`.** Do NOT hand-configure the cross-compile by hand — the script is the source of truth. It builds `TONE3000_Standalone` (the self-contained `.exe`) and stages it to `$T3K_STAGE_DIR` (default: WSL `/mnt/c/Users/*/Downloads`, else `~/Downloads`).
 - **Fast test-build loop (once `build-win` is already configured):** rebuild the exe WITHOUT re-configuring via `cmake --build build-win --target TONE3000_Standalone --parallel 12` (never bare `-j` on this box). `win-standalone.sh` is the from-scratch configure+build+stage path; once the tree exists, `cmake --build` is the fast loop.

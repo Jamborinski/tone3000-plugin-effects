@@ -4,11 +4,13 @@ title: "Spring, Ocean & Retro reverb families"
 description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-13T18:43:16.058Z" }
+generated: { by: "pi", at: "2026-12-17T18:20:23.357Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-13T18:43:16.058Z
+    at: 2026-12-17T18:20:23.357Z
 sources:
+  - id: openwiki-source-8888a3cc8005ad18b4b97700
+    resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
     resource: repo://plugin/include/effects/retroreverb/RRDenormals.hpp
   - id: openwiki-source-6c23a4b94ae8d6251039f6f5
@@ -31,6 +33,8 @@ sources:
     resource: repo://test/src/ocean_reverb_audible_diff_tests.cpp
   - id: openwiki-source-4cb316e553c5910540cb01e2
     resource: repo://test/src/ocean_reverb_effect_tests.cpp
+  - id: openwiki-source-de5d6dd82a16aa2ede0a7519
+    resource: repo://test/src/retro_reverb_digest_pin_tests.cpp
   - id: openwiki-source-8d04ab42b784a78ade49a34b
     resource: repo://test/src/retro_reverb_tests.cpp
   - id: openwiki-source-eb6e55b68712208f16dad484
@@ -201,6 +205,104 @@ minimum-decay setting, NOT silence** — corner tests assert the decay
 law (arrived → late-window RMS < first-tail-window, else late < 1e-4),
 never a silence floor. `ReverbMixParity` needed no threshold shift from
 the soft-clip change.
+
+`RetroReverbDigestPin`: **4 TESTs** (`test/src/retro_reverb_digest_pin_tests.cpp`,
+CPU-campaign WAVE 1, `00efb308`) — the latency tripwire (FNV-1a-64 over the
+28-mode `latencySamples()` vector == `0x43899d1d0dde10c3`, identical at
+×1/×2/×4/×8 — the constant-0 contract, a tripwire not a discriminator), the
+28-mode ×1 render-digest matrix, the island rows (m0×8, m27×2/×4/×8), and a
+fresh-instance stability check. Drive protocol: deterministic LCG band noise
+(seed `0x1234567 + 0x9E3779B9·ch`, amp 0.1, 2 s window), engine-level
+in-place. **Modes 0≡2 render bit-identically** (both run network 0 with
+identical predelay minima/spans — a bank-routing fact, recorded as-is per
+house law). These 32 rows are the standing bit-identity gate for any future
+RetroReverb engine change.
+
+### CPU-optimization campaign (2026-12-17 — CLOSED)
+
+Fourth in the RackReverb → Conv-Reverb → StudioReverb → StudioCompressor
+series. Baseline `60861df3` → `54756ceb`: **2 commits** (pin wave +
+one engine landing), both audited commit-scoped. Conditional gate —
+campaign proceeds ONLY if a measured configuration exceeds ~60 µs/blk:
+**PROCEED**. All 22 XL programs (modes 6–27) measured at **86.6–106.0
+µs/blk** at ×1/default knobs (blk128@48k stereo, engine-level, median of
+3 fresh-engine reps, spread ≤0.46); base modes 0–5 at 29.2–30.0 (corroborates
+the 2026-12-16 fleet sweep's 30.7 default-state figure). Worst
+island-inclusive config: mode 27 (Rich Split) ×8 = 121.2 µs. The
+ChainOversampler island is **not** the cost: 2.0/6.0/13% share at
+×2/×4/×8 (island wrap lives inside `RetroReverb::process`,
+RetroReVerb.cpp:335-352). Knob extremes: only `dirt=1` adds ≥2 µs
+(+2.2…+4.8, non-default state).
+
+**Decomposition (mode 27, 105.2 µs same-session wrapper total):** core graph
+**69.5%** (`xl/concert.hpp:150-283` + `graph_list.inc` rows — intrinsic-dominant:
+one shared-state serial machine; L enters at row 0, R mid-graph, so 2-wide
+channel lane-packing is impossible); DAC **12%** (`xl/dac_xl48.hpp` —
+structural event dispatch, NOT redundant instructions); native glue 7%;
+wrapper side 5%; ADC ~1% (already GCC-auto-vectorized). Classification:
+**throughput-leaning** (IPC ≈ 3–5, 31–46 cycles/row — latency largely hidden
+by MLP). The 56 MB EventAdc/EventDac kernel tables are a prepare-time RAM
+cost only — hot footprint ≈0.5–0.7 MB, L2-resident; memory-layout levers
+have a ceiling of ~0. Hot path is transcendental-clean (soft_clip deg-4
+inlined; `saturateWet`'s tanh executes zero times on house drive).
+
+**Landings:**
+
+- `00efb308` (WAVE 1, test-only): pin-first `RetroReverbDigestPin` coverage —
+  32 audio rows + latency tripwire, recorded on the baseline engine.
+- `54756ceb` (WAVE 2): **loop-cap identity skip** — `set_loop_cap`
+  (concert.hpp:135-144) sets a runtime `loop_cap_unit_` flag (bitwise
+  `cap==1.0f`); node()'s per-row `int32→float→int32` trim round-trip is
+  skipped for the 20/22 graphs whose constexpr cap is 1.0f (concert48.hpp:77-80;
+  operand = `int16×8` ≤ 2¹⁸ < 2²⁴ → exact value identity, integer type so no
+  NaN path exists at the skip point). rich_plate 0.88 / dark_hall 0.98 run
+  the byte-identical old expression. Interleaved A/B (zero distribution
+  overlap): m27 −8.82, m11 −8.96, m13 −7.53, m20 −11.23, m16 −9.45, m27×8
+  −8.59 µs; base control flat. **Heavy set 98–106 → 89–94 µs/blk.**
+
+**Dead ends / nulls (measured — do not retry):** settled-coefficient
+block-rate hoist (premises held in code, gates green, but OoO already hides
+the instruction share — medians inside noise; a stable m11 +7.2 was
+layout-confounded via a +163 KB .text page shift); DAC interval-memo +
+weight-hoist (heavy median −0.74, inside the 1.477 µs null floor; the
+idle-channel evolve-cut premise was FALSIFIED — fires 0.000/frame and is
+unsound in principle); DAC SSE2 7-mode lane-pack (textbook-clean — zero
+FMA/AVX objdump, verbatim scalar fallback — heavy median −0.42: the scalar
+scheduler already extracts the fold's ILP); **delay-line software prefetch
+= active regression +1.7…+4.4 µs on every XL config** (MLP hides the
+latency; prefetcht0 cost dominated — prefetch class CLOSED for RetroReverb
+XL); wrapper wetSample fusion (inlining-trap clone guard PASSED — net
+−211 B, no spills — but heavy median +0.157 inside the 1.293 floor; GCC 15.3
+already hoists the loop-invariant tests to codegen identity; the apparent
+m13 −3.47 was an uncorroborated single-config layout outlier). Series
+carry-overs hold: fast-sin, short-chain interleaving, convolveAccumulate
+fusion, feeder pre-sizing, FMA-via-target-attrs, blind force-inline.
+
+**Measurement-protocol addition (box-specific):** the dev box's per-file
+page-cache backing is a layout lottery — byte-identical binaries measured
+±3.6 µs apart on the same config. Sound A/B = one engine per binary +
+fresh-copy re-roll per run + counterbalanced interleaved rounds +
+null-validated floor (old-vs-old pair, ≤~1.5 µs) before any decision.
+
+**Close-out state:** no RetroReverb CPU cap exists today (`kReverbCeilingUs
+= 90.0` is ConvolutionReverb-scoped; a RetroReverb-scoped guard would need
+an owner ruling — all 22 XL modes exceed 90 numerically). 3×-worst cap
+computation: 3 × 106.02 = 318 µs (364 island-inclusive). Latency law held
+throughout (tripwire green at every wave; `latencySamples()` returns 0 —
+island is minimum-phase). Parity close: the HEAD pin suite renders
+**BYTE-IDENTICAL on the 60861df3 baseline engine** (throwaway-worktree
+cumulative-equality check: DigestPin 4/4 + RetroReverbTest 31/31). Evidence:
+`~/.pi/agent/campaign-evidence/zz_retroreverb_wave0|scout|wave1..4|closeout/`.
+
+**Standing gates for future RetroReverb CPU work:** the 32-row pin suite is
+the bit-identity gate for any engine change; no compiler-flag changes on
+retroreverb TUs; objdump zero-FMA verification on any new kernel (MinGW
+zero-FMA gate via standalone compile of dependent TUs at Windows release
+flags minus -flto); NaN/clamp/runaway semantics frozen (saturateWet knee,
+loop caps, ±262 144 accumulator clamp). The heavy-set plateau ≈89–94 µs/blk
+is STRUCTURAL (core graph 69.5%, intrinsic in the bit-identical class) —
+sub-60 µs would require an algorithmic-class change outside the
+optimization contract (owner decision, not a wave task).
 
 ## SpringReverb
 
