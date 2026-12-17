@@ -100,6 +100,11 @@ std::array<double, 2> renderModeRms(int mode) {
   const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
   if (id.empty())
     throw std::runtime_error("addEffectBlock rejected: RackReverb");
+  // Wet-only measurement scenario: the user's 2026-12-17 mix law seeds fresh
+  // blocks at Mix 50% (square taper, 25% wet), but the RMS targets below are
+  // calibrated at 100% wet -- pin the regime instead of riding the default.
+  if (!proc.setBlockParam(id, "mix", 1.0))
+    throw std::runtime_error("setBlockParam rejected: mix");
   if (!proc.setBlockParam(id, "rackReverbMode", static_cast<double>(mode)))
     throw std::runtime_error("setBlockParam rejected: rackReverbMode");
   // Audit B1: push the re-seed fields the way the UI does. Mode-as-preset-loader
@@ -774,6 +779,11 @@ static std::vector<float> renderSilenceFloor(
   const auto id = proc.addEffectBlock(EffectKind::RackReverb, "left", 0);
   if (id.empty())
     throw std::runtime_error("addEffectBlock rejected: RackReverb");
+  // Wet-only measurement scenario (see renderModeRms): the dither floor is
+  // measured at 100% wet so the absolute floorBefore sanity gate keeps its
+  // calibration under the 2026-12-17 mix law (fresh blocks seed Mix 50%).
+  if (!proc.setBlockParam(id, "mix", 1.0))
+    throw std::runtime_error("setBlockParam rejected: mix");
   for (const auto& [name, val] : sets)
     if (!proc.setBlockParam(id, name, val))
       throw std::runtime_error("setBlockParam rejected: " + name.toStdString());

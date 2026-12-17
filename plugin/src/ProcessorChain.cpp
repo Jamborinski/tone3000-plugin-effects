@@ -448,13 +448,18 @@ std::string TONE3000Processor::addEffectBlock(EffectKind kind, const juce::Strin
   // chopped output, not a blend with the dry signal), so it starts fully wet
   // too -- the fresh-block pin in chain_load_param_restore_tests.cpp guards
   // this list against re-drift.
-  // BBD Delay is NOT in the fully-wet list: the user-specified factory Mix is
-  // 50% (dry + echo blend, wave-3 defaults), so it lands on the balanced 0.5.
   // AutoWah IS fully wet (the user's 2026-12-15 audition ruling -- this
   // SUPERSEDES the earlier same-day 85% first-audition ruling: "mix should
   // default to 100%"). The engine itself stays wet-only (no internal Mix
   // param -- Mix is the block's surrounding machinery).
-  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::RetroReverb || kind == EffectKind::StudioReverb || kind == EffectKind::StudioCompressor || kind == EffectKind::RackReverb || kind == EffectKind::AmpTremolo || kind == EffectKind::Phaser || kind == EffectKind::AutoWah) ? 1.0f : 0.5f;
+  // The user's 2026-12-17 mix law: EVERY delay and reverb kind defaults its
+  // block Mix to 50% on fresh insert -- no delay/reverb kind may sit in the
+  // fully-wet list. This REMOVED RetroReverb, StudioReverb and RackReverb
+  // from the list (they seeded 100%); the other nine delay/reverb kinds
+  // (BbdDelay's wave-3 50% ruling included) were already balanced. The DSP
+  // applies a square taper (m = mix*mix, Processor.cpp), so the 50% default
+  // lands at 25% wet -- the regime every delay kind already ships in.
+  block->mixNormalized = (kind == EffectKind::Compressor || kind == EffectKind::FetCompressor || kind == EffectKind::Wave || kind == EffectKind::Volume || kind == EffectKind::Cabinet || kind == EffectKind::Overdrive || kind == EffectKind::Imperator || kind == EffectKind::Timotheos || kind == EffectKind::EchoBoost || kind == EffectKind::StudioCompressor || kind == EffectKind::AmpTremolo || kind == EffectKind::Phaser || kind == EffectKind::AutoWah) ? 1.0f : 0.5f;
   block->applyDefaultMixOnLoad = false;
   block->loaded = true;  // no model to load
 

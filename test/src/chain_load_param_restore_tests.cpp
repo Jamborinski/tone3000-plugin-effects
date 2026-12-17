@@ -712,3 +712,51 @@ TEST(ChainLoadParamRestoreTest, AuditedDefaultsAgreeAcrossEveryMirror) {
                "fresh-block default";
   }
 }
+
+TEST(ChainLoadParamRestoreTest, EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent) {
+  // The user's 2026-12-17 mix law: EVERY delay and reverb kind defaults its
+  // block Mix to 50% on fresh insert. The seed lives in one place -- the
+  // fully-wet kinds ternary in ProcessorChain.cpp addEffectBlock -- and this
+  // test is the fresh-insert side of the law: it pins the serialized row
+  // (mirror 1 of the audited-defaults structure above) for all twelve kinds,
+  // so re-adding any of them to the fully-wet list fails here.
+  // The kind-agnostic load/parse fallbacks (ProcessorState getProperty("mix",
+  // 1.0f), ChainState parse BlockParams::mix = 1) are NOT checked here: they
+  // deliberately stay kind-agnostic at 100% wet -- the same pre-existing
+  // pattern every balanced kind (Delay, OceanReverb, ...) already lives
+  // with. Real saves always write "mix", so the fallbacks only fire on
+  // hand-crafted or corrupt state.
+  struct KindPin {
+    EffectKind kind;
+    const char* kindName;  // must match effectKindToString (ChainBlock.h)
+  };
+  const KindPin kinds[] = {
+      // Delays.
+      {EffectKind::Delay, "delay"},
+      {EffectKind::StudioDelay, "studioDelay"},
+      {EffectKind::BbdDelay, "bbdDelay"},
+      {EffectKind::TapeEcho, "tapeEcho"},
+      {EffectKind::RackDelay, "rackDelay"},
+      // Reverbs.
+      {EffectKind::Reverb, "reverb"},
+      {EffectKind::Convolution, "convolution"},
+      {EffectKind::RetroReverb, "retroreverb"},
+      {EffectKind::SpringReverb, "springReverb"},
+      {EffectKind::OceanReverb, "oceanReverb"},
+      {EffectKind::StudioReverb, "studioreverb"},
+      {EffectKind::RackReverb, "rackreverb"},
+  };
+  for (const auto& pin : kinds) {
+    TONE3000Processor proc;
+    proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+    proc.prepareToPlay(kFs, kBlock);
+    const auto id = proc.addEffectBlock(pin.kind, "left", 0);
+    ASSERT_FALSE(id.empty()) << pin.kindName;
+    const juce::var mix = rowParamValue(proc, pin.kindName, "mix");
+    ASSERT_TRUE(mix.isInt() || mix.isDouble())
+        << pin.kindName << " missing its mix from the fresh row";
+    EXPECT_DOUBLE_EQ(static_cast<double>(mix), 0.5)
+        << pin.kindName << ": the 2026-12-17 mix law -- every delay and "
+               "reverb kind must fresh-insert at Mix 50%";
+  }
+}
