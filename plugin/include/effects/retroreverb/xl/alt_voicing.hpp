@@ -75,14 +75,28 @@ inline constexpr std::array<AltVoicing, 22> alt_voicings {{
     {true, "Grand", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 7 Bright Hall "Warm": brighter shelf, darker LPF floor, more diffusion.
     {true, "Warm", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 3, 2000, false, 0},
-    // 8 Dark Hall "Deeper": decay remap + floor only. The campaign-measured
-    // cap_alt=0.99 ("stable-bounded": soak net-decay 0.121->0.096, sats 343
-    // bounded) was REVERTED to 0 after the owner's first audition - owner
-    // ruling: "dark halls alt oscilates". Bounded but NOT musical; the owner
-    // ear rules over the stability grid. Cap 0.98 is the constexpr base path
-    // again. Fallback if the remap+floor-only row still oscillates at
-    // re-audition: present=false (the campaign's never-ship-unmusical law).
-    {true, "Deeper", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 8 Dark Hall "Deeper": decay remap (NARROWED band) + diffusion floor.
+    // Owner 2nd-audition ruling 2026-12-17: "dark hall still oscillates at
+    // high decay levels (about 95% and higher)" - "for dark halls alt mode
+    // only that is". The first audition reverted cap_alt 0.99->0 (bounded but
+    // NOT musical); this wave found the REAL mechanism and the musical metric.
+    // MECHANISM: at high decay the dark-hall loop is marginally stable; the
+    // approved floor-24 diffusion index tips it over unity into a SUSTAINED
+    // ~500 Hz limit cycle (the tail plateaus instead of decaying). The bounded
+    // /finite/soak tests passed it because bounded != musical - the ear rules.
+    // RE-CURATION: the 127/254 remap drove the decay raw to 241-254 (the
+    // marginal region, floor-24 limit-cycle onset ~raw 230). Narrowing the band
+    // to 127/225 caps the raw at 225 (< onset) so the floor-24 diffusion never
+    // rings the loop, at ANY knob >=0.90. Campaign-locked (evidence
+    // zz_retroreverb_alt SUMMARY M8-RECURATION): oscillation-free (late-tail
+    // envelope plateau 0.021-0.023 vs the old row's 0.27-0.65), Deeper intent
+    // preserved EXACTLY (tail 1.2406x off at decay 0.5 - the old raw 190 and
+    // the new raw 176 land in the same flat decay-curve region, bit-identical
+    // tail; rising 1.13x@0.75, 1.03x@0.95), stable (corners/decay-0/soak green,
+    // sats 167@decay1.0 vs the old 218). The permanent guard is
+    // AltHighDecayDoesNotLimitCycle in retro_reverb_tests.cpp. Row stays
+    // present + musical; the present=false fallback did NOT trigger.
+    {true, "Deeper", 127, 225, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 9 Plate "Lush".
     {true, "Lush", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 10 Room "Bigger".

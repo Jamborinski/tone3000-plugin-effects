@@ -400,10 +400,24 @@ TEST(RetroReverbDigestPin, AltRenderDigests) {
   // -> 0x2c94eb837f14d1e9. The m19 OFF row moved in the same wave (see
   // ModeRenderDigestsAtDefaults); the other 21 Alt rows verified unchanged
   // in the same run.
+  // v4 (m8 oscillation-fix wave, owner 2nd-audition ruling 2026-12-17: "dark
+  // hall still oscillates at high decay levels (about 95% and higher)" — "for
+  // dark halls alt mode only that is"): the m8 "Deeper" row is RE-CURATED
+  // (decay remap band narrowed 127/254 -> 127/225 to cap the decay raw below
+  // the floor-24 limit-cycle onset ~raw230; see alt_voicing.hpp + the
+  // AltHighDecayDoesNotLimitCycle guard). The m8 ALT digest hash is UNCHANGED
+  // (0x6af3d0d5a3ac7ee2): renderRetro uses house-default Params (decay 0.5),
+  // and at decay 0.5 the old raw 190 and the new raw 176 land in the SAME flat
+  // 176-190 decay-curve region -> bit-identical render -> identical hash. The
+  // re-curation only manifests at decay >= 0.90 (old raw 241-254 limit-cycles;
+  // new raw 215-225 is clean), which the decay-0.5 digest pin is blind to —
+  // AltHighDecayDoesNotLimitCycle is the pin that protects it. m8 OFF row
+  // unmoved (0xddcc928adbac048); the other 21 Alt rows verified unchanged in
+  // the same run.
   static const uint64_t kAltHash[] = {
       0xdeda97a3463f5ef7ull,  // 6  Concert Hall   "Grand"
       0x2621ae08d94adb51ull,  // 7  Bright Hall    "Warm"
-      0x6af3d0d5a3ac7ee2ull,  // 8  Dark Hall      "Deeper"   (cap_alt reverted 0.99->0, owner audition ruling; v2 re-record)
+      0x6af3d0d5a3ac7ee2ull,  // 8  Dark Hall      "Deeper"   (v4 re-curated band 127/225 — hash UNCHANGED, dead zone at decay 0.5; see v4 note + AltHighDecayDoesNotLimitCycle)
       0xf40f1e23b3d070ceull,  // 9  Plate          "Lush"
       0xf343354b8ee1ea12ull,  // 10 Room           "Bigger"
       0xc974a67a3958e9a6ull,  // 11 Rich Chamber   "Huge"

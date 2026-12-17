@@ -1918,10 +1918,15 @@ TEST(RetroReverbTest, XlProgramFadersLiveAllPrograms) {
 
 // The lush family + the three rows that share the decay-remap mechanism but
 // were not in the brief's lush list (m6 Grand, m8 Deeper, m13 Airy): every
-// remap row maps decay onto [127,254] instead of [0,254], so at EQUAL decay
-// the Alt tail holds more energy than off. Measured tail RMS (off -> alt):
-// m6 .0147->.0201, m8 .0582->.0722 (re-measured after the audition-fix cap
-// revert — 1.241x margin, was 1.404x at cap 0.99), m9 .0154->.0213, m10 .0154->.0209,
+// remap row maps decay onto [127,254] instead of [0,254] (m8 NARROWED to
+// [127,225] in the oscillation-fix wave — see AltHighDecayDoesNotLimitCycle),
+// so at EQUAL decay the Alt tail holds more energy than off. Measured tail RMS
+// (off -> alt):
+// m6 .0147->.0201, m8 .0582->.0722 (1.241x — re-curated to band 127/225 in
+// the high-decay oscillation-fix wave; the decay-0.5 tail is bit-identical to
+// the old 127/254 row because raw 176 and 190 land in the SAME flat decay-curve
+// region, so this margin is unchanged — the fix lives at decay>=0.95, see
+// AltHighDecayDoesNotLimitCycle), m9 .0154->.0213, m10 .0154->.0209,
 // m11 .0080->.0139, m12 .0236->.0287, m13 .0330->.0348, m16 .0154->.0213,
 // m19 .0137->.0295 (DUAL-STATE rework, owner ruling 2026-12-17 — see note
 // below), m23 .0196->.0221, m24 .0324->.0359, m25 .0122->.0138,
@@ -1959,6 +1964,102 @@ TEST(RetroReverbTest, AltLushProgramsGrowTheTail) {
         << "mode=" << mode << " Alt must grow the tail at equal decay";
     for (float s : outAlt) EXPECT_TRUE(std::isfinite(s));
     EXPECT_LT(peak(outAlt), 100.0f);
+  }
+}
+
+namespace {
+// Windowed-RMS envelope PLATEAU of a render's post-arrival tail: the fraction
+// of the tail's peak envelope that the tail SUSTAINS in its late portion.
+// Envelope = RMS of each winSamples window over [skipSamples, end); active =
+// windows at or above 2% of peak (skips the inaudible numerical floor); the
+// plateau = min(active envelope) / peak. A clean decaying tail falls to the 2%
+// cutoff -> plateau ~ 0.02. A SUSTAINED limit cycle holds energy -> plateau
+// 0.27-0.65. This is the MUSICAL discriminator the bounded/finite/soak tests
+// cannot see (see AltHighDecayDoesNotLimitCycle).
+double lateTailPlateau(const std::vector<float>& out, int winSamples,
+                       int skipSamples) {
+  std::vector<double> env;
+  for (size_t s = static_cast<size_t>(skipSamples);
+       s + static_cast<size_t>(winSamples) <= out.size();
+       s += static_cast<size_t>(winSamples)) {
+    double sum = 0.0;
+    for (int i = 0; i < winSamples; ++i) {
+      const double x = static_cast<double>(out[s + static_cast<size_t>(i)]);
+      sum += x * x;
+    }
+    env.push_back(std::sqrt(sum / static_cast<double>(winSamples)));
+  }
+  if (env.empty()) return 0.0;
+  const double pk = *std::max_element(env.begin(), env.end());
+  if (pk <= 1e-12) return 0.0;
+  double minActive = pk;
+  for (double e : env)
+    if (e >= 0.02 * pk) minActive = std::min(minActive, e);
+  return minActive / pk;
+}
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// HIGH-DECAY OSCILLATION GUARD — m8 Dark Hall "Deeper" Alt (re-curation wave,
+// owner ruling 2026-12-17: "dark hall still oscillates at high decay levels
+// (about 95% and higher)" — "for dark halls alt mode only that is").
+//
+// THE MUSICAL METRIC the bounded/finite/soak tests cannot see. At high decay
+// the dark-hall loop is marginally stable; the Alt row's diffusion floor tips
+// it over unity into a SUSTAINED ~500 Hz limit cycle — the tail PLATEAUS instead
+// of decaying. AllProgramsBoundedFinite / CornerExtremes / LongSoak PASS that
+// (bounded != musical — the m8 lesson; the owner ear rules over the stability
+// grid). This test pins the property directly: the late-tail envelope must
+// DECAY, not hold a steady floor.
+//
+// REJECTED BASELINE (the old 127/254 remap row, measured 2026-12-17 — it MUST
+// fail this guard): plateau = 0.2722 @ decay 0.95 and 0.6470 @ decay 1.00
+// (tail-hold 0.60/0.96; late-tail 500 Hz narrowband mag 9.2/23.3 vs off 0.9).
+// The locked band-127/225 row measures plateau 0.0231 @ 0.95 and 0.0206 @ 1.00
+// — 4x+ below the 0.10 bound. The bound 0.10 sits between the clean ~0.02 and
+// the rejected ~0.27, so the guard is NON-VACUOUS: reintroducing the old row
+// (or any cap-variant that limit-cycles) trips it.
+//
+// PATTERN for future cap-variant rows: render the Alt state across the
+// high-decay knob range, compute lateTailPlateau, and bound it below the
+// limit-cycle floor — the bound must sit between the row's clean-decay plateau
+// (~0.02) and the smallest plateau that is audibly a ring. Document the
+// rejected baseline's measured plateau in the comment. The tail MUST be long
+// (>= 8 s here): a clean decay only crosses the 2% active cutoff after several
+// seconds, and the limit cycle sustains for the whole window.
+// ---------------------------------------------------------------------------
+TEST(RetroReverbTest, AltHighDecayDoesNotLimitCycle) {
+  const int burst = static_cast<int>(0.25 * kFs);
+  const int tail = static_cast<int>(8.0 * kFs);
+  const auto in = burstThenSilence(0.5f, burst, tail);
+  const int winSamples = static_cast<int>(0.1 * kFs);   // 100 ms envelope window
+  const int skipSamples = static_cast<int>(0.5 * kFs);  // post-arrival
+  // The owner's complained-of range: decay knob >= 0.95, plus 0.90 for margin
+  // (the old row limit-cycled there too: plateau 0.2722).
+  for (const double decay : {0.90, 0.95, 1.00}) {
+    SCOPED_TRACE(decay);
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 8;
+    p.alt = 1.0;
+    p.decay = decay;
+    d.setParams(p);
+    const auto out = render(d, in);
+    const double plateau = lateTailPlateau(out, winSamples, skipSamples);
+    std::cout << "  [m8-osc-guard] decay=" << decay << " plateau=" << plateau
+              << std::endl;
+    // Non-vacuous: the tail must actually arrive (else a silent render would
+    // plateau at ~0 and pass without testing anything). First second of the
+    // tail carries the reverb arrival (~0.03-0.04 measured); floor 1e-3.
+    EXPECT_GT(rms(out, burst, static_cast<int>(kFs)), 1e-3)
+        << "decay=" << decay << " m8 Alt tail never arrived - guard vacuous";
+    EXPECT_LT(plateau, 0.10)
+        << "decay=" << decay << " m8 Alt tail plateaus at " << plateau
+        << " (>= 0.10) - a sustained limit cycle, the oscillation the owner"
+        << " ruled out. Rejected baseline (old 127/254 row): 0.2722 @ 0.95,"
+        << " 0.6470 @ 1.00.";
+    for (float s : out) EXPECT_TRUE(std::isfinite(s));
   }
 }
 
