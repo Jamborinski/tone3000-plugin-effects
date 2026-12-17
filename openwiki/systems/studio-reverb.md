@@ -214,13 +214,42 @@ m9 depth 0.10, −1.17 µs, under the gate); GranularPitchShifter shared-LUT
 variant (14×16 KB per-instance → 1/14 memory; per-instance avoids
 static-init questions; do not change without a ticket).
 
-**Open product decisions (recorded, NOT actioned).** NonLinBurst modes
-20/21 Decay-knob clamp degeneracy (knob ≥ ~0.36 → `kMaxKneeMs` 2316.84 ms
-clamp; 64 % of knob travel = one sound; 20/21 render bit-identically;
-factory-row decays unreachable at defaults); silent-tail skip (gated/burst
-engines reach exact zero 0.8–4.8 s post-burst; NonLinBurst
-`zeroDecayedState` detects but never skips; tank modes never reach exact
-zero). Both await owner ruling.
+**Open product decisions.** ~~NonLinBurst modes 20/21 Decay-knob clamp
+ degeneracy~~ **RESOLVED (owner ruling "fix it", 2026-12-16; landed
+ f276f4ff):** the absolute Decay overwrite (`StudioReverb::setParams` →
+ `kneeForDecaySeconds` clamp) pinned every setting from
+ `kMaxDecaySeconds` up onto `kMaxKneeMs` 2316.84 ms — a ~64 % (Lush) dead
+ zone, voices 20/21 bit-identical at defaults, factory-row decays
+ (0.27/0.29/0.36/0.46 s) unreachable. Fix: `NonLinBurstEngine::
+ decaySecondsForKnob` — the wrapper **row-anchors** the knob for voices
+ 20–23 (noon = the factory row's burst, ends = the engine's honoured
+ `kMinKneeMs`..`kMaxDecaySeconds` range; log-linear between anchors).
+ All three symptoms fixed: 41/41 distinct knees+tap counts over the knob
+ travel; `kMaxKneeMs` remains the hard CPU ceiling (knob max = the old
+ clamped worst case; default cost DROPPED −88 to −89 %, 48.6 → 5.2–9.0
+ µs/blk same-machine A/B); four distinct default renders, pinned by
+ `StudioReverbNonLinDecayKnob` + the re-recorded digest rows 20–23
+ (old→new table in the pin-file header). **Behavior change for existing
+ projects:** every knob position above the old clamp point audibly
+ changes (the mapping is row-relative now). Design fork resolved by the
+ owner's three symptoms (row anchoring is the only minimal law that keeps
+ the rows alive at the fixed 0.5 knob default); the SectionReverb sibling
+ law (`pushSectionParameters`, row-relative ratios) is the house precedent.
+ Still open: silent-tail skip (gated/burst
+ engines reach exact zero 0.8–4.8 s post-burst; NonLinBurst
+ `zeroDecayedState` detects but never skips; tank modes never reach exact
+ zero). Awaits owner ruling.
+
+**Other-engine degeneracy scan (same investigation, RECORDED not fixed —
+ owner ruling covers NonLinBurst 20–23 only):** mode 24 Reverse Swell has
+ the same plateau shape at the TOP of its travel — Decay maps to the
+ VelvetTail `setGlobalDecayScale` clamp (0.1..8.0, `VelvetTail.h`), reached
+ at ~1.68 s of plain decay (Normal-space knob ≈ 0.44 up) — but it is a
+ single row (no voice-collapse symptom). SectionReverb voices (1/3/10/13/
+ 17) are row-relative by design with no collapse; `SectionReverbEngine`
+ clamps `reverbTime` to its step table (line 685 region), so a top-of-
+ travel plateau is possible there too. Shared-engine voices map Decay
+ monotonically to their range max — no degeneracy.
 
 ## Reverse Swell (mode 24) — the dynamic gated reverse
 
