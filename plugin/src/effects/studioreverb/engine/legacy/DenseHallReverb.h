@@ -8,6 +8,10 @@
 #include <algorithm>
 #include <cstdint>
 
+#if defined(__SSE2__)
+#include <emmintrin.h>
+#endif
+
 // DenseHallReverb — Studio Reverb's own dense hall reverberator.
 //
 // Original Studio Reverb implementation of the well-known "diffused FDN" hall
@@ -91,7 +95,9 @@ public:
     {
         for (auto& a : inAPL_) a.clear();
         for (auto& a : inAPR_) a.clear();
-        for (int i = 0; i < kN; ++i) { line_[i].clear(); loopAP_[i].clear(); loopAP2_[i].clear(); loopAP3_[i].clear(); lsf_[i] = hsf_[i] = 0.0f; octDamp_[i].reset(); susLimMidSplit_[i].clear(); susLimLowSplit_[i].clear(); }
+        for (int i = 0; i < kN; ++i) { line_[i].clear(); loopAP_[i].clear(); loopAP2_[i].clear(); loopAP3_[i].clear(); lsf_[i] = hsf_[i] = 0.0f; susLimMidSplit_[i].clear(); susLimLowSplit_[i].clear(); }
+        for (int sh = 0; sh < OctaveBandDamping::kNumShelves; ++sh)
+            for (int i = 0; i < kN; ++i) { octZ1_[sh][i] = 0.0f; octZ2_[sh][i] = 0.0f; }
         susLimMidDet_.clear(); susLimLowDet_.clear(); susLimKey_.clear();
         susLimMidRed_ = susLimLowRed_ = susLimMidAcc_ = susLimLowAcc_ = 0.0f;
         spinL_.clear(); spinR_.clear();
@@ -328,16 +334,16 @@ public:
             {
                 // Fork #2: per-octave GEQ damping (9 ISO octaves, independent T60),
                 // shelf-outer across the lines: every line still meets shelves
-                // 0..7 then the broadband gain, in that order.
-                for (int sh = 0; sh < OctaveBandDamping::kNumShelves; ++sh)
-                {
-                    const float b0 = octCoeffs_.b0[sh], b1 = octCoeffs_.b1[sh], b2 = octCoeffs_.b2[sh];
-                    const float a1 = octCoeffs_.a1[sh], a2 = octCoeffs_.a2[sh];
-                    for (int i = 0; i < kN; ++i)
-                        x[i] = octDamp_[i].processShelf (sh, x[i], b0, b1, b2, a1, a2);
-                }
-                for (int i = 0; i < kN; ++i)
-                    x[i] = octCoeffs_.broadbandGain * x[i];
+                // 0..7 then the broadband gain, in that order. A2 (CPU campaign):
+                // the shelf state is SoA ([shelf][line]), so the 8 independent
+                // lines run as two 4-wide packed SSE2 groups on SSE2 builds;
+                // per-lane IEEE-identical by construction (stageDOctavePacked
+                // below), scalar fallback verbatim on non-SSE2.
+#if defined(__SSE2__)
+                stageDOctavePackedSse2 (x);
+#else
+                stageDOctaveScalar (x);
+#endif
             }
             else
             {
@@ -538,6 +544,74 @@ private:
         }
         static constexpr float kSG=0.7f; };
 
+    // A2 (DenseHall CPU campaign): octave-shelf damping across the 8 lines.
+    // The SoA state octZ1_/octZ2_ ([shelf][line]) makes each 4-line group's
+    // z1/z2 contiguous, so each group runs as packed SSE2 — four independent
+    // lines per instruction, real uop reduction in the 8-shelf cascade (the
+    // WAVE 5 densifier idiom). Per-lane IEEE-identical by construction:
+    // packed ops are lane-independent and each lane executes exactly the
+    // DF1 sequence of OctaveBandDamping::process (y = b0*x + z1;
+    // z1 = b1*x - a1*y + z2; z2 = b2*x - a2*y) in the same op order; the
+    // shelf-outer / broadband-gain-last order is unchanged, and there is no
+    // cross-lane reduction (stage S's line-order accumulators run scalar
+    // downstream, untouched). The repo has no fast-math and x86-64 baseline
+    // has no FMA, so no contraction or reassociation can differ (MinGW gate:
+    // objdump shows zero vfmadd/vfmsub).
+    void stageDOctavePackedSse2 (float* x)
+    {
+        const __m128 gain4 = _mm_set1_ps (octCoeffs_.broadbandGain);
+        __m128 v0 = _mm_loadu_ps (x);
+        __m128 v1 = _mm_loadu_ps (x + 4);
+        for (int sh = 0; sh < OctaveBandDamping::kNumShelves; ++sh)
+        {
+            const __m128 b0 = _mm_set1_ps (octCoeffs_.b0[sh]);
+            const __m128 b1 = _mm_set1_ps (octCoeffs_.b1[sh]);
+            const __m128 b2 = _mm_set1_ps (octCoeffs_.b2[sh]);
+            const __m128 a1 = _mm_set1_ps (octCoeffs_.a1[sh]);
+            const __m128 a2 = _mm_set1_ps (octCoeffs_.a2[sh]);
+            // Group A — lines 0..3.
+            const __m128 z1a = _mm_loadu_ps (&octZ1_[sh][0]);
+            const __m128 z2a = _mm_loadu_ps (&octZ2_[sh][0]);
+            const __m128 ya  = _mm_add_ps (_mm_mul_ps (b0, v0), z1a);
+            _mm_storeu_ps (&octZ1_[sh][0],
+                           _mm_add_ps (_mm_sub_ps (_mm_mul_ps (b1, v0), _mm_mul_ps (a1, ya)), z2a));
+            _mm_storeu_ps (&octZ2_[sh][0],
+                           _mm_sub_ps (_mm_mul_ps (b2, v0), _mm_mul_ps (a2, ya)));
+            // Group B — lines 4..7.
+            const __m128 z1b = _mm_loadu_ps (&octZ1_[sh][4]);
+            const __m128 z2b = _mm_loadu_ps (&octZ2_[sh][4]);
+            const __m128 yb  = _mm_add_ps (_mm_mul_ps (b0, v1), z1b);
+            _mm_storeu_ps (&octZ1_[sh][4],
+                           _mm_add_ps (_mm_sub_ps (_mm_mul_ps (b1, v1), _mm_mul_ps (a1, yb)), z2b));
+            _mm_storeu_ps (&octZ2_[sh][4],
+                           _mm_sub_ps (_mm_mul_ps (b2, v1), _mm_mul_ps (a2, yb)));
+            v0 = ya;
+            v1 = yb;
+        }
+        _mm_storeu_ps (x,     _mm_mul_ps (v0, gain4));
+        _mm_storeu_ps (x + 4, _mm_mul_ps (v1, gain4));
+    }
+
+    // Non-SSE2 fallback: the same SoA state, the DF1 sequence verbatim per
+    // lane, shelf-outer / line-inner, broadband gain last (the pre-A2 order).
+    void stageDOctaveScalar (float* x)
+    {
+        for (int sh = 0; sh < OctaveBandDamping::kNumShelves; ++sh)
+        {
+            const float b0 = octCoeffs_.b0[sh], b1 = octCoeffs_.b1[sh], b2 = octCoeffs_.b2[sh];
+            const float a1 = octCoeffs_.a1[sh], a2 = octCoeffs_.a2[sh];
+            for (int i = 0; i < kN; ++i)
+            {
+                const float y = b0 * x[i] + octZ1_[sh][i];
+                octZ1_[sh][i] = b1 * x[i] - a1 * y + octZ2_[sh][i];
+                octZ2_[sh][i] = b2 * x[i] - a2 * y;
+                x[i] = y;
+            }
+        }
+        for (int i = 0; i < kN; ++i)
+            x[i] = octCoeffs_.broadbandGain * x[i];
+    }
+
     static void hadamard8 (float* x)
     {
         float t;
@@ -708,9 +782,9 @@ private:
     SineLFO lfo1_, lfo2_, spin_;
     SpinComb spinL_, spinR_;
 
-    // Per-octave GEQ damping (fork #2). One filter bank per line (shared coeffs,
-    // since DenseHall uses a uniform mean loop length for decay — see update()).
-    OctaveBandDamping        octDamp_[kN];
+    // Per-octave GEQ damping (fork #2). Shared coeffs (DenseHall uses a
+    // uniform mean loop length for decay — see update()); the per-line filter
+    // state is the SoA octZ1_/octZ2_ pair at the END of this class (A2).
     OctaveBandDamping::Coeffs octCoeffs_;
     float octaveT60_[9] {};
     float octaveDecayRef_ = 0.0f;
@@ -749,4 +823,13 @@ private:
     float stereoBias_ = 0.0f, biasCos_ = 1.0f, biasSin_ = 0.0f;
     bool  stereoBiasActive_ = false;
     bool  inputModulated_ = true, loopAllpassModulated_ = true;   // setAllpassModulation; after the members above, as they say
+
+    // A2 SoA octave-shelf damping state — [shelf][line], LAST per house
+    // convention (the pre-A2 per-line OctaveBandDamping bank — 8x228 B — was
+    // removed for this 2x256 B; the offsets below it shifted, the digest pins
+    // are the arbiter, WAVE 6 precedent). Each [sh] row is 8 contiguous
+    // floats, so the packed SSE2 kernel loads each 4-line group with one
+    // _mm_loadu_ps.
+    float octZ1_[OctaveBandDamping::kNumShelves][kN] {};
+    float octZ2_[OctaveBandDamping::kNumShelves][kN] {};
 };

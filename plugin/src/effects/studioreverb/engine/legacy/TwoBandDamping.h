@@ -457,20 +457,6 @@ public:
         return c.broadbandGain * x;
     }
 
-    // WAVE 2 (DenseHall CPU campaign): one shelf of the cascade with the five
-    // coefficients pre-hoisted by the caller, so DenseHallReverb can run the
-    // damping shelf-outer / line-inner across its eight independent lines.
-    // MUST stay expression-for-expression identical to process()'s loop body
-    // (same order, same association) — the staged caller relies on per-line
-    // bit-identity, and process() itself stays untouched for FDN's codegen.
-    float processShelf (int s, float x, float b0, float b1, float b2, float a1, float a2)
-    {
-        const float y = b0 * x + shelf_[s].z1;
-        shelf_[s].z1 = b1 * x - a1 * y + shelf_[s].z2;
-        shelf_[s].z2 = b2 * x - a2 * y;
-        return y;
-    }
-
 private:
     // The raw adjacent-ratio cascade (pre-correction): low shelves encode
     // gBand[k]/gBand[k+1] below the mid, high shelves gBand[k+1]/gBand[k]
