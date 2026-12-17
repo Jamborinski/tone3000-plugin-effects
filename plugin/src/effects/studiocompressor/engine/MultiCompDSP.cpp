@@ -3074,6 +3074,16 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
             const float ratio = ratios[bandIndex];
             const float attack = attacks[bandIndex];
             const float release = releases[bandIndex];
+            // C1 hoist (bit-identical): attack/release are block-invariant —
+            // they were snapped from the atomic params at the top of this
+            // block and bound above — so the band-envelope coefficient
+            // std::exp(-1/(tau*sampleRate)) is constant for the whole block.
+            // The original per-sample form computed exp over the SAME float
+            // inputs (selected tau, identical multiply/divide order), so the
+            // precomputed pair is bit-identical and the per-sample select
+            // order is preserved.
+            const float cAttack = std::exp(-1.0f / (attack * sampleRate));
+            const float cRelease = std::exp(-1.0f / (release * sampleRate));
             const float makeupGain = makeupGains[bandIndex];
             // SHARED soft-knee width (un-inerted 2026-11-28): shifts each band's
             // detector level toward its threshold law; 0 = today exactly.
@@ -3106,7 +3116,7 @@ void MultiCompDSP::processMultiband(const float* const* input, const float* cons
                     }
                 }
                 const float target = decibelsToGain(-reduction);
-                const float c = std::exp(-1.0f / ((target < envelope ? attack : release) * sampleRate));
+                const float c = target < envelope ? cAttack : cRelease;
                 envelope = c * envelope + (1.0f - c) * target;
                 bands[static_cast<size_t>(band)][static_cast<size_t>(ch)][static_cast<size_t>(i)] *= envelope * makeupGain;
                 maxGr[static_cast<size_t>(band)] = std::min(maxGr[static_cast<size_t>(band)], gainToDecibels(envelope));
