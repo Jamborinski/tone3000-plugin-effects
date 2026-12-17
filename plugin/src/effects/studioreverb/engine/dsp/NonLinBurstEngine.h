@@ -95,6 +95,18 @@ public:
     // (7 on average, 1 ms steps) from 0.784 to 2.5 s. Past kMaxDecaySeconds: kMaxKneeMs.
     static float kneeForDecaySeconds (float seconds) noexcept;
 
+    // The wrapper's row-anchored Decay-knob law for a burst voice (StudioReVerb.cpp
+    // setParams): the knob's noon plays the voice's factory-row burst, 0 the shortest
+    // knee the engine honours (kMinKneeMs, kneeForDecaySeconds' fitted law inverted) and 1
+    // the longest (kMaxDecaySeconds, whose knee is kMaxKneeMs — the CPU ceiling the old
+    // absolute clamp topped out at), log-linear between the three anchors. Every knob
+    // position is then a distinct knee across the whole travel (the absolute overwrite
+    // this replaced clamped every setting from kMaxDecaySeconds up onto the same max
+    // burst — a dead zone over most of the knob's travel that also collapsed the four
+    // factory rows onto identical renders), and the rows' decays are reachable at
+    // defaults. rowDecaySeconds is the row's own decay, clamped into the anchors.
+    static float decaySecondsForKnob (float knob01, float rowDecaySeconds) noexcept;
+
     // HF damping: a one-pole lowpass after the burst. At or above
     // kHfDampOffHz it is bypassed (the filter keeps running, so switching it in starts from
     // the signal rather than from stale state). The four target settings sit at 6750,

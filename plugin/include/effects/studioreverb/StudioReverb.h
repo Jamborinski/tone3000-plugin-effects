@@ -49,7 +49,11 @@
  *     before the selector existed.
  *
  * Per-voice controls (all 0..1 in this wrapper):
- *   decay -> tail length in the voice's own range
+ *   decay -> tail length in the voice's own range. On the Nonlinear burst
+ *           voices (20-23) the knob is ROW-ANCHORED: noon plays the factory
+ *           row's own burst, the ends the engine's honoured range (see
+ *           NonLinBurstEngine::decaySecondsForKnob) — the space selector's
+ *           decay-range retuning does not apply there.
  *   pre   -> pre-delay ms
  *   size  -> physical size
  *   diffusion -> diffusion

@@ -160,7 +160,25 @@ void StudioReverb::setParams(const Params& params) {
     lastMode_ = p.mode;
   }
 
-  setKnob(srverb::Decay, p.decay);
+  // The burst voices (modes 20-23) anchor their Decay knob on the factory row
+  // (NonLinBurstEngine::decaySecondsForKnob: noon = the row's own burst, the
+  // ends the engine's honoured kMinKneeMs..kMaxDecaySeconds range — the same
+  // CPU ceiling the old absolute clamp topped out at). The absolute overwrite
+  // this replaced pinned every setting from kMaxDecaySeconds up onto one max
+  // burst (a dead zone over most of the knob's travel) and collapsed the four
+  // rows onto identical renders at defaults. The space selector's decay-range
+  // retuning has no counterpart here: the engine's own endpoints define the
+  // travel in every space mode, and the stored value is the table desc's plain
+  // round trip (space-independent), not a knob-coordinate mapping.
+  const FactoryPreset& voiceRow =
+      srverb::factoryVoices()[static_cast<size_t>(p.mode)];
+  if (voiceRow.algorithm == srverb::kNonLinAlgorithm)
+    core_.setParameter(srverb::Decay,
+                       srverb::dspFromPlain(srverb::paramDesc(srverb::Decay),
+                                            srverb::NonLinBurstEngine::decaySecondsForKnob(
+                                                static_cast<float>(p.decay), voiceRow.decay)));
+  else
+    setKnob(srverb::Decay, p.decay);
   setKnob(srverb::Predelay, p.pre);
   setKnob(srverb::Size, p.size * spaceTuning.sizeScale);
   setKnob(srverb::Diffusion, p.diffusion * spaceTuning.diffuseScale);

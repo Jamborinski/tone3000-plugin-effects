@@ -69,6 +69,33 @@
 // Interleaved A/B (5 rounds, alternating side order, median-of-medians):
 // mode 24 49.13 -> 46.37 us/block (-2.76, -5.6%; C faster in 5/5 rounds,
 // -2.5..-3.1 us) — above the 2 us resolvability bar.
+//
+// RE-RECORD RESULT (PRODUCT FIX, owner ruling "fix it" 2026-12-16, campaign
+// report): exactly FOUR rows moved — sr-voice20/21/22/23 (the NonLinBurst
+// voices; per-row isolation verified: the other 21 default rows, all 4 edge
+// rows and all 4 sr-dhgate rows are UNMOVED, FreshInstanceStability green).
+//   sr-voice20  old 0x4baec7d7708667af -> new 0x8bd1123f53d03c5a
+//   sr-voice21  old 0x4baec7d7708667af -> new 0x312b6bb88ab8e598
+//   sr-voice22  old 0x77bc82d93d59e3b0 -> new 0x9f41095b91d7252e
+//   sr-voice23  old 0x3340bf55c80a1fb7 -> new 0x6564dee975b24bed
+// Cause: the NonLinBurst Decay-clamp degeneracy fix (this commit). The wrapper
+// overwrote the installed factory row's Decay with the absolute knob value and
+// kneeForDecaySeconds clamped every setting from kMaxDecaySeconds (2.5 s) up
+// onto kMaxKneeMs (2316.84 ms): the default knob landed past the clamp for all
+// four voices, so 20/21 rendered BIT-IDENTICALLY (the two pinned rows above
+// were the same hash before this fix — flagged, not a pin defect) and the
+// factory rows' distinct burst decays (0.27/0.29/0.36/0.46 s) were unreachable.
+// The Decay knob is now ROW-ANCHORED (NonLinBurstEngine::decaySecondsForKnob:
+// noon = the row's own burst, the ends the engine's honoured kMinKneeMs..
+// kMaxDecaySeconds range), fixing all three campaign symptoms: full knob
+// travel = distinct bursts (no clamp plateau), kMaxKneeMs remains the hard CPU
+// ceiling (knob max = the old clamped worst case, guard cap 325 untouched),
+// and voices 20-23 render distinctly at defaults (four distinct hashes above,
+// pinned by StudioReverbNonLinDecayKnob in studio_reverb_nonlin_decay_tests.cpp).
+// BEHAVIOR CHANGE for existing projects: any saved NonLinBurst voice whose
+// Decay knob sat above ~0.36 (host coordinate) played the clamped max burst;
+// it now plays its row-anchored position — audibly different at every knob
+// position, by design (the owner ruling covers the mapping change).
 
 #include <gtest/gtest.h>
 
@@ -219,13 +246,13 @@ TEST(StudioReverbDigestPin, VoiceRenderDigestsAtDefaults) {
       {"sr-voice17-reversetaps", 17, 48000.0, 2, nullptr, 0x35bdaffe6a6356efull},
       {"sr-voice18-blackhole", 18, 48000.0, 2, nullptr, 0xe3cff2a24a12f493ull},
       {"sr-voice19-afterglow", 19, 48000.0, 2, nullptr, 0xf3b7c395a2e71d83ull},
-      // Voices 20/21 (Nonlinear Small/Medium) render BIT-IDENTICALLY at the
-      // default NSDMI knobs (the two factory rows converge at defaults) --
-      // recorded as-is; flagged in the WAVE 0 report, not a pin defect.
-      {"sr-voice20-nonlinear-small", 20, 48000.0, 2, nullptr, 0x4baec7d7708667afull},
-      {"sr-voice21-nonlinear-medium", 21, 48000.0, 2, nullptr, 0x4baec7d7708667afull},
-      {"sr-voice22-nonlinear-large", 22, 48000.0, 2, nullptr, 0x77bc82d93d59e3b0ull},
-      {"sr-voice23-nonlinear-huge", 23, 48000.0, 2, nullptr, 0x3340bf55c80a1fb7ull},
+      // Voices 20-23 re-recorded at the PRODUCT FIX (row-anchored Decay knob;
+      // old 20/21 were the bit-identical 0x4baec7d7708667af pair — see the
+      // header RE-RECORD RESULT block for the old->new table + justification).
+      {"sr-voice20-nonlinear-small", 20, 48000.0, 2, nullptr, 0x8bd1123f53d03c5all},
+      {"sr-voice21-nonlinear-medium", 21, 48000.0, 2, nullptr, 0x312b6bb88ab8e598ull},
+      {"sr-voice22-nonlinear-large", 22, 48000.0, 2, nullptr, 0x9f41095b91d7252eull},
+      {"sr-voice23-nonlinear-huge", 23, 48000.0, 2, nullptr, 0x6564dee975b24bedull},
       // Re-recorded at WAVE 1 COMMIT 2 (kTapLanes=4 enablement; old
       // 0x0862678d802c2267 — see the header RE-RECORD RESULT block).
       {"sr-voice24-reverseswell", 24, 48000.0, 2, nullptr, 0x9f0fde60c3fcf668ull},

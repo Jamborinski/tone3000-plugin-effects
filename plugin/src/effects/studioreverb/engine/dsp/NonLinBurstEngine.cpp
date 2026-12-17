@@ -327,6 +327,21 @@ float NonLinBurstEngine::kneeForDecaySeconds (float seconds) noexcept
     return static_cast<float> (std::clamp (knee, static_cast<double> (kLinearTopKneeMs), static_cast<double> (kMaxKneeMs)));
 }
 
+float NonLinBurstEngine::decaySecondsForKnob (float knob01, float rowDecaySeconds) noexcept
+{
+    // The endpoints are the engine's own honoured range: kneeForDecaySeconds' fitted law
+    // inverted at kMinKneeMs (t60 = 1.0216 * knee + 170.2 ms on that segment) and
+    // kMaxDecaySeconds itself, whose knee is kMaxKneeMs. Log-linear through the row at
+    // noon: strictly increasing in the knob for any row inside the anchors.
+    const double lo = (static_cast<double> (kMinKneeMs) * 1.0216 + 170.2) * 1e-3;
+    const double hi = static_cast<double> (kMaxDecaySeconds);
+    const double row = std::clamp (static_cast<double> (rowDecaySeconds), lo, hi);
+    const double k = std::clamp (static_cast<double> (knob01), 0.0, 1.0);
+    const double seconds = k <= 0.5 ? lo * std::pow (row / lo, 2.0 * k)
+                                    : row * std::pow (hi / row, 2.0 * (k - 0.5));
+    return static_cast<float> (seconds);
+}
+
 float NonLinBurstEngine::hfDampHzForTreble (float trebleMultiply) noexcept
 {
     if (! (trebleMultiply < 1.0f))
