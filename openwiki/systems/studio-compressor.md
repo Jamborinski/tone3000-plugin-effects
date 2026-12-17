@@ -132,7 +132,7 @@ OPTO HQ (intrinsic); cell law = 76.8% of OPTO stan.
 detent-4 +20 µs (+49%, worst knob case); PARALLEL knee-max +9.09 µs; OPTO
 data-dependent ±16-20 µs.
 
-**Owner-ruling item (WAVE 5 audit, verbatim):** "The aarch64 NEON curve4 arm
+**Owner-ruling item (WAVE 5 audit) — RESOLVED, no change:** "The aarch64 NEON curve4 arm
 ROUNDS its spline float→int index —
 plugin/include/effects/studiocompressor/engine/MultiCompOptoOutputCurve.hpp:143:
 `const int32x4_t index = vminq_s32(vcvtq_s32_f32(position), vdupq_n_s32(last - 1));`
@@ -143,6 +143,8 @@ the NEON arm); the SSE2 arm deliberately follows the scalar reference via
 round-then-correct at :218-222. Owner ruling requested: whether the NEON arm
 should ever be aligned to truncation (product-behavior question, not a wave
 defect)."
+
+**Ruling (owner, 2026-12-17):** no action requested — "if it runs better and sounds the same I don't care". The NEON arm stays as-is; the divergence is a recorded, accepted cross-arch note, not a work item. Do not reopen without new evidence.
 
 **P2 corrective items (record, no amends):**
 
