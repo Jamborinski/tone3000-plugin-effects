@@ -214,6 +214,11 @@ void MultiCompDSP::prepare(double sr, int blockSize)
         settingOversampling, sampleRate);
     modes.setOptoSettingFactor(settingOversampling);
     modes.prepare(sampleRate, maxBlock, initialOversampling);
+    // NOTE: optoColourPairBankLast is deliberately NOT reset here — Modes::prepare
+    // preserves the colour filters' state when the rate and factor are unchanged,
+    // and the flag must keep describing which bank holds that preserved history.
+    // (Modes::reset() DOES zero both banks, so MultiCompDSP::reset() resets the
+    // flag alongside them.)
     // MultiCompModes::prepare deliberately preserves state when its rate and
     // factor are unchanged. A host prepare is nevertheless a lifecycle reset
     // for the finite FET post-burst helper, including repeated prepare calls.
@@ -368,6 +373,7 @@ void MultiCompDSP::reset()
     busFadeControl = 0.0f;
     busFadeMeter.store(0.0f, std::memory_order_relaxed);
     modes.reset();
+    optoColourPairBankLast = false;  // reset() zeroed both colour-filter banks
     vcaLifecycleChannels = 0;
     truePeakDetector.prepare();
     truePeakActive = false;
@@ -2725,6 +2731,20 @@ void MultiCompDSP::processOptoRange(const float* const* in, const float* const* 
     // OPTO can link inside the cell instead (kOptoLinkAtDriveDefault): the
     // cell then gets each channel's own detector and the link amount.
     const bool optoCellLink = link && modes.optoLinksAtDrive();
+#if defined(__SSE2__)
+    // C2b bank-transition sync: the colour filters' pair-lane bank (stepped by the optoCellLink branch
+    // below) and their per-object scalar bank (stepped by modes.optoPreStage in the else branch) are
+    // alternative histories of the same filters. When this block's path differs from the previous OPTO
+    // block's, hand the live bank's history to the dormant one BEFORE processing, so the render stays
+    // continuous across the transition (the pre-C2b single-bank behaviour). One bool compare per block
+    // in the steady state; the flag persists across other modes, which never step these filters.
+    if (optoCellLink != optoColourPairBankLast)
+    {
+        if (optoCellLink) modes.syncOptoColourFiltersToPairLanes();
+        else modes.syncOptoColourFiltersFromPairLanes();
+        optoColourPairBankLast = optoCellLink;
+    }
+#endif
     const float optoBlendWeight = optoCellLink ? 0.0f : optoLinkWeight;
     modes.setOptoLinkWeight(optoCellLink ? optoLinkWeight : 0.0f);
     // processBlock has already applied the HP and shelf EQ to the sidechain.

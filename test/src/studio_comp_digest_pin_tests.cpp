@@ -68,6 +68,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -274,6 +275,115 @@ TEST(StudioCompDigestPin, FreshInstanceStabilityAcrossConstructions) {
           << "mode " << mode << " latencyMode " << lm
           << " render depends on prior instances (state leak)";
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// StereoLink toggle pins — the WAVE 4 C2b two-bank regression guard (P1 fix
+// wave). C2b split the OPTO colour filters into two state banks for SSE2
+// builds: linked blocks step the pair-lane (mirror) state inside object [0]
+// (MultiCompModes.hpp optoPreStagePair -> OptoHfShelf/OptoSubsonicHighPass
+// processPair), unlinked blocks step the per-object SCALAR state
+// (processOptoRange's else branch -> processOptoPreStage -> process()). With
+// no cross-sync on a link transition, a block whose path changed since the
+// last OPTO block resumed its dormant bank from stale history — a
+// click/divergence versus the pre-C2b single-bank engine and versus
+// aarch64 (processPair never compiles there; every path is the scalar bank).
+// The seam: stereoLink has NO wrapper mapping — StudioCompressor never sets
+// Parameter::StereoLink — so the toggle is driven at the ENGINE level via
+// studiocomp::MultiCompDSP::setStereoLink (the same per-block atomic the
+// real host path writes), exactly like the suite-2 latency pins below
+// configure the engine directly. The goldens were captured from the
+// PRE-C2b engine (the WAVE 3 baseline build of 0eff09d, spot-verified
+// against the WAVE 0 pin hashes above) with this exact render code, and the
+// transition-sync fix reproduces them bit-for-bit: any transition
+// discontinuity moves the hash.
+// ---------------------------------------------------------------------------
+namespace {
+
+// The toggle render: OPTO (mode 0), Stan latency, 48 kHz stereo, block 128,
+// 2 s drive — 440 Hz sine @0.2 on ch0, 660 Hz sine @0.2 on ch1 (unequal
+// frequencies keep the two channels' colour-filter states genuinely
+// independent, so a cross-lane contamination shows up as a channel error).
+// The link schedule switches at block boundaries: `startLink` until block
+// 375 (t = 1.0 s), `midLink` until block 563 (t ~ 1.5 s), then back to
+// `startLink`. Every block sets the link before processBlock, the way a
+// host parameter change lands between blocks.
+struct ToggleDigest {
+  uint64_t hash = 0;
+  bool allFinite = true;
+};
+
+ToggleDigest renderStereoLinkToggle(float startLink, float midLink) {
+  studiocomp::MultiCompDSP e;
+  e.setMode(0);         // OPTO
+  e.setLatencyMode(1);  // Stan
+  e.prepare(48000.0, 2048);
+  constexpr int total = 96000;  // 2 s at 48 kHz
+  constexpr int kToggleLow = 375 * kBlock;   // t = 1.0 s
+  constexpr int kToggleBack = 563 * kBlock;  // t ~ 1.5 s
+  std::array<float, kBlock> in0{}, in1{}, out0{}, out1{};
+  const float* const in[2] = {in0.data(), in1.data()};
+  float* const out[2] = {out0.data(), out1.data()};
+  constexpr double kTwoPi = 6.283185307179586476925286766559;
+  uint64_t h = 1469598103934665603ull;
+  ToggleDigest r;
+  for (int pos = 0; pos < total; pos += kBlock) {
+    e.setStereoLink(pos < kToggleLow ? startLink
+                    : pos < kToggleBack ? midLink
+                                        : startLink);
+    for (int i = 0; i < kBlock; ++i) {
+      const double g = static_cast<double>(pos + i);
+      in0[static_cast<size_t>(i)] = static_cast<float>(
+          0.2 * std::sin(kTwoPi * 440.0 * g / 48000.0));
+      in1[static_cast<size_t>(i)] = static_cast<float>(
+          0.2 * std::sin(kTwoPi * 660.0 * g / 48000.0));
+    }
+    e.processBlock(in, out, 2, kBlock);
+    for (int i = 0; i < kBlock; ++i) {
+      const float a = out0[static_cast<size_t>(i)];
+      const float b = out1[static_cast<size_t>(i)];
+      if (!std::isfinite(a) || !std::isfinite(b)) r.allFinite = false;
+      h = fnvFloat(h, a);
+      h = fnvFloat(h, b);
+    }
+  }
+  r.hash = h;
+  return r;
+}
+
+}  // namespace
+
+TEST(StudioCompDigestPin, StereoLinkToggleMidRenderOpto) {
+  // Goldens: PRE-C2b engine (0eff09d, the WAVE 3 baseline build, spot-verified
+  // against the WAVE 0 pin hashes), captured with this exact render code; the
+  // transition-sync fix reproduces them bit-for-bit. A mismatch means a link
+  // transition resumed a colour filter from stale state — the C2b two-bank
+  // regression this pin exists to guard. Note both rows share one hash: at
+  // engine-default params the OPTO cell is an exact no-op (optoRatio 1.0,
+  // peak reduction 0, unity gain), so stereoLink has no DETECTOR effect and
+  // the pre-C2b single-bank output is link-schedule-independent; the pin's
+  // discriminating power is the colour-filter continuity across the
+  // transitions, which the pre-fix two-bank engine breaks (stale zero-state
+  // resume at every switch).
+  struct Row {
+    const char* name;
+    float startLink, midLink;
+    uint64_t hash;
+  };
+  static const Row rows[] = {
+      {"sc-toggle-opto-stan-100-0-100", 100.0f, 0.0f,
+       0xbf70ef547bb2edc7ull},
+      {"sc-toggle-opto-stan-0-100-0", 0.0f, 100.0f,
+       0xbf70ef547bb2edc7ull},
+  };
+  for (const Row& row : rows) {
+    const ToggleDigest d = renderStereoLinkToggle(row.startLink, row.midLink);
+    std::cerr << "[studio-comp-digest-pin] " << row.name << "  hash=0x"
+              << std::hex << d.hash << std::dec << std::endl;
+    EXPECT_TRUE(d.allFinite) << "non-finite output in " << row.name;
+    EXPECT_EQ(d.hash, row.hash) << "StereoLink toggle digest drift in "
+                                << row.name;
   }
 }
 

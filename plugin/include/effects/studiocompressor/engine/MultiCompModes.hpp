@@ -1558,6 +1558,26 @@ public:
         processOptoPreStage(input[0], 0, sidechain[0], p, external, detector[0], true, true, oldGain[0], left);
         processOptoPreStage(input[1], 1, sidechain[1], p, external, detector[1], true, true, oldGain[1], right);
     }
+#if defined(__SSE2__)
+    // WAVE 4 C2b bank-transition sync (P1 fix): the colour filters keep TWO state banks on SSE2 builds —
+    // the pair-lane bank inside object [0], stepped by optoPreStagePair()'s linked path, and the
+    // per-object SCALAR bank, stepped by processOptoPreStage()'s per-channel path. A block whose path
+    // changed since the previous OPTO block would resume its dormant bank from stale history (a click /
+    // divergence vs the pre-C2b single-bank engine and vs aarch64, where the pair path never compiles).
+    // MultiCompDSP::processOptoRange calls the matching method here ONLY on that transition, handing the
+    // live bank's history to the dormant one (zero steady-state cost); the two banks are otherwise
+    // never both live. optoPostHighPass needs no sync: both of its consumers step the scalar bank.
+    void syncOptoColourFiltersToPairLanes() noexcept
+    {
+        optoShelf[0].seedPairLanesFromScalar(optoShelf[1]);
+        optoPreHighPass[0].seedPairLanesFromScalar(optoPreHighPass[1]);
+    }
+    void syncOptoColourFiltersFromPairLanes() noexcept
+    {
+        optoShelf[0].seedScalarFromPairLanes(optoShelf[1]);
+        optoPreHighPass[0].seedScalarFromPairLanes(optoPreHighPass[1]);
+    }
+#endif
     void optoPreStage(float input, int ch, float sidechain, const MultiCompParameterState& p, bool external,
                       float optoDetector, bool useOptoDetector, OptoStageFeed& feed) noexcept
     {

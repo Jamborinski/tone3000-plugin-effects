@@ -87,9 +87,13 @@ public:
 
 #if defined(__SSE2__)
     // process() for both channels of a pair at once: each lane performs exactly process()'s arithmetic
-    // (b0 * input + b1 * x1 - a1 * y1, in that order). The lane state (cB0/cB1/cA1/x12/y12) mirrors the
-    // scalar state; prepare()/reset() keep both in sync, and a given build path only ever calls one of
-    // the two (the shipped pair path calls processPair, the scalar fallback path process()).
+    // (b0 * input + b1 * x1 - a1 * y1, in that order). The lane state (cB0/cB1/cA1/x12/y12) and the scalar
+    // state (x1/y1) are TWO state banks holding ALTERNATIVE histories of the same filter: prepare()/
+    // reset() zero both, but an SSE2 build steps the lane bank here (object [0] only, the linked pair
+    // path) and the scalar bank on the per-channel path — so the two banks drift apart whenever the
+    // block path changes, and the caller must hand the live bank's history to the dormant one on that
+    // transition (the seed* methods below; MultiCompDSP::processOptoRange). A given BUILD path only ever
+    // calls one of the two; a given BLOCK does not.
     std::array<float, 2> processPair(float in0, float in1) noexcept
     {
         const auto x = lanes::Lane2::f(in0, in1);
@@ -97,6 +101,23 @@ public:
         x12 = x;
         y12 = y;
         return {{lanes::Lane2::laneF(y, 0), lanes::Lane2::laneF(y, 1)}};
+    }
+
+    // Bank-transition sync (transition-only; zero steady-state cost). Unlinked -> linked: seed the lane
+    // bank from the two objects' scalar histories (`other` is the channel-1 sibling, lane 1).
+    void seedPairLanesFromScalar(const OptoHfShelf& other) noexcept
+    {
+        x12 = lanes::Lane2::f(x1, other.x1);
+        y12 = lanes::Lane2::f(y1, other.y1);
+    }
+    // Linked -> unlinked: seed both objects' scalar histories from this object's lane bank (the pair path
+    // steps ONLY this object's lanes, so both scalar banks are the stale ones).
+    void seedScalarFromPairLanes(OptoHfShelf& other) noexcept
+    {
+        x1 = lanes::Lane2::laneF(x12, 0);
+        y1 = lanes::Lane2::laneF(y12, 0);
+        other.x1 = lanes::Lane2::laneF(x12, 1);
+        other.y1 = lanes::Lane2::laneF(y12, 1);
     }
 #endif
 
@@ -180,8 +201,11 @@ public:
 
 #if defined(__SSE2__)
     // process() for both channels of a pair at once: each lane performs exactly process()'s arithmetic
-    // (double transposed DF-II, in that order). The lane state (cB0..cA2/s12/s22) mirrors the scalar
-    // state; prepare()/reset() keep both in sync, and a given build path only ever calls one of the two.
+    // (double transposed DF-II, in that order). The lane state (cB0..cA2/s12/s22) and the scalar state
+    // (s1/s2) are TWO state banks holding ALTERNATIVE histories of the same filter — prepare()/reset()
+    // zero both, but an SSE2 build steps the lane bank here (object [0] only, the linked pair path) and
+    // the scalar bank on the per-channel path, so the caller must hand the live bank's history to the
+    // dormant one on a block-path transition (the seed* methods below; MultiCompDSP::processOptoRange).
     std::array<float, 2> processPair(float in0, float in1) noexcept
     {
         const auto x = lanes::Lane2::d(in0, in1);
@@ -190,6 +214,23 @@ public:
         s22 = cB2 * x - cA2 * y;
         const auto yf = lanes::Lane2::toF(y);
         return {{lanes::Lane2::laneF(yf, 0), lanes::Lane2::laneF(yf, 1)}};
+    }
+
+    // Bank-transition sync (transition-only; zero steady-state cost). Unlinked -> linked: seed the lane
+    // bank from the two objects' scalar histories (`other` is the channel-1 sibling, lane 1).
+    void seedPairLanesFromScalar(const OptoSubsonicHighPass& other) noexcept
+    {
+        s12 = lanes::Lane2::d(s1, other.s1);
+        s22 = lanes::Lane2::d(s2, other.s2);
+    }
+    // Linked -> unlinked: seed both objects' scalar histories from this object's lane bank (the pair path
+    // steps ONLY this object's lanes, so both scalar banks are the stale ones).
+    void seedScalarFromPairLanes(OptoSubsonicHighPass& other) noexcept
+    {
+        s1 = lanes::Lane2::lane(s12, 0);
+        s2 = lanes::Lane2::lane(s22, 0);
+        other.s1 = lanes::Lane2::lane(s12, 1);
+        other.s2 = lanes::Lane2::lane(s22, 1);
     }
 #endif
 

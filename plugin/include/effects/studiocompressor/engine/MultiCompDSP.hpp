@@ -355,6 +355,12 @@ private:
     std::array<bool, kMaxChannels> previousOversampledSidechainValid{{false, false}};
     std::array<float, kMaxChannels> previousOptoOwnSidechain{{0.0f, 0.0f}};
     std::array<bool, kMaxChannels> previousOptoOwnSidechainValid{{false, false}};
+    // Which state bank the OPTO colour filters' last block stepped (true: the SSE2 pair-lane bank in
+    // object [0] via optoPreStagePair; false: the per-object scalar bank via processOptoPreStage).
+    // processOptoRange cross-syncs the banks ONLY when this block's path differs from it — the C2b
+    // two-bank transition fix. Other modes never touch the OPTO colour banks, so the flag persists
+    // across them (an OPTO->other->OPTO sequence with a changed link still syncs on return).
+    bool optoColourPairBankLast = false;
     // Host-rate sidechain delay that keeps the calibrated detector-to-audio
     // timing of the OPTO feeds and the FET link control under the wide audio
     // FIR (MultiCompAntiAliasing::kHostSidechainAlignmentSamples).
