@@ -399,6 +399,25 @@ inline D2 pow(D2 x, double e) noexcept
         return {float64x2_t{lanemath::pow(vgetq_lane_f64(v, 0), e), lanemath::pow(vgetq_lane_f64(v, 1), e)}};
     return lanemath::exp(D2{y});
 }
+#elif defined(__SSE2__)
+// The two lanes at once, lane by lane identical to the forms above: each lane goes through the scalar form
+// above (the same inlined table polynomial and the same library fallback), so the results are bit for bit
+// the scalar forms' by construction. The aarch64 section above computes the polynomial in the lanes; on
+// x86 the per-lane scalar call keeps the bit-identity contract without an SSE4.1 rounding instruction.
+inline D2 log(D2 x) noexcept
+{
+    return Lane2::d(lanemath::log(Lane2::lane(x, 0)), lanemath::log(Lane2::lane(x, 1)));
+}
+
+inline D2 exp(D2 y) noexcept
+{
+    return Lane2::d(lanemath::exp(Lane2::lane(y, 0)), lanemath::exp(Lane2::lane(y, 1)));
+}
+
+inline D2 pow(D2 x, double e) noexcept
+{
+    return Lane2::d(lanemath::pow(Lane2::lane(x, 0), e), lanemath::pow(Lane2::lane(x, 1), e));
+}
 #endif
 // x^e for one exponent fixed ahead (setExponent), the two lanes of a D2 bit for bit as one value: x = 2^k m with
 // m in [1, 2) gives x^e = 2^(k e) c^e (1 + r)^e, c the centre of m's 1/256 interval and r = (m - c) / c (|r| <= 1/512,
@@ -481,6 +500,13 @@ public:
         poly = vaddq_f64(vdupq_n_f64(c1), vmulq_f64(r, poly));
         poly = vaddq_f64(vdupq_n_f64(1.0), vmulq_f64(r, poly));
         return {vmulq_f64(scale, vmulq_f64(ce, poly))};
+    }
+#elif defined(__SSE2__)
+    // Lane by lane through the scalar form above: bit for bit it by construction (the note above
+    // lanemath::log's SSE2 section applies here too).
+    D2 operator()(D2 x) const noexcept
+    {
+        return Lane2::d((*this)(Lane2::lane(x, 0)), (*this)(Lane2::lane(x, 1)));
     }
 #endif
 

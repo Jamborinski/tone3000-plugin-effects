@@ -55,7 +55,6 @@
 #ifndef OPTO_LAB_PROBE
 #define OPTO_LAB_PROBE(channel, appliedGain, cellGainValue)
 #endif
-
 namespace studiocomp
 {
 // A value per channel of the OPTO cell's linked pair, adjacent (so a two-lane read or write is one access).
@@ -737,6 +736,12 @@ public:
         else if constexpr (std::is_same_v<T, double>) return lanes::D2{vld1q_f64(pair.v)};
         else if constexpr (std::is_same_v<T, float>) return lanes::F2{vld1_f32(pair.v)};
         else return lanes::I2{vld1_s32(pair.v)};
+#elif defined(__SSE2__)
+        else if constexpr (std::is_same_v<T, double>) return lanes::D2{_mm_load_pd(pair.v)};
+        // The float and int pairs are 8 bytes: one 64-bit load, reinterpreted into the lane register.
+        else if constexpr (std::is_same_v<T, float>)
+            return lanes::F2{_mm_castpd_ps(_mm_load_sd(reinterpret_cast<const double*>(pair.v)))};
+        else return lanes::I2{_mm_castpd_si128(_mm_load_sd(reinterpret_cast<const double*>(pair.v)))};
 #endif
     }
     template <class L, class T, class V>
@@ -748,6 +753,11 @@ public:
         else if constexpr (std::is_same_v<T, double>) vst1q_f64(pair.v, value.v);
         else if constexpr (std::is_same_v<T, float>) vst1_f32(pair.v, value.v);
         else vst1_s32(pair.v, value.v);
+#elif defined(__SSE2__)
+        else if constexpr (std::is_same_v<T, double>) _mm_store_pd(pair.v, value.v);
+        else if constexpr (std::is_same_v<T, float>)
+            _mm_store_sd(reinterpret_cast<double*>(pair.v), _mm_castps_pd(value.v));
+        else _mm_store_sd(reinterpret_cast<double*>(pair.v), _mm_castsi128_pd(value.v));
 #endif
     }
     template <class L, size_t N>
@@ -757,6 +767,8 @@ public:
         if constexpr (L::kLanes == 1) return pair[static_cast<size_t>(ch)];
 #if defined(__aarch64__)
         else return lanes::D2{vld1q_f64(pair.v)};
+#elif defined(__SSE2__)
+        else return lanes::D2{_mm_load_pd(pair.v)};
 #endif
     }
     template <class L, size_t N>
@@ -766,6 +778,8 @@ public:
         if constexpr (L::kLanes == 1) pair[static_cast<size_t>(ch)] = value;
 #if defined(__aarch64__)
         else vst1q_f64(pair.v, value.v);
+#elif defined(__SSE2__)
+        else _mm_store_pd(pair.v, value.v);
 #endif
     }
     // Biquad::process() for channel ch, or for both channels at once, on a section's coefficients (every channel's
@@ -793,6 +807,19 @@ public:
             vst1q_f32(st.z1.v, vcombine_f32(n1.v, n2.v));
             return y;
         }
+#elif defined(__SSE2__)
+        else
+        {
+            // The same four state floats in one load (the pair state is adjacent and 16-byte aligned);
+            // s1 keeps z1 in the low lane, s2 moves z2 down into it. The packed store puts {n1, n2} back.
+            const __m128 z = _mm_load_ps(st.z1.v);   // {z1 0, z1 1, z2 0, z2 1}
+            const auto s1 = lanes::F2{z}, s2 = lanes::F2{_mm_movehl_ps(z, z)};
+            const auto y = L::f(k.b0) * x + s1;
+            const auto n1 = L::f(k.b1) * x - L::f(k.a1) * y + s2;
+            const auto n2 = L::f(k.b2) * x - L::f(k.a2) * y;
+            _mm_store_ps(st.z1.v, _mm_shuffle_ps(n1.v, n2.v, _MM_SHUFFLE(1, 0, 1, 0)));
+            return y;
+        }
 #endif
     }
     template <class V> static V vclamp(V v, V lo, V hi) noexcept
@@ -803,6 +830,9 @@ public:
         else if constexpr (std::is_same_v<V, lanes::D2>)
             return lanes::Lane2::sel(v < lo, lo, lanes::Lane2::sel(hi < v, hi, v));
         else
+            return lanes::Lane2::sel(v < lo, lo, lanes::Lane2::sel(hi < v, hi, v));
+#elif defined(__SSE2__)
+        else if constexpr (std::is_same_v<V, lanes::D2> || std::is_same_v<V, lanes::F2>)
             return lanes::Lane2::sel(v < lo, lo, lanes::Lane2::sel(hi < v, hi, v));
 #endif
     }
@@ -992,12 +1022,14 @@ public:
         // there, not 0. K <= 0 leaves L bit-identical. The cell model and tables are untouched.
         constexpr double kOptoKneeReferenceDb = -40.0;
         const D elKneeDb = Kd(static_cast<double>(kneeDb));
-        const D elLevelKneeDb = elKneeDb <= Kd(0.0) ? elLevelDb
-            : elLevelDb - elKneeDb * L::map([](double u) noexcept
+        // L::sel (Lane1: the ternary it was; Lane2: the lanes' own select — the condition and every operand
+        // are lane-uniform or per-lane, so each lane keeps exactly this expression's Lane1 arithmetic).
+        const D elLevelKneeDb = L::sel(elKneeDb <= Kd(0.0), elLevelDb,
+            elLevelDb - elKneeDb * L::map([](double u) noexcept
                 {
                     const double c = u < 0.0 ? 0.0 : (u > 1.0 ? 1.0 : u);
                     return c * c * (3.0 - 2.0 * c);
-                }, (elLevelDb - Kd(kOptoKneeReferenceDb - static_cast<double>(kneeDb))) / elKneeDb);
+                }, (elLevelDb - Kd(kOptoKneeReferenceDb - static_cast<double>(kneeDb))) / elKneeDb));
         D light = inert ? Kd(0.0) : lightAtT<L>(el, elLevelKneeDb);
         if (cellParams.lightCeiling > 0.0f)
             light = light / (Kd(1.0) + light / Kd(static_cast<double>(cellParams.lightCeiling)));
@@ -1667,7 +1699,7 @@ public:
         }
         put<L>(ch, &CellState::gain, applied);
         if constexpr (L::kLanes == 1) { OPTO_LAB_PROBE(ch, applied, cellGain); }
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__SSE2__)
         else
         {
             OPTO_LAB_PROBE(0, L::laneF(applied, 0), L::lane(cellGain, 0));
@@ -1716,7 +1748,7 @@ public:
                                           float peakReduction) noexcept
     {
         const std::array<float, 2> applied{{state.gain[0], state.gain[1]}};
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__SSE2__)
         // The whole step with the two channels in the lanes of one register: each lane performs exactly the
         // single-channel arithmetic, and the diode-OR reads the partner from the other lane.
         using P = lanes::Lane2;
@@ -1728,12 +1760,12 @@ public:
         put<P>(0, &CellState::inputPower, frame.inputPower);
         advanceLightT<P>(0, frame, limit);
 #else
-        const auto ownLeft = emitLight(0, prepareLight(0, input[0], 0.0f, sidechain[0], external, detector[0], true,
-                                                       limit, peakReduction));
-        const auto ownRight = emitLight(1, prepareLight(1, input[1], 0.0f, sidechain[1], external, detector[1], true,
-                                                        limit, peakReduction));
-        const auto frameLeft = linkedFrame(ownLeft, ownRight);
-        const auto frameRight = linkedFrame(ownRight, ownLeft);
+        auto pL = prepareLight(0, input[0], 0.0f, sidechain[0], external, detector[0], true, limit, peakReduction);
+        auto eL = emitLight(0, pL);
+        auto pR = prepareLight(1, input[1], 0.0f, sidechain[1], external, detector[1], true, limit, peakReduction);
+        auto eR = emitLight(1, pR);
+        auto frameLeft = linkedFrame(eL, eR);
+        auto frameRight = linkedFrame(eR, eL);
         // The floor's input-power history is shared in the same proportion before its next update.
         state.inputPower[0] = frameLeft.inputPower;
         state.inputPower[1] = frameRight.inputPower;
@@ -1743,7 +1775,7 @@ public:
         return applied;
     }
 
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__SSE2__)
     // linkedFrame() for both channels of a pair at once, in place: lane k's partner is the other lane.
     template <class L>
     void linkFrameT(FrameT<L>& frame) const noexcept
@@ -1950,6 +1982,26 @@ public:
             const D inner = low + (position - D{vcvtq_f64_s64(index)}) * (high - low);
             return L::sel(position <= L::d(0.0), L::d(emitPrior[0]),
                           L::sel(position >= L::d(n - 1), L::d(emitPrior[static_cast<size_t>(n - 1)]), inner));
+        }
+#elif defined(__SSE2__)
+        else
+        {   // No SSE2 gather: each lane runs the one-lane arithmetic above (bit for bit it), then repack.
+            using lanes::Lane2;
+            double out[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                const double position = (Lane2::lane(referenceDb, k) - start) * lightTableInvStep;
+                if (position <= 0.0) out[k] = emitPrior[0];
+                else if (position >= n - 1) out[k] = emitPrior[static_cast<size_t>(n - 1)];
+                else
+                {
+                    const int ik = static_cast<int>(position);
+                    const double f = position - ik;
+                    out[k] = emitPrior[static_cast<size_t>(ik)]
+                        + f * (emitPrior[static_cast<size_t>(ik + 1)] - emitPrior[static_cast<size_t>(ik)]);
+                }
+            }
+            return L::d(out[0], out[1]);
         }
 #endif
     }
@@ -2376,6 +2428,20 @@ private:
             return tableAtT<L>(x, Kd(8.685889638065035) * lanes::lanemath::log(L::sel(silent, Kd(1.0), x)), t, n, start,
                                step, invStep, slopeAbove, quiet);
         }
+#elif defined(__SSE2__)
+        else
+        {   // Each lane runs the one-lane arithmetic above (bit for bit it); no SSE2 gather to share.
+            using lanes::Lane2;
+            double out[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                const double xk = Lane2::lane(x, k);
+                out[k] = xk <= quiet ? 0.0
+                    : tableAtT<lanes::Lane1>(xk, 8.685889638065035 * lanes::lanemath::log(xk), t, n, start, step,
+                                             invStep, slopeAbove, quiet);
+            }
+            return L::d(out[0], out[1]);
+        }
 #endif
     }
     // tableT() with the level in dB already taken (8.685889638065035 ln x, for every lane above `quiet`).
@@ -2416,6 +2482,23 @@ private:
                 read = L::sel(levelDb <= Kd(start - step), Kd(0.0), L::sel(!(levelDb >= Kd(start)), ramp, interior));
             }
             return L::sel(x <= Kd(1.0e-30), Kd(0.0), L::sel(silent, Kd(0.0), read));
+        }
+#elif defined(__SSE2__)
+        else
+        {   // Each lane runs the one-lane arithmetic above (bit for bit it); no SSE2 gather to share.
+            using lanes::Lane2;
+            double out[2];
+            for (int k = 0; k < 2; ++k)
+            {
+                const double xk = Lane2::lane(x, k);
+                if (xk <= quiet) out[k] = 0.0;
+                else
+                {
+                    const double read = tableLookupInv(t, n, start, step, invStep, slopeAbove, Lane2::lane(levelDb, k));
+                    out[k] = xk <= 1.0e-30 ? 0.0 : read;
+                }
+            }
+            return L::d(out[0], out[1]);
         }
 #endif
     }

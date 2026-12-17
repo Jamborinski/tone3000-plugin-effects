@@ -15,6 +15,8 @@
 #include <cstring>
 #if defined(__aarch64__)
 #include <arm_neon.h>
+#elif defined(__SSE2__)
+#include <emmintrin.h>
 #endif
 
 namespace studiocomp::lanes
@@ -169,6 +171,194 @@ inline F2 vlog2Above(F2 x) noexcept
     const float32x2_t bits = vcvt_f32_s32(vreinterpret_s32_f32(x.v));
     return {vadd_f32(vmul_f32(vsub_f32(bits, vdup_n_f32(1065353216.0f)), vdup_n_f32(1.0f / 8388608.0f)),
                      vdup_n_f32(0.0861f))};
+}
+#elif defined(__SSE2__)
+// The x86 SSE2 counterpart: the same two-lane policy on 128-bit registers. D2 is one XMM of two doubles;
+// F2 and I2 keep their two lanes in the low 64 bits of an XMM (the high lanes carry don't-care values, and
+// every SSE2 arithmetic operation here is lane-independent); M2 holds one all-ones / zero 64-bit word per
+// lane, so a bitwise select covers both float lanes with one mask. Every operation is the IEEE operation
+// Lane1 performs, lane by lane: separate multiply and add (SSE2 has no fused multiply-add), and the
+// library-shaped helpers (vmin/vmax/vabs/vsqrt/visfinite) mirror the aarch64 forms' operand order exactly.
+struct D2 { __m128d v; };
+struct F2 { __m128 v; };
+struct I2 { __m128i v; };
+struct M2 { __m128i v; };   // a condition per lane, as all-ones / zero 64-bit words
+
+inline D2 operator+(D2 a, D2 b) noexcept { return {_mm_add_pd(a.v, b.v)}; }
+inline D2 operator-(D2 a, D2 b) noexcept { return {_mm_sub_pd(a.v, b.v)}; }
+inline D2 operator*(D2 a, D2 b) noexcept { return {_mm_mul_pd(a.v, b.v)}; }
+inline D2 operator/(D2 a, D2 b) noexcept { return {_mm_div_pd(a.v, b.v)}; }
+inline D2 operator-(D2 a) noexcept
+{
+    return {_mm_castsi128_pd(_mm_xor_si128(_mm_castpd_si128(a.v), _mm_set1_epi64x(0x8000000000000000ll)))};   // flip the sign bit
+}
+inline F2 operator+(F2 a, F2 b) noexcept { return {_mm_add_ps(a.v, b.v)}; }
+inline F2 operator-(F2 a, F2 b) noexcept { return {_mm_sub_ps(a.v, b.v)}; }
+inline F2 operator*(F2 a, F2 b) noexcept { return {_mm_mul_ps(a.v, b.v)}; }
+inline F2 operator/(F2 a, F2 b) noexcept { return {_mm_div_ps(a.v, b.v)}; }
+inline F2 operator-(F2 a) noexcept
+{
+    return {_mm_xor_ps(a.v, _mm_castsi128_ps(_mm_set1_epi32((int)0x80000000)))};
+}
+inline I2 operator+(I2 a, I2 b) noexcept { return {_mm_add_epi32(a.v, b.v)}; }
+inline I2 operator-(I2 a, I2 b) noexcept { return {_mm_sub_epi32(a.v, b.v)}; }
+inline I2 operator-(I2 a) noexcept { return {_mm_sub_epi32(_mm_setzero_si128(), a.v)}; }
+// A per-32-bit-lane all-ones / zero comparison mask (from a cmpxps) widened to one 64-bit word per lane:
+// duplicate the low two words ([m0, m0, m1, m1]). The mask words are already all-ones / zero, and the
+// comparison's high-lane results are don't-care garbage that must NOT touch lanes 0 / 1.
+inline M2 widen32(__m128i m) noexcept
+{
+    return {_mm_shuffle_epi32(m, _MM_SHUFFLE(1, 1, 0, 0))};
+}
+inline M2 operator<(D2 a, D2 b) noexcept { return {_mm_castpd_si128(_mm_cmplt_pd(a.v, b.v))}; }
+inline M2 operator<=(D2 a, D2 b) noexcept { return {_mm_castpd_si128(_mm_cmple_pd(a.v, b.v))}; }
+inline M2 operator>(D2 a, D2 b) noexcept { return {_mm_castpd_si128(_mm_cmpgt_pd(a.v, b.v))}; }
+inline M2 operator>=(D2 a, D2 b) noexcept { return {_mm_castpd_si128(_mm_cmpge_pd(a.v, b.v))}; }
+inline M2 operator==(D2 a, D2 b) noexcept { return {_mm_castpd_si128(_mm_cmpeq_pd(a.v, b.v))}; }
+inline M2 operator<(F2 a, F2 b) noexcept { return widen32(_mm_castps_si128(_mm_cmplt_ps(a.v, b.v))); }
+inline M2 operator<=(F2 a, F2 b) noexcept { return widen32(_mm_castps_si128(_mm_cmple_ps(a.v, b.v))); }
+inline M2 operator>(F2 a, F2 b) noexcept { return widen32(_mm_castps_si128(_mm_cmpgt_ps(a.v, b.v))); }
+inline M2 operator>=(F2 a, F2 b) noexcept { return widen32(_mm_castps_si128(_mm_cmpge_ps(a.v, b.v))); }
+inline M2 operator==(F2 a, F2 b) noexcept { return widen32(_mm_castps_si128(_mm_cmpeq_ps(a.v, b.v))); }
+inline M2 operator<(I2 a, I2 b) noexcept { return widen32(_mm_cmplt_epi32(a.v, b.v)); }
+inline M2 operator>(I2 a, I2 b) noexcept { return widen32(_mm_cmpgt_epi32(a.v, b.v)); }
+inline M2 operator==(I2 a, I2 b) noexcept { return widen32(_mm_cmpeq_epi32(a.v, b.v)); }
+inline M2 operator&&(M2 a, M2 b) noexcept { return {_mm_and_si128(a.v, b.v)}; }
+inline M2 operator||(M2 a, M2 b) noexcept { return {_mm_or_si128(a.v, b.v)}; }
+inline M2 operator!(M2 a) noexcept { return {_mm_xor_si128(a.v, _mm_set1_epi64x(-1))}; }
+
+// The low lane's float of an F2 (the register's bits 0-31).
+inline float lane0F(F2 x) noexcept
+{
+    std::int32_t b = _mm_cvtsi128_si32(_mm_castps_si128(x.v));
+    float r = 0.0f;
+    std::memcpy(&r, &b, sizeof r);
+    return r;
+}
+// The high lane's float of an F2 (the register's bits 32-63), moved to element 0.
+inline float lane1F(F2 x) noexcept
+{
+    std::int32_t b = _mm_cvtsi128_si32(_mm_castps_si128(_mm_shuffle_ps(x.v, x.v, _MM_SHUFFLE(1, 1, 1, 1))));
+    float r = 0.0f;
+    std::memcpy(&r, &b, sizeof r);
+    return r;
+}
+
+struct Lane2
+{
+    using D = D2;
+    using F = F2;
+    using I = I2;
+    using M = M2;
+    static constexpr int kLanes = 2;
+
+    static D d(double x) noexcept { return {_mm_set1_pd(x)}; }
+    static D d(double a, double b) noexcept { return {_mm_set_pd(b, a)}; }
+    static F f(float x) noexcept { return {_mm_set1_ps(x)}; }
+    static F f(float a, float b) noexcept { return {_mm_setr_ps(a, b, 0.0f, 0.0f)}; }
+    static I i(int x) noexcept { return {_mm_set1_epi32(x)}; }
+    static I i(int a, int b) noexcept { return {_mm_setr_epi32(a, b, 0, 0)}; }
+    static M m(bool x) noexcept { return {_mm_set1_epi64x(x ? -1 : 0)}; }
+    static M m(bool a, bool b) noexcept { return {_mm_set_epi64x(b ? -1 : 0, a ? -1 : 0)}; }
+    static D toD(F x) noexcept { return {_mm_cvtps_pd(x.v)}; }
+    static F toF(D x) noexcept { return {_mm_cvtpd_ps(x.v)}; }
+    static D fromI(I x) noexcept
+    {   // the lanes' ints are counters, never the packed layout's payload: convert them one at a time
+        return d(static_cast<double>(laneI(x, 0)), static_cast<double>(laneI(x, 1)));
+    }
+    static D sel(M m, D a, D b) noexcept
+    {   // vbsl: m ? a : b per lane, bitwise (no SSE4.1 blendv)
+        const __m128i av = _mm_castpd_si128(a.v), bv = _mm_castpd_si128(b.v);
+        return {_mm_castsi128_pd(_mm_or_si128(_mm_and_si128(m.v, av), _mm_andnot_si128(m.v, bv)))};
+    }
+    // The F2 and I2 lanes are two 32-bit lanes inside one 64-bit half, so a 64-bit mask word cannot pick
+    // them apart: expand the mask to one word per lane ([L0, L1, L0, L1]) first, then select bitwise. This
+    // mirrors the aarch64 forms, whose M2 words are 32-bit and feed vbsl_f32 / vbsl_s32 directly.
+    static __m128i widenMask(M m) noexcept { return _mm_shuffle_epi32(m.v, _MM_SHUFFLE(2, 0, 2, 0)); }
+    static F sel(M m, F a, F b) noexcept
+    {
+        const __m128i w = widenMask(m);
+        return {_mm_or_ps(_mm_and_ps(_mm_castsi128_ps(w), a.v),
+                          _mm_andnot_ps(_mm_castsi128_ps(w), b.v))};
+    }
+    static I sel(M m, I a, I b) noexcept
+    {
+        const __m128i w = widenMask(m);
+        return {_mm_or_si128(_mm_and_si128(w, a.v), _mm_andnot_si128(w, b.v))};
+    }
+    static M sel(M m, M a, M b) noexcept
+    {
+        return {_mm_or_si128(_mm_and_si128(m.v, a.v), _mm_andnot_si128(m.v, b.v))};
+    }
+    template <class Fn> static D map(Fn&& fn, D x) noexcept
+    {
+        return d(fn(lane(x, 0)), fn(lane(x, 1)));
+    }
+    template <class Fn> static D map(Fn&& fn, D x, D y) noexcept
+    {
+        return d(fn(lane(x, 0), lane(y, 0)), fn(lane(x, 1), lane(y, 1)));
+    }
+    template <class Fn> static F mapF(Fn&& fn, F x) noexcept
+    {
+        return f(fn(laneF(x, 0)), fn(laneF(x, 1)));
+    }
+    template <class Fn> static F mapF(Fn&& fn, F x, F y) noexcept
+    {
+        return f(fn(laneF(x, 0), laneF(y, 0)), fn(laneF(x, 1), laneF(y, 1)));
+    }
+    static D swap(D x) noexcept { return {_mm_shuffle_pd(x.v, x.v, _MM_SHUFFLE(0, 1, 0, 1))}; }   // each lane gets the other's value
+    static F swap(F x) noexcept { return {_mm_shuffle_ps(x.v, x.v, _MM_SHUFFLE(0, 1, 0, 1))}; }   // each lane gets the other's value
+    static bool any(M m) noexcept { return _mm_movemask_pd(_mm_castsi128_pd(m.v)) != 0; }
+    static bool all(M m) noexcept
+    {   // no lane zero: inverting and asking "any" is the vminv form's negation
+        return _mm_movemask_pd(_mm_castsi128_pd(_mm_xor_si128(m.v, _mm_set1_epi64x(-1)))) == 0;
+    }
+    static double lane(D x, int k) noexcept
+    {
+        return k == 0 ? _mm_cvtsd_f64(x.v) : _mm_cvtsd_f64(_mm_unpackhi_pd(x.v, x.v));
+    }
+    static float laneF(F x, int k) noexcept { return k == 0 ? lane0F(x) : lane1F(x); }
+    static int laneI(I x, int k) noexcept
+    {
+        return k == 0 ? _mm_cvtsi128_si32(x.v)
+                      : _mm_cvtsi128_si32(_mm_shuffle_epi32(x.v, _MM_SHUFFLE(1, 1, 1, 1)));
+    }
+    static bool laneM(M x, int k) noexcept
+    {
+        return k == 0 ? (_mm_cvtsi128_si32(x.v) != 0)
+                      : (_mm_cvtsi128_si32(_mm_shuffle_epi32(x.v, _MM_SHUFFLE(2, 2, 2, 2))) != 0);
+    }
+};
+
+// Lane-wise library functions with the scalar ones' results, in the aarch64 forms' operand order
+// (std::min(a, b) is (b < a) ? b : a; NOT _mm_min_pd, whose NaN and +-0 results differ).
+inline D2 vmin(D2 a, D2 b) noexcept { return Lane2::sel(b < a, b, a); }
+inline D2 vmax(D2 a, D2 b) noexcept { return Lane2::sel(a < b, b, a); }
+inline F2 vmin(F2 a, F2 b) noexcept { return Lane2::sel(b < a, b, a); }
+inline F2 vmax(F2 a, F2 b) noexcept { return Lane2::sel(a < b, b, a); }
+inline I2 vmin(I2 a, I2 b) noexcept { return Lane2::sel(b < a, b, a); }
+inline I2 vmax(I2 a, I2 b) noexcept { return Lane2::sel(a < b, b, a); }
+inline D2 vabs(D2 a) noexcept { return {_mm_andnot_pd(_mm_set1_pd(-0.0), a.v)}; }   // clear the sign bit
+inline F2 vabs(F2 a) noexcept { return {_mm_andnot_ps(_mm_castsi128_ps(_mm_set1_epi32((int)0x80000000)), a.v)}; }   // clear each float lane's sign bit (bit 31 of every 32-bit lane)
+inline D2 vsqrt(D2 a) noexcept { return {_mm_sqrt_pd(a.v)}; }
+inline F2 vsqrt(F2 a) noexcept { return {_mm_sqrt_ps(a.v)}; }
+inline M2 visfinite(D2 a) noexcept { return vabs(a) <= Lane2::d(1.79769313486231570815e308); }
+inline M2 visfinite(F2 a) noexcept { return vabs(a) <= Lane2::f(3.40282347e+38f); }
+// Four consecutive floats from each of two addresses as four two-lane values: out[j] = {a[j], b[j]}.
+inline void vtranspose4(const float* a, const float* b, F2* out) noexcept
+{
+    const __m128 x = _mm_loadu_ps(a), y = _mm_loadu_ps(b);
+    const __m128 low = _mm_unpacklo_ps(x, y), high = _mm_unpackhi_ps(x, y);
+    out[0] = {low};
+    out[1] = {_mm_movehl_ps(low, low)};
+    out[2] = {high};
+    out[3] = {_mm_movehl_ps(high, high)};
+}
+inline F2 vlog2Above(F2 x) noexcept
+{
+    const __m128 bits = _mm_cvtepi32_ps(_mm_castps_si128(x.v));
+    return {_mm_add_ps(_mm_mul_ps(_mm_sub_ps(bits, _mm_set1_ps(1065353216.0f)), _mm_set1_ps(1.0f / 8388608.0f)),
+                       _mm_set1_ps(0.0861f))};
 }
 #endif
 
