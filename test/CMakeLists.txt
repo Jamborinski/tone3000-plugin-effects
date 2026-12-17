@@ -61,6 +61,7 @@ target_sources(DspTests PRIVATE
     src/studio_delay_audit_probe.cpp
     src/overdrive_tests.cpp
     src/retro_reverb_tests.cpp
+    src/retro_reverb_digest_pin_tests.cpp
     src/studio_compressor_tests.cpp
     src/all_params_sweep_tests.cpp
     src/studio_comp_probe_tests.cpp
