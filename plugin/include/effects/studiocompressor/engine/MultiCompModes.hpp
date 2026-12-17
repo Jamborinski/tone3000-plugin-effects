@@ -1496,8 +1496,15 @@ public:
             p.optoPeakReduction.load(std::memory_order_relaxed));
         if constexpr (!kOptoToneSynthesisEnabled && !kOptoClassifierCorrectionsEnabled && kOptoPreHighPassAhead)
         {   // processOptoPreStage()'s shipped path for both channels (the element's lanes at once)
+#if defined(__SSE2__)
+            // WAVE 4 C2b: the colour filters step both channels of the pair at once (each lane's
+            // arithmetic is process()'s, in order); the scalar fallback below is the verbatim path.
+            const std::array<float, 2> cellInput = optoPreHighPass[0].processPair(input[0], input[1]);
+            const std::array<float, 2> audio = optoShelf[0].processPair(cellInput[0], cellInput[1]);
+#else
             const std::array<float, 2> cellInput{{optoPreHighPass[0].process(input[0]), optoPreHighPass[1].process(input[1])}};
             const std::array<float, 2> audio{{optoShelf[0].process(cellInput[0]), optoShelf[1].process(cellInput[1])}};
+#endif
             const auto term = optoCell.elementTermPair(cellInput, oldGain, p.optoPeakReduction.load(std::memory_order_relaxed));
             const float gainKnob = p.optoGain.load(std::memory_order_relaxed);
             if (!(gainKnob == optoMakeupKnob))
@@ -1510,6 +1517,27 @@ public:
             // at the factory defaults, so the reference path stays bit-identical.
             const float outGain[2] = {optoControlledGain(0, oldGain[0], p),
                                       optoControlledGain(1, oldGain[1], p)};
+#if defined(__SSE2__)
+            if (makeup == 0.0f)
+            {
+                left = OptoStageFeed{0.0f, 1.0f, 1.0f, true};
+                right = OptoStageFeed{0.0f, 1.0f, 1.0f, true};
+            }
+            else
+            {   // each lane performs the loop body's arithmetic: (audio - term) * outGain, then (c + 0) * makeup
+                const auto compressed = (lanes::Lane2::f(audio[0], audio[1]) - lanes::Lane2::f(term[0], term[1]))
+                    * lanes::Lane2::f(outGain[0], outGain[1]);
+                const auto feedInput = (compressed + lanes::Lane2::f(0.0f)) * lanes::Lane2::f(makeup);
+                left.input = lanes::Lane2::laneF(feedInput, 0);
+                right.input = lanes::Lane2::laneF(feedInput, 1);
+                left.muted = false;
+                left.settledGain = 1.0f;
+                left.meterGain = 1.0f;
+                right.muted = false;
+                right.settledGain = 1.0f;
+                right.meterGain = 1.0f;
+            }
+#else
             OptoStageFeed* feeds[2] = {&left, &right};
             for (size_t c = 0; c < 2; ++c)
             {
@@ -1524,6 +1552,7 @@ public:
                     feeds[c]->meterGain = 1.0f;
                 }
             }
+#endif
             return;
         }
         processOptoPreStage(input[0], 0, sidechain[0], p, external, detector[0], true, true, oldGain[0], left);

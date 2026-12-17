@@ -1890,7 +1890,7 @@ public:
                                          float peakReduction) noexcept
     {
         if (!(cellParams.pStrength > 0.0f)) return {{0.0f, 0.0f}};
-#if defined(__aarch64__)
+#if defined(__aarch64__) || defined(__SSE2__)
         const double knee = std::max(static_cast<double>(cellParams.pKnee) * cellParams.pThresh, 0.0);
         if (knee == 0.0 && cellParams.pAsym == 1.0f)
         {

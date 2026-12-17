@@ -1,4 +1,7 @@
 #pragma once
+#include "MultiCompLanes.hpp"  // Lane2 (WAVE 4 C2b): the pair methods below step two channels at once
+
+#include <array>
 #include <cmath>
 
 namespace studiocomp
@@ -60,9 +63,19 @@ public:
         b0 = static_cast<float>(g);
         b1 = static_cast<float>(-g * q);
         a1 = static_cast<float>(-p);
+#if defined(__SSE2__)
+        cB0 = lanes::Lane2::f(b0);
+        cB1 = lanes::Lane2::f(b1);
+        cA1 = lanes::Lane2::f(a1);
+#endif
     }
 
-    void reset() noexcept { x1 = y1 = 0.0f; }
+    void reset() noexcept { x1 = y1 = 0.0f;
+#if defined(__SSE2__)
+        x12 = lanes::Lane2::f(0.0f);
+        y12 = lanes::Lane2::f(0.0f);
+#endif
+    }
 
     float process(float input) noexcept
     {
@@ -72,9 +85,27 @@ public:
         return output;
     }
 
+#if defined(__SSE2__)
+    // process() for both channels of a pair at once: each lane performs exactly process()'s arithmetic
+    // (b0 * input + b1 * x1 - a1 * y1, in that order). The lane state (cB0/cB1/cA1/x12/y12) mirrors the
+    // scalar state; prepare()/reset() keep both in sync, and a given build path only ever calls one of
+    // the two (the shipped pair path calls processPair, the scalar fallback path process()).
+    std::array<float, 2> processPair(float in0, float in1) noexcept
+    {
+        const auto x = lanes::Lane2::f(in0, in1);
+        const auto y = cB0 * x + cB1 * x12 - cA1 * y12;
+        x12 = x;
+        y12 = y;
+        return {{lanes::Lane2::laneF(y, 0), lanes::Lane2::laneF(y, 1)}};
+    }
+#endif
+
 private:
     float b0 = 1.0f, b1 = 0.0f, a1 = 0.0f;
     float x1 = 0.0f, y1 = 0.0f;
+#if defined(__SSE2__)
+    lanes::F2 cB0{}, cB1{}, cA1{}, x12{}, y12{};
+#endif
 };
 
 // Reference opto leveler sub-audio high-passes, 2026-09-22 (T4-P5-OUTPUT,
@@ -118,9 +149,21 @@ public:
         b2 = norm;
         a1 = 2.0 * (k * k - 1.0) * norm;
         a2 = (1.0 - k / q + k * k) * norm;
+#if defined(__SSE2__)
+        cB0 = lanes::Lane2::d(b0);
+        cB1 = lanes::Lane2::d(b1);
+        cB2 = lanes::Lane2::d(b2);
+        cA1 = lanes::Lane2::d(a1);
+        cA2 = lanes::Lane2::d(a2);
+#endif
     }
 
-    void reset() noexcept { s1 = s2 = 0.0; }
+    void reset() noexcept { s1 = s2 = 0.0;
+#if defined(__SSE2__)
+        s12 = lanes::Lane2::d(0.0);
+        s22 = lanes::Lane2::d(0.0);
+#endif
+    }
 
     // The coefficients, for a caller that keeps the state elsewhere (the OPTO cell's channel pairs).
     struct Coefficients { double b0, b1, b2, a1, a2; };
@@ -134,6 +177,21 @@ public:
         s2 = b2 * x - a2 * y;
         return static_cast<float>(y);
     }
+
+#if defined(__SSE2__)
+    // process() for both channels of a pair at once: each lane performs exactly process()'s arithmetic
+    // (double transposed DF-II, in that order). The lane state (cB0..cA2/s12/s22) mirrors the scalar
+    // state; prepare()/reset() keep both in sync, and a given build path only ever calls one of the two.
+    std::array<float, 2> processPair(float in0, float in1) noexcept
+    {
+        const auto x = lanes::Lane2::d(in0, in1);
+        const auto y = cB0 * x + s12;
+        s12 = cB1 * x - cA1 * y + s22;
+        s22 = cB2 * x - cA2 * y;
+        const auto yf = lanes::Lane2::toF(y);
+        return {{lanes::Lane2::laneF(yf, 0), lanes::Lane2::laneF(yf, 1)}};
+    }
+#endif
 
     // process() over n values of each of two filters, in place: the two recursions run interleaved, each with
     // process()'s arithmetic and its state in registers for the block.
@@ -153,5 +211,8 @@ public:
 private:
     double b0 = 1.0, b1 = 0.0, b2 = 0.0, a1 = 0.0, a2 = 0.0;
     double s1 = 0.0, s2 = 0.0;
+#if defined(__SSE2__)
+    lanes::D2 cB0{}, cB1{}, cB2{}, cA1{}, cA2{}, s12{}, s22{};
+#endif
 };
 } // namespace studiocomp
