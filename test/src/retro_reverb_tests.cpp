@@ -367,11 +367,13 @@ TEST(RetroReverbTest, ZeroLatency) {
 // edges: decay {0, .5, 1} x dirt {0, 1}.
 TEST(RetroReverbTest, AllProgramsBoundedFinite) {
   const auto in = burstThenSilence(0.4f, 256, 8192);
-  // Saturation ceilings (MEASURED, stage-1 Alt wave): with this test's own
+  // Saturation ceilings (MEASURED, stage-1 Alt wave; m8 re-measured after
+  // the audition-fix cap revert): with this test's own
   // excitation the loop-sum clamp fired on exactly two programs in both
-  // states — mode 8 (max 996: Alt-on decay=1 dirt=1; off-state max 221) and
+  // states — mode 8 (max 388: Alt-on decay=1 dirt=1 post-revert, was 996 at
+  // cap_alt 0.99; off-state max 221) and
   // mode 21 (max 2); the other 26 programs stayed at 0. The ceiling is
-  // >= 10x the worst measured count (10000 / 996 = 10.04x) and covers both
+  // >= 25x the worst measured count (10000 / 388 = 25.8x) and covers both
   // states; a runaway loop trips it by orders of magnitude. Campaign
   // cross-check (run6 peak sweep, decay=0.5 amp=0.5 window): m8=343, m21=51,
   // all others 0 — same two programs, same order.
@@ -1877,7 +1879,8 @@ TEST(RetroReverbTest, XlProgramFadersLiveAllPrograms) {
 // were not in the brief's lush list (m6 Grand, m8 Deeper, m13 Airy): every
 // remap row maps decay onto [127,254] instead of [0,254], so at EQUAL decay
 // the Alt tail holds more energy than off. Measured tail RMS (off -> alt):
-// m6 .0147->.0201, m8 .0582->.0817, m9 .0154->.0213, m10 .0154->.0209,
+// m6 .0147->.0201, m8 .0582->.0722 (re-measured after the audition-fix cap
+// revert — 1.241x margin, was 1.404x at cap 0.99), m9 .0154->.0213, m10 .0154->.0209,
 // m11 .0080->.0139, m12 .0236->.0287, m13 .0330->.0348, m16 .0154->.0213,
 // m19 .0048->.0137, m23 .0196->.0221, m24 .0324->.0359, m25 .0122->.0138,
 // m27 .0095->.0148 — all strictly rising (min margin m13 1.055x).

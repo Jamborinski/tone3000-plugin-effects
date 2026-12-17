@@ -19,9 +19,11 @@ namespace retroreverb::xl {
 //  - diffusion floor: the set_diffusion index becomes
 //    max(current index, diffusion_floor); 0 = keep. Approved floor = 24.
 //  - cap_alt / wet_gain_alt: 0 = keep the program's constexpr base value
-//    (concert48.hpp). Nonzero ONLY for the measured programs (modes 8, 19,
-//    21) - every measured value + fallback is documented in the Alt commit
-//    body and the campaign evidence dir.
+//    (concert48.hpp). Nonzero ONLY for the measured programs (mode 19 cap,
+//    mode 21 wet) - every measured value + fallback is documented in the Alt
+//    commit body and the campaign evidence dir. (Mode 8's measured cap_alt
+//    0.99 was REVERTED to 0 after the owner's first audition - see the m8
+//    row comment and the audition-fix commit.)
 //  - mod deltas ride the existing scaled ModulationProfile copy:
 //    rate x mod_rate_x16/16 (16 = identity), step + mod_step_add clamped to
 //    the existing 32 cap. borrow_mod overrides the modFallback entry
@@ -59,8 +61,14 @@ inline constexpr std::array<AltVoicing, 22> alt_voicings {{
     {true, "Grand", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 7 Bright Hall "Warm": brighter shelf, darker LPF floor, more diffusion.
     {true, "Warm", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 3, 2000, false, 0},
-    // 8 Dark Hall "Deeper": measured cap (campaign), decay remap + floor.
-    {true, "Deeper", 127, 254, 24, 0.99f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 8 Dark Hall "Deeper": decay remap + floor only. The campaign-measured
+    // cap_alt=0.99 ("stable-bounded": soak net-decay 0.121->0.096, sats 343
+    // bounded) was REVERTED to 0 after the owner's first audition - owner
+    // ruling: "dark halls alt oscilates". Bounded but NOT musical; the owner
+    // ear rules over the stability grid. Cap 0.98 is the constexpr base path
+    // again. Fallback if the remap+floor-only row still oscillates at
+    // re-audition: present=false (the campaign's never-ship-unmusical law).
+    {true, "Deeper", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 9 Plate "Lush".
     {true, "Lush", 127, 254, 24, 0.0f, 0.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
     // 10 Room "Bigger".

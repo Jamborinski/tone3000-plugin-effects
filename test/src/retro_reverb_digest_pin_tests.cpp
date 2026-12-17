@@ -376,10 +376,17 @@ TEST(RetroReverbDigestPin, AltRenderDigests) {
   // Taken on the implemented tree with the FINAL locked table (campaign
   // run6): m8 cap_alt=0.99, m19 cap_alt=0.93, m21 wet_gain_alt=0.35,
   // m22 fb_cell_push=128; all other rows per the approved 22-row set.
+  //
+  // v2 re-record (audition-fix wave): m8 "Deeper" 0x0c6c09147a462d10 ->
+  // 0x6af3d0d5a3ac7ee2. Owner ruling after the first audition: "dark halls
+  // alt oscilates" — the campaign-measured cap_alt=0.99 was bounded but not
+  // musical; reverted to 0 (constexpr cap 0.98 path), keeping the decay
+  // remap + diffusion floor. The m8 OFF row is unmoved (off-state law); the
+  // other 21 Alt rows verified unchanged in the same run.
   static const uint64_t kAltHash[] = {
       0xdeda97a3463f5ef7ull,  // 6  Concert Hall   "Grand"
       0x2621ae08d94adb51ull,  // 7  Bright Hall    "Warm"
-      0x0c6c09147a462d10ull,  // 8  Dark Hall      "Deeper"   (cap_alt=0.99 campaign-measured)
+      0x6af3d0d5a3ac7ee2ull,  // 8  Dark Hall      "Deeper"   (cap_alt reverted 0.99->0, owner audition ruling; v2 re-record)
       0xf40f1e23b3d070ceull,  // 9  Plate          "Lush"
       0xf343354b8ee1ea12ull,  // 10 Room           "Bigger"
       0xc974a67a3958e9a6ull,  // 11 Rich Chamber   "Huge"
