@@ -9,8 +9,13 @@ namespace retroreverb::xl {
 // cells / diffusion index / modulation copy BEFORE apply_static +
 // set_native_controls, plus two wrapper-side post-filter shifts
 // (shelf_db_shift, lpf_floor_alt) applied in RetroReverb::process().
-// The OFF path (Params.alt == 0) never reads this table - whole-term
-// hard-skip law: zero new float ops when Alt is inactive.
+// The OFF path (Params.alt == 0) never reads this table for the 21
+// single-state rows - whole-term hard-skip law: zero new float ops when Alt
+// is inactive. The sanctioned exception (owner FINAL ruling 2026-12-17):
+// m19 Rich Plate is a DUAL-STATE row - its base fields voice the Alt-OFF
+// (default) state and its on_* fields voice the Alt-lit state, so the table
+// is read on both sides of the toggle for that one row. The pre-Alt classic
+// 0.88 render is discontinued; see the m19 row comment.
 //
 // Conventions:
 //  - decay remap: the decay fader maps onto [decay_lo, decay_hi] raw instead
@@ -50,6 +55,15 @@ struct AltVoicing {
     uint8_t fb_cell_push=0;     // mode 22: raw pushed into the feedback filter cells 36/37
                                 // (exist in the bank, the wrapper never drives them);
                                 // 0 = keep factory
+    // m19 Rich Plate dual-state voicing (owner FINAL ruling 2026-12-17).
+    // A dual_state row's BASE fields are the Alt-OFF (default) voicing -
+    // applied even when Alt is inactive (the sanctioned hard-skip exception)
+    // - and the on_* fields are the Alt-lit voicing, used VERBATIM (no
+    // keep-the-base fallback: the row sets both). The other 21 rows keep
+    // dual_state=false: off = pre-Alt code verbatim, lit = base fields.
+    bool dual_state=false;
+    float on_cap_alt=0.0f;        // Alt-lit loop-cap trim (0 = no trim)
+    uint8_t on_diffusion_floor=0; // Alt-lit diffusion floor
 };
 
 // The owner-approved 22-row set, verbatim (mode 6 -> idx 0 ... 27 -> idx 21).
@@ -101,9 +115,24 @@ inline constexpr std::array<AltVoicing, 22> alt_voicings {{
     {true, "Motion+", 127, 254, 0, 0.0f, 0.0f, 12, 8, 0xFF, false, 0, 0, false, 0},
     // 18 CD Plate B "Wide": wider + faster mod, more diffusion (decay untouched).
     {true, "Wide", 0, 254, 24, 0.0f, 0.0f, 14, 4, 0xFF, false, 0, 0, false, 0},
-    // 19 Rich Plate "Lush": measured cap (campaign; the 0.88 base chokes the
-    // runaway at ALL decays) + decay remap + floor + wet-gain re-trim.
-    {true, "Lush", 127, 254, 24, 0.93f, 2.0f, 16, 0, 0xFF, false, 0, 0, false, 0},
+    // 19 Rich Plate - DUAL-STATE (owner FINAL ruling 2026-12-17: "replace
+    // the current rich plate default with the current lush" + "make an even
+    // lusher mode for its alt Lush mode"). OFF (default) = the former Alt
+    // lush voicing verbatim: cap 0.93 + decay remap 127/254 + floor 24
+    // (wet 2.0 = the constexpr base, restated). ON ("Lush") = the even-lush
+    // campaign voicing: cap 0.98 + floor 48 (decay/wet unchanged). Campaign
+    // evidence + margin rationale (~/.pi/agent/campaign-evidence/
+    // zz_retroreverb_alt/ SUMMARY M19-REWORK): the cap grid is stable to
+    // 0.999 with sats=0 throughout; the soak-decay cliff (sustained limit
+    // cycle) sits at 1.02; 0.98 holds >=0.04 below the cliff and >=0.02
+    // below the degenerate trim-off point 1.0. The floor is stability-
+    // identical 24..63, so 48 is the denser-field intent with the Diffuse
+    // knob still live above ~0.76. peak@decay0.5 0.1908 is inside the 22-
+    // program natural spread -> no wet re-trim (two-trim law held). The
+    // pre-Alt classic 0.88 render is DISCONTINUED (sanctioned owner state
+    // change). Audition-amendable, table-only (m8 lesson: bounded !=
+    // musical - the owner ear rules over the stability grid).
+    {true, "Lush", 127, 254, 24, 0.93f, 2.0f, 16, 0, 0xFF, false, 0, 0, false, 0, true, 0.98f, 48},
     // 20 Chorus & Echo "Echo+": slower + wider mod, more diffusion.
     {true, "Echo+", 0, 254, 24, 0.0f, 0.0f, 10, 4, 0xFF, false, 0, 0, false, 0},
     // 21 Resonant Chords "Ring+": measured wet-gain lift (campaign), borrowed

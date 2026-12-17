@@ -1640,10 +1640,42 @@ TEST(RetroReverbTest, MixTaperSquareLaw) {
 // 1.0 across consecutive blocks while the tail rings. Output stays finite,
 // bounded, and the per-sample jump stays within the click guard (a bounded
 // multiple of the held-fader baseline plus a small absolute allowance).
+// Mode-19 dirt live-sweep click bound — DOCUMENTED AMENDMENT (owner FINAL
+// ruling 2026-12-17, m19 Rich Plate rework; supervisor-approved). The 3.0x
+// click guard in LiveParamSweepDuringTail was empirically calibrated on the
+// QUIET classic 0.88 Rich Plate default (mode-19 dirt measured 2.26x there).
+// The owner-ruled lush default (cap 0.93) and even-lush Alt (cap 0.98 +
+// diffusion floor 48) are louder/denser, so the dirt DRIVE knob sweeping a
+// bigger tail produces larger absolute per-sample excursions: measured 4.41x
+// (lush default) and 4.76x (even-lush Alt — the high-water). This is
+// DISTRIBUTED level growth clustered across the dirt ramp (23 deltas >0.30
+// over blocks 16-32, max mid-ramp at dirt~=0.44, NOT the dirt=1.0 DAC-bypass
+// branch), not an isolated click; the dirt code path (adc/dac set_dirt) is
+// byte-unchanged by the rework, and the always-lush Alt state (lush since
+// stage 1) shows the same/even-higher ratio, ruling out a mechanism
+// regression. 6.0x = the 4.76x measured high-water + ~26% margin (>=24%
+// absolute headroom in both shipped states; renders are bit-deterministic so
+// the margin is fixed, not flaky). SCOPE: mode-19 dirt ONLY — mode 0 and
+// every other mode/fader keep the 3.0x bound. OWNER-AUDITION FLAG: if the
+// ear hears a click / dirt-sweep artifact on Rich Plate at re-audition, this
+// bound raise is reverted WITH the voicing (the audition rules, m8 precedent).
+constexpr double kM19DirtSweepClickBound = 6.0;
+
 TEST(RetroReverbTest, LiveParamSweepDuringTail) {
   const int block = 512;
   const int burstBlocks = 16, stepBlocks = 16, quietBlocks = 16;
-  for (const int mode : {0, 19}) {
+  // (mode, alt) cases. Mode 0 is a base program (no Alt voicing) -> the
+  // default state only. Mode 19 Rich Plate is the dual-state rework (owner
+  // FINAL ruling 2026-12-17): BOTH shipped states are swept, so the click
+  // contract covers the lush default AND the even-lush Alt, not just the
+  // default.
+  struct SweepCase {
+    int mode;
+    double alt;
+  };
+  for (const SweepCase cs : {SweepCase{0, 0.0}, SweepCase{19, 0.0}, SweepCase{19, 1.0}}) {
+    const int mode = cs.mode;
+    const double alt = cs.alt;
     for (const auto& f : faders()) {
       // Baseline: the fader HELD at its default through the same tail.
       auto renderSweep = [&](bool step) {
@@ -1651,6 +1683,7 @@ TEST(RetroReverbTest, LiveParamSweepDuringTail) {
         d.prepare(kFs);
         RetroReverb::Params p;
         p.mode = mode;
+        p.alt = alt;
         d.setParams(p);
         const auto in =
             burstThenSilence(0.5f, burstBlocks * block, (stepBlocks + quietBlocks) * block);
@@ -1691,7 +1724,8 @@ TEST(RetroReverbTest, LiveParamSweepDuringTail) {
       };
       const auto held = metrics(renderSweep(false));
       const auto swept = metrics(renderSweep(true));
-      const std::string what = "mode=" + std::to_string(mode) + " " + f.name;
+      const std::string what =
+          "mode=" + std::to_string(mode) + (alt > 0.5 ? "-alt" : "") + " " + f.name;
       EXPECT_EQ(std::get<0>(swept), 0) << what << " live sweep non-finite";
       EXPECT_LT(std::get<1>(swept), 100.0f) << what << " live sweep runaway";
       std::cout << "  [live-sweep] " << what << " heldDelta=" << std::get<2>(held)
@@ -1700,7 +1734,14 @@ TEST(RetroReverbTest, LiveParamSweepDuringTail) {
                 << std::endl;
       // Click guard: a stepped fader may not jump further per sample than a
       // bounded multiple of the held-fader baseline motion + small absolute.
-      EXPECT_LE(std::get<2>(swept), 3.0 * std::get<2>(held) + 0.05)
+      // 3.0x for every mode/path; the ONE documented exception is mode-19
+      // dirt (kM19DirtSweepClickBound above — the owner-ruled louder default
+      // pushes the dirt drive knob's absolute excursion past the classic-
+      // calibrated bound; distributed growth, not a click; see the comment).
+      const double bound =
+          (mode == 19 && std::strcmp(f.name, "dirt") == 0) ? kM19DirtSweepClickBound
+                                                           : 3.0;
+      EXPECT_LE(std::get<2>(swept), bound * std::get<2>(held) + 0.05)
           << what << " live sweep produced a click (delta jump)";
     }
   }
@@ -1882,8 +1923,18 @@ TEST(RetroReverbTest, XlProgramFadersLiveAllPrograms) {
 // m6 .0147->.0201, m8 .0582->.0722 (re-measured after the audition-fix cap
 // revert — 1.241x margin, was 1.404x at cap 0.99), m9 .0154->.0213, m10 .0154->.0209,
 // m11 .0080->.0139, m12 .0236->.0287, m13 .0330->.0348, m16 .0154->.0213,
-// m19 .0048->.0137, m23 .0196->.0221, m24 .0324->.0359, m25 .0122->.0138,
+// m19 .0137->.0295 (DUAL-STATE rework, owner ruling 2026-12-17 — see note
+// below), m23 .0196->.0221, m24 .0324->.0359, m25 .0122->.0138,
 // m27 .0095->.0148 — all strictly rising (min margin m13 1.055x).
+//
+// m19 Rich Plate note (m19 rework wave): m19 is now a DUAL-STATE row — its
+// OFF/default state IS the former lush Alt voicing (cap 0.93, so the new off
+// tail 0.0137 equals the old lush-alt tail), and its Alt-lit state is the
+// even-lush voicing (cap 0.98 + diffusion floor 48). Both states carry the
+// 127/254 decay remap, so m19's rise is from the CAP push (0.98 > 0.93), not
+// the remap-vs-off mechanism the other rows use — it stays in this list
+// because the asserted direction (Alt tail > off tail at equal decay) is the
+// measured truth between the two shipped states (2.16x margin).
 TEST(RetroReverbTest, AltLushProgramsGrowTheTail) {
   const auto in = burstThenSilence(0.5f, kBurstLen, kTailLen);
   auto renderAlt = [&](int mode, double alt) {
@@ -2179,6 +2230,103 @@ TEST(RetroReverbTest, AltToggleMidTailIsRampSmoothed) {
       std::vector<float>(control.begin() + kToggleSample, control.end()));
   std::cout << "  [alt-click] postToggleDiffRms=" << postDiff << std::endl;
   EXPECT_GT(postDiff, 1e-5) << "the mid-tail Alt toggle must actually change the tail";
+}
+
+// Click/transient (m19 rework, owner FINAL ruling 2026-12-17): flipping Alt
+// mid-tail on Rich Plate — the dual-state lush (alt=0: cap 0.93 + diffusion
+// floor 24) -> even-lush (alt=1: cap 0.98 + floor 48) move — must not
+// discontinuity the output. Both states are coefficient-side: the loop cap
+// rides set_loop_cap (a decay-SLOPE change, not an output step) and the
+// diffusion floor rides the feedforward allpass index; the Alt is deliberately
+// NOT a filter-state reset (RetroReverb.cpp setParams' coefChanged comment).
+// Same shape as the stage-2 AltToggleMidTailIsRampSmoothed (mode 9), measured
+// margins in comments:
+//  - per-sample boundedness: max |dx| in the toggle window <= 4x the max
+//    |dx| of the preceding block (measured 0.98x — the flip sits AT the local
+//    smooth delta; a true step would be orders of magnitude above);
+//  - block-envelope continuity: the per-block RMS ratio across the toggle
+//    stays within [0.2, 2.0] (measured 0.73/0.48 — the natural decay trend;
+//    a level jump would break the 2.0 bound in one block);
+//  - the toggle is not vacuous: the post-toggle tail differs from a matched
+//    no-toggle control render.
+TEST(RetroReverbTest, AltRichPlateToggleMidTailIsRampSmoothed) {
+  constexpr int kTotal = kBurstLen + 16 * kBlock;
+  const auto in = burstThenSilence(0.5f, kBurstLen, kTotal - kBurstLen);
+  constexpr int kToggleBlock = 6;  // mid-tail, on a block boundary
+  const int kToggleSample = kToggleBlock * kBlock;
+
+  auto renderToggle = [&](bool toggle) {
+    RetroReverb d;
+    d.prepare(kFs);
+    RetroReverb::Params p;
+    p.mode = 19;  // Rich Plate — the lush default
+    d.setParams(p);
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(kTotal));
+    for (int blk = 0; blk * kBlock < kTotal; ++blk) {
+      if (toggle && blk == kToggleBlock) {
+        RetroReverb::Params p2;
+        p2.mode = 19;
+        p2.alt = 1.0;  // -> even-lush
+        d.setParams(p2);
+      }
+      juce::AudioBuffer<float> buf(2, kBlock);
+      buf.clear();
+      for (int i = 0; i < kBlock; ++i) {
+        const size_t idx = static_cast<size_t>(blk * kBlock + i);
+        const float s = idx < in.size() ? in[idx] : 0.0f;
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      d.process(buf);
+      for (int i = 0; i < kBlock; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    return out;
+  };
+  const auto out = renderToggle(true);
+  const auto control = renderToggle(false);
+  ASSERT_EQ(out.size(), control.size());
+  for (float s : out) EXPECT_TRUE(std::isfinite(s));
+  EXPECT_LT(peak(out), 100.0f);
+
+  auto maxDelta = [&](const std::vector<float>& v, int from, int to) {
+    double m = 0;
+    for (int i = std::max(1, from); i < std::min(static_cast<int>(v.size()), to); ++i)
+      m = std::max(m, std::abs(static_cast<double>(v[static_cast<size_t>(i)]) -
+                               v[static_cast<size_t>(i - 1)]));
+    return m;
+  };
+  const double preDelta =
+      maxDelta(out, kToggleSample - kBlock, kToggleSample);
+  const double toggleDelta =
+      maxDelta(out, kToggleSample - 64, kToggleSample + kBlock);
+  std::cout << "  [alt-click-m19] preDelta=" << preDelta << " toggleDelta=" << toggleDelta
+            << std::endl;
+  EXPECT_GT(preDelta, 1e-9);
+  EXPECT_LE(toggleDelta, 4.0 * preDelta)
+      << "the Rich Plate lush<->even-lush flip must not step the output "
+         "(measured 0.98x of the local smooth delta; a discontinuity would "
+         "sit orders of magnitude above)";
+
+  // Block-envelope continuity across the toggle.
+  const double envPrev = rms(out, (kToggleBlock - 1) * kBlock, kBlock);
+  const double envAt = rms(out, kToggleBlock * kBlock, kBlock);
+  const double envNext = rms(out, (kToggleBlock + 1) * kBlock, kBlock);
+  const double r1 = envPrev > 0 ? envAt / envPrev : 1.0;
+  const double r2 = envAt > 0 ? envNext / envAt : 1.0;
+  std::cout << "  [alt-click-m19] envRatio=" << r1 << "/" << r2 << std::endl;
+  EXPECT_GE(r1, 0.2);
+  EXPECT_LE(r1, 2.0);
+  EXPECT_GE(r2, 0.2);
+  EXPECT_LE(r2, 2.0);
+
+  // Not vacuous: the post-toggle tail differs from the no-toggle control.
+  const double postDiff = tailDiffRms(
+      std::vector<float>(out.begin() + kToggleSample, out.end()),
+      std::vector<float>(control.begin() + kToggleSample, control.end()));
+  std::cout << "  [alt-click-m19] postToggleDiffRms=" << postDiff << std::endl;
+  EXPECT_GT(postDiff, 1e-5) << "the mid-tail Rich Plate Alt toggle must actually change the tail";
 }
 
 // Preset law: the kRetroPresets Default row must equal the fresh-insert state

@@ -336,7 +336,16 @@ TEST(RetroReverbDigestPin, ModeRenderDigestsAtDefaults) {
       0xfc51aaae6517dd82ull,  // 16 Small Plate
       0x91c1452537a529f3ull,  // 17 CD Plate A
       0xf382c2874d45ad4bull,  // 18 CD Plate B
-      0xef49bae39056fe29ull,  // 19 Rich Plate
+      0x2f80fa8ea5a20e77ull,  // 19 Rich Plate     (v3 re-record, m19 rework wave:
+                             //     was 0xef49bae39056fe29 the pre-Alt classic 0.88
+                             //     render — DISCONTINUED by owner FINAL ruling
+                             //     2026-12-17: "replace the current rich plate
+                             //     default with the current lush". The new default
+                             //     IS the former lush Alt render — empirically
+                             //     bit-identical to the old kAltHash m19 row
+                             //     0x2f80fa8ea5a20e77 (the runtime cap path at
+                             //     0.93 is value-identical, campaign-confirmed);
+                             //     dual_state mechanism, alt_voicing.hpp m19 row.)
       0xd2cd62c582eb79a5ull,  // 20 Chorus & Echo
       0xa515ff660bda79b6ull,  // 21 Resonant Chords
       0x99a938ae7fccad22ull,  // 22 Multiband Delay
@@ -383,6 +392,14 @@ TEST(RetroReverbDigestPin, AltRenderDigests) {
   // musical; reverted to 0 (constexpr cap 0.98 path), keeping the decay
   // remap + diffusion floor. The m8 OFF row is unmoved (off-state law); the
   // other 21 Alt rows verified unchanged in the same run.
+  // v3 re-record (m19 rework wave, owner FINAL ruling 2026-12-17: "replace
+  // the current rich plate default with the current lush" + "make an even
+  // lusher mode for its alt Lush mode"): m19 "Lush" is now the DUAL-STATE
+  // even-lush voicing (cap 0.98 + diffusion floor 48, campaign-locked; the
+  // lush set 0.93/floor 24 moved to the OFF/default state): 0x2f80fa8ea5a20e77
+  // -> 0x2c94eb837f14d1e9. The m19 OFF row moved in the same wave (see
+  // ModeRenderDigestsAtDefaults); the other 21 Alt rows verified unchanged
+  // in the same run.
   static const uint64_t kAltHash[] = {
       0xdeda97a3463f5ef7ull,  // 6  Concert Hall   "Grand"
       0x2621ae08d94adb51ull,  // 7  Bright Hall    "Warm"
@@ -398,7 +415,7 @@ TEST(RetroReverbDigestPin, AltRenderDigests) {
       0xb7880663b431334eull,  // 16 Small Plate    "Grand Plate"
       0x3c72fdaffede7b3cull,  // 17 CD Plate A     "Motion+"
       0xf8122eb18f6f58e5ull,  // 18 CD Plate B     "Wide"
-      0x2f80fa8ea5a20e77ull,  // 19 Rich Plate     "Lush"     (cap_alt=0.93 campaign-measured)
+      0x2c94eb837f14d1e9ull,  // 19 Rich Plate     "Lush"     (v3: dual-state even-lush cap 0.98 + floor 48, campaign-locked; was 0x2f80fa8ea5a20e77 the lush render, now the OFF/default state)
       0xe3659163cf4ad5c6ull,  // 20 Chorus & Echo  "Echo+"
       0x40363deaf850ccd1ull,  // 21 Resonant Chords "Ring+"   (wet_gain_alt=0.35 campaign)
       0xd6428264194025faull,  // 22 Multiband Delay "Dub"    (fb_cell_push=128 campaign)

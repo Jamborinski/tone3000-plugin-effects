@@ -201,21 +201,34 @@ struct XLEngineSet {
     const auto& prog=bank.programs[idx];
     auto raw=factoryRaw(prog);
     applyFaders(prog, raw, p);
-    // ---- Alt voicing (STAGE 1): the single hard-skip branch. When p.alt is
-    // false this block never executes and every value below keeps its pre-Alt
-    // expression, so the off-state render is bit-identical (the whole-term
-    // hard-skip law; the 32 digest pins are the proof). All deltas are
-    // control-side: raw cells land before apply_static + set_native_controls,
-    // the diffusion floor and the mod deltas at their own call sites, and the
-    // cap/wet trims ride set_native_controls' cap_alt/wet_gain_alt params.
+    // ---- Alt voicing (STAGE 1): the single voicing branch. For the 21
+    // single-state rows this is still the whole-term hard-skip: when p.alt is
+    // false the block never applies and every value below keeps its pre-Alt
+    // expression, so the off-state render is bit-identical (the digest pins
+    // are the proof). All deltas are control-side: raw cells land before
+    // apply_static + set_native_controls, the diffusion floor and the mod
+    // deltas at their own call sites, and the cap/wet trims ride
+    // set_native_controls' cap_alt/wet_gain_alt params.
+    // SANCTIONED EXCEPTION (owner FINAL ruling 2026-12-17): m19 Rich Plate is
+    // a dual_state row - its OFF state is the curated lush default (the base
+    // fields), not the pre-Alt code, so the table is read on the off side too
+    // for that one row; the Alt-lit state takes the on_* fields verbatim. The
+    // pre-Alt classic 0.88 render is DISCONTINUED. The other 21 rows keep the
+    // pre-Alt-verbatim off law unchanged.
     float cap_alt=0.0f, wet_gain_alt=0.0f;
     unsigned diffusion_floor=0;
     unsigned mod_borrow=0xFF;
     unsigned mod_rate_x16=16;
     unsigned mod_step_add=0;
-    if (p.alt) {
+    {
       const AltVoicing& cand=alt_voicings[idx];
-      if (cand.present) {
+      // Dual-state selection (m19 only): lit = the Alt-lit on_* voicing; the
+      // off state of a dual row = the base (lush) voicing. Single-state rows:
+      // dual_state=false, so apply reduces to p.alt exactly as before and the
+      // lit/base choice never fires (on_* stay untouched).
+      const bool lit=p.alt && cand.present && cand.dual_state;
+      const bool apply=cand.present && (p.alt || cand.dual_state);
+      if (apply) {
         // Decay remap: the fader maps onto [decay_lo, decay_hi] raw instead of
         // [0, 254] (identity at the defaults, so rows without a remap are
         // value-identical). decay_dual also remaps the second-side decay cells
@@ -228,9 +241,9 @@ struct XLEngineSet {
         // approved Dub row pushes a campaign-measured raw into both. 0 = keep
         // the factory values.
         if (cand.fb_cell_push!=0) { raw[36]=cand.fb_cell_push; raw[37]=cand.fb_cell_push; }
-        cap_alt=cand.cap_alt;
+        cap_alt=lit?cand.on_cap_alt:cand.cap_alt;
         wet_gain_alt=cand.wet_gain_alt;
-        diffusion_floor=cand.diffusion_floor;
+        diffusion_floor=lit?cand.on_diffusion_floor:cand.diffusion_floor;
         mod_borrow=cand.borrow_mod;
         mod_rate_x16=cand.mod_rate_x16;
         mod_step_add=cand.mod_step_add;
