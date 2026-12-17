@@ -352,7 +352,7 @@ from the voice on every restore.
 `studio_reverb_digest_pin_tests.cpp` (the campaign's 33 render-digest pin
 rows + gated-stage coverage), and `ReverbCeiling.StudioReverbVoiceCpuGuard`
 in `reverb_ceiling_p0_tests.cpp`. Run:
-`./script/test-dsp.sh 'StudioReverb*'` (24 tests, 7 suites) — the CPU
+`./script/test-dsp.sh 'StudioReverb*'` (26 tests, 8 suites — incl. `StudioReverbNonLinDecayKnob`, the row-anchored Decay-knob regression) — the CPU
 guard is not in that filter; run
 `./script/test-dsp.sh 'ReverbCeiling.StudioReverbVoiceCpuGuard'` for it. UI regression for the node-strip cycle-strip leak fix lives
 in `plugin/ui/testbed/SelfTests.cpp` (compressor→studioreverb switch,
