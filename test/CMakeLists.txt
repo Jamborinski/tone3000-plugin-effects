@@ -66,6 +66,7 @@ target_sources(DspTests PRIVATE
     src/studio_comp_probe_tests.cpp
     src/studio_comp_level_tests.cpp
     src/studio_comp_digest_pin_tests.cpp
+    src/studio_comp_ceiling_tests.cpp
     src/bbd_delay_tests.cpp
     src/bbd_chorus_tests.cpp
     src/rack_delay_tests.cpp

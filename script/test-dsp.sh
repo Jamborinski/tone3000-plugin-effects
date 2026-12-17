@@ -129,6 +129,14 @@ BENCHMARK_TESTS=(
   # same cap policy: kStudioReverbVoiceCeilingUs 325us = 3x worst voice).
   "ReverbCeiling.StudioReverbVoiceCpuBaseline"
   "ReverbCeiling.StudioReverbVoiceCpuGuard"
+  # StudioCompressor 8-mode x 3-latency-mode CPU baseline + per-family
+  # ceilings (WAVE 0 of the StudioCompressor CPU-optimization campaign,
+  # 2026-12-16; default Params per config, 440 Hz sine stimulus, engine-level
+  # in-place blk128 protocol run twice -- the SECOND run guarded; same cap
+  # policy: 3x worst per latency family -- kStudioCompCeilingNoneUs 150us /
+  # StanUs 140us / HqUs 285us, worst family member OPTO in all three).
+  "StudioCompCeiling.CpuBaselineMatrix"
+  "StudioCompCeiling.CpuGuardPerLatencyFamily"
   # Long-kernel per-call cost caps (avg<=2000us, max<18000us @48k).
   "BudgetConvolverCost.FlatPerBlockCostLongKernel"
   # Plate CPU class guards (<=80us and <=130us per block).
