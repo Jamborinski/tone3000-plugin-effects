@@ -1746,15 +1746,16 @@ public:
     // processFET's C6 arm (fetFeedbackActive) for the active voice over a block of oversampled samples, for
     // MultiCompDSP's FET block path: `channelCount` channels (1 or 2), each one's audio, detector feed and linked
     // partner per oversampled sample k = i * factor + phase (partner null: zero, as unlinked), the Output knob in dB
-    // per host sample, the results into `out`. A stereo pair runs in two-lane registers on arm64 (MultiCompLanes.hpp), channel by
-    // channel elsewhere; either way each channel ends exactly as processFET called sample by sample leaves it.
+    // per host sample, the results into `out`. A stereo pair runs in two-lane registers on arm64 and on x86 SSE2
+    // builds (MultiCompLanes.hpp), channel by channel elsewhere; either way each channel ends exactly as
+    // processFET called sample by sample leaves it.
     void processFetC6Block(int channelCount, const MultiCompParameterState& p, bool external, int samples,
                            int factor, const float* outputDb, const float* const* audio,
                            const float* const* sidechain, const float* const* partner, float* const* out) noexcept
     {
         // MC2_FET_SINGLE_LANE (verification builds only) steps a pair one channel at a time, so the two-lane
         // path can be byte-compared against it.
-#if defined(__aarch64__) && !defined(MC2_FET_SINGLE_LANE)
+#if (defined(__aarch64__) || defined(__SSE2__)) && !defined(MC2_FET_SINGLE_LANE)
         if (channelCount == 2)
         {
             const int channels[2] = {0, 1};
