@@ -135,7 +135,7 @@ See .pi/lessons.md for timestamped gotchas & lessons learned; read the matching 
 ## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
-See .pi/lessons.md for 258 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+See .pi/lessons.md for 262 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
 
 ## Session lessons (2026-12-15 amp-tremolo wave)
 - **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
@@ -170,3 +170,9 @@ See .pi/lessons.md for 258 timestamped gotchas & lessons learned; read the match
 - **Preview-comparison ruling flow for subjective visual changes:** render before/after variants at multiple sizes (256/64/30/20 px), present the comparison, and let the supervisor/user rule — the worker never decides unilaterally (C-1 icon bracket: REMOVE ruling after the KEEP-vs-REMOVE preview, 68a7acac) (.pi/lessons.md 2026-12-17 22:40).
 - **Parallel lanes ONLY on DISJOINT write sets; reuse the existing LAN listener:** the wiki-update || Windows-rebuild wave served the rebuilt exe through the existing :8799 dist-win server instead of starting/replacing one; curl-verify Content-Length vs the on-disk exe (.pi/lessons.md 2026-12-17 22:40).
 - **Finisher-run recovery for timed-out workers:** when a worker times out (30-min wall clock) with edits landed and only gates+commit remaining, resume with a remaining-work contract (run gate X/Y, commit) — never a full re-brief that redoes landed work (~/.pi/agents.md 2026-12-17 22:40 refinement of the 2026-12-01 salvage rule).
+
+## Session lessons (2026-12-18 FET three-axis closeout — circuit/detect/preset system + node-strip preset bar + DSP audit fixes)
+- **Copy-target interfaces get a COMPLETE widget-vocabulary map first:** when the user points at another effect's interface as the example, inventory every button/menu/state (not just knobs) before proposing the design — a partial map forces a correction round (.pi/lessons.md 2026-12-18 11:23).
+- **Preset push/capture order is load-bearing under a re-base law:** source param FIRST, re-based param SECOND (fetRatio before fetThreshold); pick a discriminator row whose value differs from the re-base baseline (Pump 3/9) and pin the order with a test (FetCompressorPresetPushOrderingIsRebaseSafe) (.pi/lessons.md 2026-12-18 11:23).
+- **Detent-quantised params: programmatic writes at EXACT detent values** (the quantiser grid k/N) — off-grid writes snap to a neighbour and silently change what is measured (scales::fetDetect = the engine's lround(n*4)) (.pi/lessons.md 2026-12-18 11:23).
+- **UI golden regen is a HUMAN act:** never regenerate goldens in automation — a stale golden is a signal to investigate; automation renders comparison candidates only (.pi/lessons.md 2026-12-18 11:23).

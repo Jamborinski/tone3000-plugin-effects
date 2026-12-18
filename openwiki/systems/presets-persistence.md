@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Presets & persistence"
-description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser, autowah and c1Chorus branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
+description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser, autowah, c1Chorus and fetCompressor branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
+generated: { by: "unknown", at: "2026-12-18T19:13:48.701Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T04:49:35.592Z
+    at: 2026-12-18T19:13:48.701Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -15,6 +15,8 @@ sources:
     resource: repo://plugin/include/effects/tapeecho/TapeEcho.h
   - id: openwiki-source-bd253121a6a1c6a2e64a23d4
     resource: repo://plugin/include/PresetStore.h
+  - id: openwiki-source-a85441fdc4db6201f83d500c
+    resource: repo://plugin/src/effects/fetcompressor/FetCompressor.cpp
   - id: openwiki-source-e6ddc64cd6088d75af275ee4
     resource: repo://plugin/src/effects/rackdelay/RackDelay.cpp
   - id: openwiki-source-a30eb182b4a0f7aa927011d0
@@ -41,24 +43,20 @@ sources:
     resource: repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset
   - id: openwiki-source-f1a3664be5a7f8171ca3069a
     resource: repo://test/src/amptremolo_tests.cpp
-  - id: openwiki-source-37f583635eda0eb65c024f6e
-    resource: repo://test/src/autowah_tests.cpp
   - id: openwiki-source-21f3e62c2571beacc2a9b026
     resource: repo://test/src/c1_chorus_tests.cpp
   - id: openwiki-source-34942db957942a87aa1908e9
     resource: repo://test/src/chain_load_param_restore_tests.cpp
+  - id: openwiki-source-34a79a04e9ddbb2ab43b3d18
+    resource: repo://test/src/effect_ui_scale_tests.cpp
   - id: openwiki-source-09037f2fb6effc007cf36946
     resource: repo://test/src/factory_preset_tests.cpp
-  - id: openwiki-source-9ba8f568287a9cb8a62e409d
-    resource: repo://test/src/phaser_tests.cpp
+  - id: openwiki-source-8e394cf3f5a70c9ed48b76f9
+    resource: repo://test/src/fet_compressor_effect_tests.cpp
   - id: openwiki-source-95d19d59abc2626104f1ad90
     resource: repo://test/src/state_size_tests.cpp
-  - id: openwiki-source-4edc431062e4a4f432089914
-    resource: repo://test/src/tape_echo_tests.cpp
   - id: openwiki-source-e64abcf08d0a00570997e629
     resource: repo://test/src/uni_mod_tests.cpp
-  - id: openwiki-source-8e06f567590781715d3e8bcc
-    resource: repo://test/src/vibrato_tests.cpp
 ---
 
 # Presets & persistence
@@ -201,12 +199,16 @@ stay intact underneath for the re-enable decision.
 "Default" whose values byte-exactly equal the fresh-insert ChainBlock
 NSDMI** — one click returns the block to its exact fresh state. Applying
 presets never writes to the store (only save/rename/delete do); the row is
-a pure launcher entry like any other. Verified inventory: **17 selector-
-carrying kinds, all Default-backed, zero naming exceptions** — rackreverb,
-studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay,
-juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb,
-studioChorus, autowah, c1Chorus (c1Chorus joined 2026-12-17 with the kind
-itself; the autowah Default row carries the post-ruling
+a pure launcher entry like any other. Verified inventory: **18 selector-
+carrying kinds, all default-row-backed, one naming exception** —
+rackreverb, studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo,
+bbdDelay, juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho,
+retroreverb, studioChorus, autowah, c1Chorus, fetCompressor (c1Chorus
+joined 2026-12-17 with the kind itself; fetCompressor joined 2026-12-18
+with its six ENGINE-named rows — the first row is "Studio", not
+"Default", because the rows are built from `FetCompressor::presetName`
+(the engine is the single source) and Studio IS the fresh-insert NSDMI,
+byte-exact, pinned by `FetCompressorTest.PresetReseedContract`; the autowah Default row carries the post-ruling
 fresh-insert face: autowahMode = 2 Quack, the 2026-12-15 audition ruling —
 the row stayed byte-exact to the NSDMI when the default moved).
 
@@ -441,21 +443,23 @@ bbdChorus pattern) and carries its own save-contract wave:
   Insert re-arm rides the LEVEL carrier (`ProcessorChain.cpp:542-548` —
   there is no `c1ChorusMix` param to re-arm).
 - **Factory table** (`presetFactoryTable` — anchors move with kind
-  additions, locate by symbol; branch at `NodeView.cpp:6016`): three rows —
-  `kC1ChorusPresets` (`:6029-6033`): **Default** (the byte-exact
+  additions, locate by symbol; branch at `NodeView.cpp:6121`): four rows —
+  `kC1ChorusPresets` (`:6137-6142`): **Default** (the byte-exact
   fresh-insert NSDMI: level 0.5, mode 0, intensity 0.5, vibDepth 0.5,
   vibRate 0.5, stereoSpread 1), **Classic** (the subtle ensemble: intensity
   0.25, vibDepth 0.3, vibRate 0.4, spread ON), **Ensemble** (the wide wash:
-  intensity 0.85, vibDepth 0.6, vibRate 0.55, spread OFF) — every row
+  intensity 0.85, vibDepth 0.6, vibRate 0.55, spread OFF), **Spin** (the
+  2026-12 eight-mode wave's quadrature vibrato, mode 5 — vibrato-family
+  row, the dry is muted so the audition is the pure modulated wet) — every row
 carries ALL params incl. the block mix (0.5) with `c1ChorusMode` FIRST
   (the bbdChorus rule); no mode ever moves a knob, so the captured dials
   ARE what runs.
-- **Capture** (`presetCapture`, `NodeView.cpp:4932`; c1 keys `:5151-5164`):
+- **Capture** (`presetCapture`, `NodeView.cpp:5014`; c1 keys `:5233-5246`):
   the same 6 kind params in the `c1ChorusParams()` packer order — mode
   first; mix/In/Out are NEVER captured (block-level).
 - **Visibility:** c1Chorus carries its OWN reveal branch in the FIRST chain
   (the bbdChorus pattern — the shared second-chain list never sees it):
-  the branch reveals the four preset buttons itself (`NodeView.cpp:2130-2180`).
+  the branch reveals the four preset buttons itself (`NodeView.cpp:2151-2195`).
   There is NO GR-bar/`peak`-payload repoint — the peak meter was removed
   (`0b514c17`) — and NO header-slot clearance concern: the Spread toggle was
   replaced by the 8th strip knob (`61429bf0`), so the preset bar's
@@ -465,14 +469,65 @@ carries ALL params incl. the block mix (0.5) with `c1ChorusMode` FIRST
   automatically (`t3k::presets::Store`); per-kind presets carry NO
   save-contract obligations (missing keys are simply never applied).
 - **Law tests:** `test/src/c1_chorus_tests.cpp` duplicates the rows
-  verbatim (`kC1FactoryRows`, `:308-322`) — `FactoryDefaultRowMatchesFreshInsert`
-  (`:1025`) asserts Default == the fresh insert and
+  verbatim (`kC1FactoryRows`, `:324-336`) — `FactoryDefaultRowMatchesFreshInsert`
+  asserts Default == the fresh insert and
   `CharacterRowsPairwiseDistinct` (`:1082`) the audition-regime distinctness;
   `test/src/chain_load_param_restore_tests.cpp:615-628` restores all six
   carriers; UiTestbed pins `C1ChorusStripShowsPresetBar`
-  (`plugin/ui/testbed/SelfTests.cpp:6085` — the reveal + the 8-knob-grid /
+  (`plugin/ui/testbed/SelfTests.cpp:6086` — the reveal + the 8-knob-grid /
   no-toggle pins, rewritten with the continuous Spread knob `61429bf0`).
   Engine/system detail: [c1-chorus](c1-chorus.md).
+
+## Per-kind UI presets — the fetCompressor branch (2026-12-18)
+
+FetCompressor joins the per-kind preset layer with its engine-pinned
+three-axis system (commit `e52e637`; engine detail:
+[compressor](compressor.md)):
+
+- **Factory table is ENGINE-BUILT, never re-hardcoded:** the
+  `presetFactoryTable` fetCompressor branch (`NodeView.cpp:6247`) loops
+  `FetCompressor::kNumPresets` and builds each row from
+  `presetForMode(p)` + `presetName(p)` — the six rows are
+  **Studio / Vocal / Fat Bass / SnareSnap / Pump / AllFET**. Each row
+  leads with the `fetPreset` label (order-safe: the fetPreset param
+  branch only records the int and pushes nothing), then the 11 control
+  keys in capture order: **fetRatio FIRST + fetThreshold SECOND** — the
+  re-base law: a ratio detent change re-bases the threshold
+  (`ProcessorChain.cpp:5007-5020`), so the threshold must land after the
+  ratio or the captured one is clobbered; **Pump's 3/9 threshold is the
+  discriminator** (pinned by
+  `ChainRoundTrip.FetCompressorPresetPushOrderingIsRebaseSafe`,
+  `test/src/effect_ui_scale_tests.cpp:885`). The first row (Studio) is
+  byte-exact to the fresh-insert NSDMI (`PresetReseedContract`).
+- **fetMode/fetDetect stay OFF the preset axis** (the axes are
+  independent — `ChainModeAndPresetAxesAreIndependent`); the blurbs have
+  no home in the table (Preset carries no help field) — they ride the
+  gallery tile's preset popup only.
+- **Capture** (`presetCapture`, `NodeView.cpp:5353`): the same 11 keys
+  in the same order; fetMode/fetDetect are NOT captured; block-level
+  mix/inputGain/outputGain never are.
+- **Visibility:** fetCompressor joins the SECOND-chain shared reveal
+  list (the node-strip preset-bar pattern; the type-line preset menu was
+  retired in its favor — `typeB` stays hidden for the kind); the strip
+  carries no header toggles, so the bar takes the header row unshifted.
+- **User persistence:** saved user presets land in
+  `fetCompressorPresets.json` automatically (`t3k::presets::Store::
+  fileFor` = `kind + "Presets.json"`, `plugin/src/PresetStore.cpp:7-8`);
+  per-kind presets carry NO save-contract obligations (missing keys are
+  simply never applied).
+- **Save-contract keys (append-only):** `fetDetect` (double 0..1),
+  `fetMode` (int 0..7), `fetPreset` (int 0..5) ride ChainBlock +
+  ChainItem, appended AFTER the eleven fet knob keys — save
+  (`ProcessorState.cpp:632-634`), load with clamps + default 0
+  (Classic/Linked/Studio) (`ProcessorState.cpp:1273-1275`), UI parse
+  (`ChainState.cpp:702-708`); a pre-axes project loads with the exact
+  fresh-insert face.
+- **Law tests:** `test/src/fet_compressor_effect_tests.cpp` —
+  `PresetReseedContract`, `ChainPresetPushLandsEveryRowValue`,
+  `FactoryRowsLandInRowOrder`, `ChainModeAndPresetAxesAreIndependent`,
+  `StateRoundTripModePresetNonLatching`; UiTestbed pins
+  `FetCompressorStripShowsPresetBar` + `FetCompressorFactoryMenu`
+  (`plugin/ui/testbed/SelfTests.cpp:6267`, `:6345`).
 
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
@@ -482,8 +537,10 @@ per-kind mode-line/knob branches (juneChorus, bbdChorus, vibrato, uniMod,
 tapeEcho, bbdDelay, c1Chorus), the second holds the reverb-family-style list that
 reveals the preset bar — the list as shipped: retroreverb, studioreverb,
 rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod,
-vibrato, phaser, rackDelay, **autowah** (phaser + rackDelay joined in the
-2026-12-15 Default-row wave; autowah joined with the kind itself). The four
+vibrato, phaser, rackDelay, **autowah**, **fetCompressor** (phaser +
+rackDelay joined in the 2026-12-15 Default-row wave; autowah joined with
+the kind itself; fetCompressor joined 2026-12-18 with its engine-built
+six-row table — the retired type-line preset menu left in its favor). The four
 preset buttons are hidden by default (no-leak rule) and only a reveal branch
 shows them.
 
@@ -501,8 +558,11 @@ tapeEcho `:6143`, bbdDelay `:6196`, autowah `AutoWahStripShowsPresetBar`
 (added with the kind, 2026-12-15), c1Chorus `C1ChorusStripShowsPresetBar`
 (added with the kind, 2026-12-17 — reveal + Spread-toggle clearance; pin
 rewritten 2026-12-17 with the continuous Spread knob `61429bf0`: the
-8-knob grid, no toggle) —
-TEN pins, each proven to FAIL
+8-knob grid, no toggle), fetCompressor `FetCompressorStripShowsPresetBar`
+(`SelfTests.cpp:6267`, added 2026-12-18 — reveal + the unshifted 15-knob
+grid, no header toggles) and `FetCompressorFactoryMenu` (`:6345` — the
+six factory rows and a Pump pick landing re-base-safe) —
+TWELVE pins, each proven to FAIL
 pre-fix. The autowah strip ALSO carries the direction CycleToggle, pinned
 by a second selftest (help/a11y/identity writes + the cycle-vs-Presets
 overlap regression).

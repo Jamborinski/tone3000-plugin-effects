@@ -1,8 +1,8 @@
 {
-  "updatedAt": "2026-12-18T04:54:18.046Z",
+  "updatedAt": "2026-12-18T19:23:18.649Z",
   "command": "update",
   "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
-  "model": "host-agent/worker",
+  "model": "host-agent/unknown",
   "status": "interrupted",
   "language": "en"
 }

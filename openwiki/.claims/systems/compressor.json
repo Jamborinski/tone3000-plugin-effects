@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ac3c2edb2f84e57d5562c3c03aa1547f366b5642b09401321f0a5827982c6d2b",
+  "pageVersion": "sha256:c2e78f6a625223562c493348d5252f2cda3f5b00d378bf0fee7ce608c1b92092",
   "claims": [
     {
       "id": "claim_6c32abf4a51141a38c7cacf0e4fc4ad5",
@@ -28,15 +28,15 @@
     },
     {
       "id": "claim_c9cefe2024074b5a9a724d8f537000c7",
-      "statement": "FetCompressor is a standalone FET compressor effect (plugin/src/effects/fetcompressor/FetCompressor.cpp) whose fetSag param was renamed from fetTimeWarp (2026-12-06, naming-only) with dual-key persistence: save writes fetSag (ProcessorState.cpp:566), load reads getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) clamped to FetCompressor::kMinParam..kMaxParam (ProcessorState.cpp:1121-1125) so legacy projects load unchanged.",
+      "statement": "FetCompressor is a standalone FET compressor effect (plugin/src/effects/fetcompressor/FetCompressor.cpp) whose fetSag param was renamed from fetTimeWarp (2026-12-06, naming-only) with dual-key persistence: save writes fetSag (ProcessorState.cpp:623), load reads getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) clamped to FetCompressor::kMinParam..kMaxParam (ProcessorState.cpp:1258-1262) so legacy projects load unchanged.",
       "evidence": [
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:9797d652acfc6011d70b8ee25bef1cfafb4492ef420b9bfc34792874234eefb1"
+          "version": "repo-file-v1:sha256:42c3a11328e85171d0f8dc7f2af37b4c200499a86faa6e0a3afaec193ffff68f"
         },
         {
           "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp",
-          "version": "repo-file-v1:sha256:6310d0dbcb1523f096dc33147001eb3c3ee2a0af1718b393f4abb17ac9140761"
+          "version": "repo-file-v1:sha256:8e4266e8d4d8a83fa64f634b18533167cf0e9b4bac36ca9e48f5b180463e1642"
         }
       ]
     },
@@ -60,15 +60,19 @@
     },
     {
       "id": "claim_d176f91bedcd4313b18d02e65c28d8be",
-      "statement": "25 TESTs (family FetCompressorTest) in test/src/fet_compressor_effect_tests.cpp cover the standalone FetCompressor; the generic laws are covered by the CompressorTest family (31 TESTs) in test/src/effect_tests.cpp.",
+      "statement": "41 TESTs (family FetCompressorTest) in test/src/fet_compressor_effect_tests.cpp cover the standalone FetCompressor — including the 2026-12-18 click-safety, axis, and chain-plumbing pins; the generic laws are covered by the CompressorTest family (31 TESTs) in test/src/effect_tests.cpp, and the re-base-safe preset push order by ChainRoundTrip.FetCompressorPresetPushOrderingIsRebaseSafe in test/src/effect_ui_scale_tests.cpp.",
       "evidence": [
         {
           "resource": "repo://test/src/effect_tests.cpp",
           "version": "repo-file-v1:sha256:aa3db625e2aafaa63ffc22bb78c98a37a36c4cc1dc86ab9784f4ef9886a0b63f"
         },
         {
+          "resource": "repo://test/src/effect_ui_scale_tests.cpp",
+          "version": "repo-file-v1:sha256:9af95c7085ca26032f436281dbd7b12d276fbe58e5ac0308dee6313a59f52fcb"
+        },
+        {
           "resource": "repo://test/src/fet_compressor_effect_tests.cpp",
-          "version": "repo-file-v1:sha256:16ec4e6812f1a5c00026c81646d1ffa44290238c9cc2d53f314df7f5b4008c8f"
+          "version": "repo-file-v1:sha256:fecad84f2885ed0d9233793eb64bd613216225d23bdd130c045dd6a266f6bb76"
         }
       ]
     },
@@ -81,10 +85,100 @@
           "version": "repo-file-v1:sha256:02cbcc0949223593abe4b8c6aad387df9f2910fcc7afef0db8da09f7ccce8af7"
         }
       ]
+    },
+    {
+      "id": "claim_8f3295245ac244cf91b735c297a8f62e",
+      "statement": "FetCompressor carries three INDEPENDENT axes on top of its eleven user knobs (commit e52e637, 2026-12-18): the CIRCUIT axis fetMode 0..7 (kNumCircuitModes=8, APPEND-ONLY, engine-truth names Classic/Feed/RMS/Hard/Auto/Pre-Sat/Clean/Smooth via circuitModeName, riding its own setCircuitMode setter pushed at every engine-contact site through ChainBlock::pushFetCompressor, a no-op when unchanged); the DETECT axis fetDetect 0..1 with 5 detents Linked/Dual/Reversed/Mid/Side (detectModeName; rides the fetCompressorParams builder p.detect, never the positional aggregate); and the PRESET axis fetPreset 0..5. Picking a preset never touches the circuit mode or detect knob and vice versa; the engine stores no preset state.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1826-L1856",
+          "version": "repo-lines-v1:sha256:0aeb157ab2d5a813b8ff49f98b2ef59cc1156ce4dd502e93d557ff592d59630b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0YjY4OTM5NmM4YjA1YmQ1M2M0ODRmMTE1YzU5M2ZjZDY4MDNjMzg0ZjY0ZTg4ZWE2NzJjZDliZWFhNzA5YmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZTUxNDcxMTM3MWE1ODg2MTgyZWRmZGE5OWVhZWFmMjY0ZDA1NjFhZGUyNWY0OTQ4NDc4OWFjOGE1N2QwNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMTQyOGU4ODQyNGU4NjAzOGY0NGVhODM1ZWI1YTAyMzQ0MjllZjQ1NjI1NjliMDUxZTZmNjk3ZDMzOTU3ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMmM0YjJmNWNjZjJmMGU1OGMzYjk5NmNlNjQ4Y2ExNmQzMTZhMTA0MTY2MDMxYWI3ZGUxMmNhM2RkNWJlMDkifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h#L79-L100",
+          "version": "repo-lines-v1:sha256:93f99fd48c138b6e771d91a56b4fc842bf28b199b15052b9298a76c7e8ffea94:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY1ZjMzNjBmMjdjNzFmYmQ5YTU5Y2Q3ODQ2ODY2YmViZWJkMjYwMjE2OGMzZmIyYmNmMTQ1ODYzNjExNGEzOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhZjUxYjBkYTA1Y2VjMTc3MDMyMzgzOGZhM2M2ZTQwMzAwODAwYzY4NjNhZjgwODQ4YzQ2ZmFiM2QwZGE2MDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4NzA1NjJhZWRmMGI4MDkzOWNjMTUxNDY1ZjE5M2ViNzkxZGE4YTIxNzA4MDAxMjhiMTEyZjcxMTM4MTRjZjQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp#L47-L58",
+          "version": "repo-lines-v1:sha256:58aef6cf6c37d2aa8a2c5c98af2c2331c3545e01e5ee3a12c59b427d05753227:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxOWU0YzE4NWUyYWE5M2UxMjEzM2IyOTQwZGQxZmZmMWU5NGU5OGQ1OWRlYTZkMDIyMGUwYTNjOWJjOWFlMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImY5NGZlYWZkOWJjMjFkNGRhZTQyNjkwNTFhNTg4Y2YxM2MxYTBjZDUwMDNmZmIxNGIzN2I0ZGI3YWQ1NzhlN2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIyNGY3MjMzNmIxOGNlMTc1M2UzZDUyMjExY2ZkZDI5NWIzNjNlZTFiOWYwNTRkNWY1YjJlN2M2YjI5ZWNhZTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e84269c950134bc9a4d9e9418e8f670c",
+      "statement": "The UI Detect scale scales::fetDetect() (KnobScale.h:1184) snaps stored values to k/4 with short face labels (Lnk/Dual/Rev/Mid/Side) — exactly the quantiser the engine's detectIndexFromNorm reads (lround(n*4)), pinned by FetCompressorTest.DetectScaleMatchesEngineQuantiser.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h#L284-L284",
+          "version": "repo-lines-v1:sha256:922cb1349306702cbfd9f91a58e2436bb3bcb713e339bc41d05927b69299c2ad:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIyY2IxMzQ5MzA2NzAyY2JmZDlmOTFhNThlMjQzNmJiM2JjYjcxM2UzMzliYzQxZDA1OTI3YjY5Mjk5YzJhZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTIyY2IxMzQ5MzA2NzAyY2JmZDlmOTFhNThlMjQzNmJiM2JjYjcxM2UzMzliYzQxZDA1OTI3YjY5Mjk5YzJhZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQzNzliODNhOTM1OTlhMmM2NmZhOTM4NTNmOTg4MDFmNGU2Y2VjY2Y5ZTlhNTBhNDA2Zjc0YmEyMzBhZTE5ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2IyMzhiM2ViOWY3ODgxZTk1ODU5MWMwZGZlMzAxZmFlZjc3YzVhNzU2YWY3OWRkMjFhNzU5ZTExM2U1MWNlNiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L1179-L1204",
+          "version": "repo-lines-v1:sha256:3c69efeb1035ebca1bd355a12bbe3d23b3cb5f16cb424134985213f32d3098bb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE4Y2ZkM2JlMTViNzkxNTQ2NjYxNWZlZTE1MjY1ODMwZDQ4ZDVkZDhiMzM2NWUxZWZjMTlkYzQyYTg4ZWJiY2MiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE2ODcwZjBlOWUzZmQ1Nzc2MWU1ZjYwMjllZDM1MTc5NGIxZjM3NTAxY2RmMDNlOTczODgyYTJhNmMzMWNiNDQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ODMyZTUzMmM2YTk5YWM4MjNkYmZlYWY1YzZmYzYxMjg3OTFjNjg4NmZhNjJhZDE1NWYzNTVkZWViNmIzZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImEwNjU4M2YzYWE3ZDlhZWZmNTJkYzE1ZDJmMzlmM2Y5OTEyYzJjZmU0OTcyY2Q5NjliZmY4YmNiMGRlZDRkOTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_765eb13b8bf04eecb5051fdf35cc436f",
+      "statement": "The six factory presets are pinned IN THE ENGINE: presetForMode() returns a Preset11 row (the eleven user-facing Params fields; the hidden tail scBand/scBandGain/detect keeps its NSDMI so a preset never touches the detect axis) and presetName() labels them Studio/Vocal/Fat Bass/SnareSnap/Pump/AllFET; preset 0 (Studio) IS the Params default, pinned by PresetReseedContract. The UI factory table (presetFactoryTable fetCompressor branch) is BUILT from these engine rows — never re-hardcoded.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h#L231-L258",
+          "version": "repo-lines-v1:sha256:1080e58dc89e5666f4bc27c7b4559c5328799cc7cb54237b80fbde9234d82ad6:eyJzZWxlY3RlZExpbmVDb3VudCI6MjgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ1MGExMmE1ZDM3YmJkOTM3MmU5YmFlOTNhYWRmMzMyMzU5ZWRhOTI0ZWM5ZTczZDdjOTQyZjI3YjkwMWUzMTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ2MjlhMDgwYTczM2NkZThlNTVjMjhiZmZjYWZiOWRkMTJiYjFlYmY3YzRjMWM2YmJjMzRhYjFmNWZiMTc1NDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjU1NzE5ZDM4NDM2NDgyNzA1MzJhYjIxNTZiZDQ3NjE1OWJlOTJjYTIwYWUyODgzZjdiYzMxMGQxZjQ1NDZiOTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzYjQ4MzM4ZTc1YjY1YjI3ZDRkN2Q5ZGQ0NjBlNGZjNmE2OGU2Nzc4MDg4MzFjNDg3YTU5ZjY2ZjBmNTFiMWIifQ"
+        },
+        {
+          "resource": "repo://plugin/src/effects/fetcompressor/FetCompressor.cpp#L27-L41",
+          "version": "repo-lines-v1:sha256:d08d9b3a0bf98de63eabd6b309be57adedf376a6c21419f44be3b4453b35cc81:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUwYzk3ZmE5MWRkMTlhNjFiMWRkMTMyMDc4YzMzODY3MDc0NzVkZjEwMTBjMzYzZjI1ZjRmMjdjYTNiYzM0YzciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUxMGQ4MmNlMjAxMjE3ZDVkMGMzOWRjYTUyNTkwMzkyY2IzMGI4YWU0OTNmMjY3ZmJmYWRjMDkwM2I0ZmM2Y2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZlM2E3NTY1ODI4MmM4YmQ3NWM4NjFlZTZlNzNmZGM0OWM0YTFiNzBiZGVjYjMwNDQ4ZDA2OThjYjhhODkxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJlNmZiODQyOWU4YTk5MjNmYTk3ODA0M2FmMzJkNDM3ZDVjMzZjMzBmMmEzNDY5NzM2MGRiNDM3ZDZjNzJlZDAifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L6247-L6288",
+          "version": "repo-lines-v1:sha256:475c3e144155a51247d5cf1d85d13ace736bf8417c41e99496900a768d2b6e0a:eyJzZWxlY3RlZExpbmVDb3VudCI6NDIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlYjNiMDZjOTVlNWZkZTQ0ZDM2Y2IyOTlkOTUxZDhhY2Q5NjJkZDFiOGI5NmE3NmUzODE0MDFlZjUyMDIyZTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2NDAxZTFjODNiMDM1NjIwMTc0NDA0M2M1YzUyZmY0ZjQwYjhmMmE4ZWQ4OTU5NzBiNTkxODAwZjQxY2VjOGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjUyOTJkN2NiNzMyZjU5YjU2MWJlMzRiMjllNWQyMDVmNDBkYTVhNmQwMGJmNjkxYTVkNmRjNGY1NWI1MTM1NTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI4MmYzMmI3ZWZiZjgxNDM1MGNhNTVhNzljNjMxYTIxM2Y0YTg0ZTk4MzRhN2FhZjM5ODcyNmRhMjBhNTFjYzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_adb04cb6262b48febd78c3602fe2b65b",
+      "statement": "The click-safety DSP audit (commit e52e637) has three laws: (1) kGainSmoothSec=0.002 one-pole on the APPLIED linear gain absorbs the up-to-~12dB one-sample step of detent-quantised ratio/attack/release changes (faster than every release coefficient so dynamics pass through; it also drives the sat bypass crossfade and circuit-axis level step); (2) Detector::reseed() on circuit change / bypass re-entry clears detector memory (envelope, envSq, sag, feedback tap, SC filter history) while keeping live coefficients, so the attack ramps the gain in from the silence floor; (3) ProcessorChain's fetRatio branch re-bases the threshold ONLY when the quantised detent index actually changes, so a same-detent drag cannot clobber the user's fine-tune.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h#L154-L162",
+          "version": "repo-lines-v1:sha256:36de1133cff9e713db2f3f499a6144aa3f560eed76962af6e46fc25de533bde2:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjY0MTc1ZmU5YTQ2NTY2NjkyMzNmYzM4ZDI5MDYwZjhmOGQyOTdjZjNlMzU4ZmM0MWIwYTc0ZDJhZjZhNTdmYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWJiODEwMDc2OTU4M2JmNzQzZTg1MmFhYTRiMGY3YzNhZjU0M2ZjYjYzYzljM2E1NjEyMzhlZDdhZTNiNDdjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzViYTM5M2NhZTc0OGViY2MyN2IzMWJhNTI0ZWE3MDQ2ZjI4YWYxMTE0MGRlNTFjOTE4OWFkMDZhY2FlOWVmMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWJiOTU4YzFhMjg3NWY0NDNlOWQ2YmNmNWZiMTIyMjc2OThjYjdlZDY1MGM1MDQ2YjM4M2ZlMWIxM2FlMmJlMiJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/fetcompressor/FetCompressor.h#L378-L388",
+          "version": "repo-lines-v1:sha256:7d9af8561666241bc866556d2675f949b20e4704ca9802cd34d3db6e6fa71e90:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzYzY3NzM5MTU4OTQ3NTEwNGUwODU2Zjk2ZjY4MzUwNzlkN2YxNmZjYzU1ODc1YmMzYzRkMmM2NDcwZDk1YWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyYTJjYjI1YTEyMmI0NDIyMWE2MjM0ZWM2NjBhN2I1ZmI3ZjliZGU3YjNiOWUyYjNjNTU5YTBkOTZmYWM3MzkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhiMmQyMDVlZWYyMTBmZDVkYjVmMTE3OTM4ZDg1ZjdlNjVlNDA0Yjc0ZGM5MmY3NDBmN2IzOWE1NTMzOTI5ZDciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjgyZjI5MjEwODA3MDM3NTc2N2JmYmVhMDYxNTZjZWUxMjU1ZjlkMGRhZWM4NmE0YmU4ZjIwN2E1NjdiNTE0NzgifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L5007-L5020",
+          "version": "repo-lines-v1:sha256:9674cd9354dffbca5533ee9b7e2972c1fd27773379e76eea70955ec81f1ad65b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNzMzMTRiMzBlMjM1ZTVlNmY2MDVmYmI1Y2QxOWQ3MzU2NzMyMjY0OWZmMTFhNzIwZDdjOGZjNGU2NjY4ODQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlMzJlOTQ1ODg0ZDVmMTFiZjI5MjEzMDlmOTc4OGU5ZDVjMjI0YjU5ZjcyOTg4ZDViNmVlNzZhMjE4NzI5NTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM0YTE0YjA1MWUwMTljNGVkNWFhOGEwOTgzNzI2ZGJjM2M2MjJlY2Q4ZDAzY2FlZTQ2ZWE4ZDY2NGJjMzBiYWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMwMGFlYjNhZGI3MTliYWNmNGUzYmIxOTA1ZGUyYWEwZTVhNjM4YWYxZWJjNDYwMGVmNDhkODVjOTM4MzYwMWYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_498673151cd1450995c8d9b04d881f51",
+      "statement": "The three-axis save contract is APPEND-ONLY: fetDetect (double 0..1), fetMode (int 0..7), fetPreset (int 0..5) are ChainBlock/ChainItem fields appended after the eleven fet knob keys, saved at ProcessorState.cpp:632-634 and loaded clamped with default 0 (Classic/Linked/Studio) at ProcessorState.cpp:1273-1275 (UI mirror ChainState.cpp:702-708), so pre-axis states parse at the defaults; ProcessorChain::setBlockParam accepts all three as named params and the engine receives the block via pushFetCompressor().",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1826-L1856",
+          "version": "repo-lines-v1:sha256:0aeb157ab2d5a813b8ff49f98b2ef59cc1156ce4dd502e93d557ff592d59630b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY0YjY4OTM5NmM4YjA1YmQ1M2M0ODRmMTE1YzU5M2ZjZDY4MDNjMzg0ZjY0ZTg4ZWE2NzJjZDliZWFhNzA5YmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkZTUxNDcxMTM3MWE1ODg2MTgyZWRmZGE5OWVhZWFmMjY0ZDA1NjFhZGUyNWY0OTQ4NDc4OWFjOGE1N2QwNDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJkMTQyOGU4ODQyNGU4NjAzOGY0NGVhODM1ZWI1YTAyMzQ0MjllZjQ1NjI1NjliMDUxZTZmNjk3ZDMzOTU3ZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNjMmM0YjJmNWNjZjJmMGU1OGMzYjk5NmNlNjQ4Y2ExNmQzMTZhMTA0MTY2MDMxYWI3ZGUxMmNhM2RkNWJlMDkifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1270-L1276",
+          "version": "repo-lines-v1:sha256:e27787df79259b457b2a64dc363b2aa5a9f10d5c0fb401cbfb70e1d99d968c57:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTAwMzk1YTdmY2I2OWY2MzEzODIzMTA5OGNiZjg1M2MzZWVhMzFjMTM1M2E3YjljNmRmYTQxYzIxYWZkOTI0YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTM5ZjhiNGQ4M2ZjMjkzYTI0ODJjODUwNTlkYjEwODkyNWE4YjFjZTg0YjVmM2JlMDA2MTE2YTZjOGI3MzM3MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQ2MTkzMTRlMDJjMjY4MGY4YjRhOWZhMDFlOGFhOGNmZWRjNGUzOWJiMDRmMzJlNDRlOWFkNWYzNzcxZGEzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiM2Y5ZDM2MDhlZmI0NWY5YjExMTkzZTIyNDJkYmQxNzExODU5MGY4NTllMjQzMTRkNjMyNzFlMmFlMTg2ODk2NyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L630-L635",
+          "version": "repo-lines-v1:sha256:fabebd9162e28daa3f3a1a0b2aa57c9342354bc69d4b66dee942b474057d6112:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDFhNzcwMjZhOWFiZDc1YTViMTNkNDk0NGM2YjNmYzBlYTc0MTRiNzI3ZjdkMDE2NDEwZGU4YWNkZjI3YWJkNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjI2ZTFjNTlkOTZiZDBhYTdkNDUwNDg0Y2Q5MTI5ODUxZTRiOGRmODU0ODgxMmVlZDU1OWE0YzE1NWMxOTEwZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzliOGI1YjE0OTVhMmI1MzY5MTQwYzdmYmRlNjVjOThkOTQ0ODQzNmQ1YTc5YjYwZTdjMmIxOTRmMDhmMTAzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzY0NGY2MjIzMDIxNWY3MmRlNjc4ZTg2MWFmYjY3M2FkMThhNWNiYjllOGQzZTE1ZjUwYzc3ZDg1NzJiZDhiYSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L699-L709",
+          "version": "repo-lines-v1:sha256:5c369f079c238dfbc9756b44865c4ac817b71d42c6604dcc0e474319487cc262:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAyMGIzY2Y0OWQ3NmMyY2Q0ZGMwZDVjMjFiMDVhODBkZTU0MmRjOGI1OTJiOTdhMWI0ZTEyMTZkNDJiZjhhZWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3ZDEyMWNjZjMyOTFmNjA1MDI0MWM1YTYyNTY1Y2FjMjAwNWFhNjE1OGIxZWU0YmY3ZTAxNTU0ZDYyMmNiNTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI0MGFmZWEwYjRlYThjMDgxM2NiMTNlYjI2NTZhNzA3NDRhZWM3NTMwOWZiNDllZDg1NzBiYTc5OTZlODZjMWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZlN2JhNDM5MjlmODFkNzYzMzhhYTdkOWQyZTRlZDBiM2UxNDFiN2MzYzcxZTZlMDRlYjRmMTZlMjcyMjYxYzUifQ"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-18T19:13:48.701Z"
   }
 }
