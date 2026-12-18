@@ -130,7 +130,7 @@ bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy 
 | StudioChorus | `chorus/` core | [studio-chorus](studio-chorus.md) |
 | JuneChorus | `junechorus/` | [june-chorus](june-chorus.md) |
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
-| C1Chorus | `c1chorus/` (dedicated classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread) | [c1-chorus](c1-chorus.md) |
+| C1Chorus | `c1chorus/` (dedicated classic 512-stage BBD chorus ensemble — the 2026-12 eight-mode lineup behind a display-only two-family menu (Chorus 0/2/3/4, Vibrato 1/5/6/7), single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread) | [c1-chorus](c1-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
 | Vibrato | `vibrato/` (dedicated pitch vibrato — Classic/Tape/Modern/Random family menu, capped feedback) | [vibrato](vibrato.md) |
 | Phaser | `phaser/` (dedicated 4-mode allpass-chain phaser — Classic/Deep/Modern/Drift, bipolar feedback, wet-only, latency 0) | [phaser](phaser.md) |

@@ -79,11 +79,12 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   entry lives on effects-map, its Default+5 preset table on
   presets-persistence, and the mode-wave contract it rides on
   effects-invariants. **C-1 Chorus questions start at c1-chorus** (the
-classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, the
+classic 512-stage BBD chorus ensemble — the 2026-12 eight-mode lineup
+(Chorus 0/2/3/4, Vibrato 1/5/6/7) behind a display-only two-family menu, the
 single-intensity-knob law, vibrato dry-mute, hard dry-left/wet-right
 spread, continuous Spread knob; its kind-registry entry lives on effects-map, its
 carrier rows + backward-compat defaults and the factory Default/
-Classic/Ensemble rows on presets-persistence). **Preset-selector questions** — including the
+Classic/Ensemble/Spin rows on presets-persistence). **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==
   exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
   rackDelay/studioreverb reachability repairs, and the rackReverb vint
