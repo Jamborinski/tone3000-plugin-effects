@@ -197,6 +197,20 @@ const std::vector<KindSpec>& kindTable() {
       // law), so no companion row is needed.
       {EffectKind::BbdChorus, "bbdChorus", "BbdChorus", true, "bbdChorusMode", 9, 1,
        kRenderLen, 0.5, false, false, false, false, nullptr, true},
+      // C-1 Chorus (C-1 wave): c1ChorusMode (0..1, Chorus|Vibrato) is the
+      // kind's mode axis -- a menu param outside paramsFor, so it rides the
+      // synthesized intModeAxis. The 5 face knobs (Level/Intensity/VibDepth/
+      // VibRate/StereoSpread) all store the 0..1 fraction; StereoSpread is a
+      // FACE knob (not a toggle), and on the mono-mirrored probe its
+      // dry/wet hard-pan (spread=1 -> dry L, wet R) still moves the
+      // interleaved output. vibDepth/vibRate are Vibrato-mode dials (the
+      // contract's mode law: Chorus mode is intensity-driven), so they ride
+      // the companionTable (c1ChorusMode=1) -- inert at the factory mode by
+      // design, not by defect. 1 s render: the LFO law spans 0.5..8 Hz, so
+      // a 0.25 s window would clip the slowest face's first cycle (the
+      // UniMod law).
+      {EffectKind::C1Chorus, "c1Chorus", "C1Chorus", true, "c1ChorusMode", 2, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
       // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
       // heads default to 270/513/743 ms, so a 0.25 s probe would render pure
       // silence for every knob. Mode wave (2026-12): tapeEchoMode (0..6) is
@@ -270,6 +284,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "bbdDelay") b.bbdDelayMode = mode;
   else if (std::string(kindString) == "juneChorus") b.juneChorusMode = mode;
   else if (std::string(kindString) == "bbdChorus") b.bbdChorusMode = mode;
+  else if (std::string(kindString) == "c1Chorus") b.c1ChorusMode = mode;
   else if (std::string(kindString) == "studioreverb") b.studioReverbMode = mode;
   else if (std::string(kindString) == "studioCompressor") b.studioCompressorMode = mode;
   else if (std::string(kindString) == "uniMod") b.uniModMode = mode;
@@ -293,6 +308,16 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       {"tapeEchoReverbLevel", {{"tapeEchoRev", 1.0}}},
       {"tapeEchoDwell", {{"tapeEchoRev", 1.0}}},
       {"tapeEchoReverbPan", {{"tapeEchoRev", 1.0}}},
+      // C-1 Chorus vibrato dials: vibDepth/vibRate only drive the LFO in
+      // Vibrato mode (the contract's mode law -- Chorus mode is intensity-
+      // driven, the single-knob law), so at the factory mode 0 they are
+      // inert BY DESIGN; the sweep turns the mode companion on per the
+      // juneChorusC2Enable/tapeEchoRev precedent. (The kind's per-mode
+      // passes render the factory mode -- the harness's modeOverride is
+      // empty at every kind, pre-existing -- so the companion is what makes
+      // these dials sweepable at all.)
+      {"c1ChorusVibDepth", {{"c1ChorusMode", 1.0}}},
+      {"c1ChorusVibRate", {{"c1ChorusMode", 1.0}}},
       // JuneChorus voice-2 knobs: the M2-gated voice only renders when
       // juneChorusC2Enable is on (default off; the knob sweeps run at mode 0
       // where Ensemble's forced-on does not apply), so the sweep turns the
@@ -894,6 +919,7 @@ T3K_SWEEP_KIND_TEST(OceanReverb)
 T3K_SWEEP_KIND_TEST(BbdDelay)
 T3K_SWEEP_KIND_TEST(JuneChorus)
 T3K_SWEEP_KIND_TEST(BbdChorus)
+T3K_SWEEP_KIND_TEST(C1Chorus)
 T3K_SWEEP_KIND_TEST(StudioReverb)
 T3K_SWEEP_KIND_TEST(StudioCompressor)
 T3K_SWEEP_KIND_TEST(UniMod)

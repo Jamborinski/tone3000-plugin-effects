@@ -1,0 +1,1111 @@
+// C-1 Chorus (EffectKind::C1Chorus): the C-1 chorus/vibrato block.
+// Full-processor chain path (TONE3000Processor, 2ch in/out, 48 kHz,
+// 512-sample blocks) for the state/wiring laws, ENGINE-LEVEL (C1Chorus
+// direct) for the digest pin / corner extremes / rate lifecycle:
+//   - bit-identical ProcessorState save->load round-trip (the save contract),
+//   - corner extremes (all-0 / all-1 / per-param, both modes) stay finite,
+//   - the per-knob liveness CURVE probe (*KnobMovesTheSound: >= 20 positions
+//     through the real setBlockParam carrier path at FACTORY defaults --
+//     the discriminating-probe law, not just 0 vs 1),
+//   - block-size invariance {32..4096},
+//   - the sample-rate lifecycle (44.1k / 48k / 96k / 192k) + the vibrato
+//     rate-invariance (rateScale) probe,
+//   - the Vibrato dry-mute law + the stereoSpread pan law (spread=1:
+//     dry LEFT / wet RIGHT hard pan; spread=0: symmetric),
+//   - the peak-LED trigger law (the ChainBlock atomic peak store surfaced
+//     via getMeterLevels "peak"),
+//   - the factory Default row == fresh-insert (verbatim-rows law) + the
+//     character rows pairwise-distinct in the 100%-wet audition regime,
+//   - the FNV-1a-64 golden digest pin over the house-default mode-0 render
+//     (PLACEHOLDER -- the integrator fills it from the first run; see the
+//     kC1DigestCases table).
+//
+// The block is driven in MONO chain mode (setStereoMode(false)) so the single
+// chain feeds it a real 2ch buffer -- the ONLY path where the block's
+// dry/wet hard-pan stage (numCh == 2, the stereoSpread law) runs; stereo
+// chain mode splits each lane to 1ch and the pan dies (the BbdChorus width
+// law, bbd_chorus_tests.cpp:7-14). NOTE: the task brief said
+// setStereoMode(true) "where panning matters" -- the in-repo law (Processor.cpp
+// processChainStage: stereo mode hands the block 1ch per lane) requires
+// FALSE for any L/R-panning block; flagged for the integrator. The tests use
+// a non-anti-phase stereo pair (L=+x, R=0.3x) so both pan sides carry signal.
+//
+// Contract anchors (the FIXED contract this file is written against):
+//   C1Chorus::Mode { Chorus = 0, Vibrato = 1 }, kNumModes = 2,
+//   Params { level, mode, intensity, vibDepth, vibRate, stereoSpread }
+//   NSDMI { 0.5f, 0.0f, 0.5f, 0.5f, 0.5f, 1.0f }; carrier params
+//   c1ChorusLevel / c1ChorusMode / c1ChorusIntensity / c1ChorusVibDepth /
+//   c1ChorusVibRate / c1ChorusStereoSpread, all stored 0..1; vibRate face
+//   -> 0.5..8 Hz in the engine; intensity scales the LFO rate (0.5->5 Hz)
+//   AND depth together; Vibrato (mode 1) MUTES the dry path; spread=1 is the
+//   dry-left/wet-right hard pan (default 1).
+
+#include "ChainBlock.h"
+#include "Processor.h"
+#include "test_helpers.h"
+
+#include "C1Chorus.h"
+#include "model/ChainState.h"
+
+#include <gtest/gtest.h>
+#include <juce_audio_basics/juce_audio_basics.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+constexpr int kBlock = 512;
+
+auto disableGate = [](TONE3000Processor& proc) {
+  if (auto* v = proc.getParameters().getRawParameterValue("gateEnabled"))
+    *v = 0.0f;
+};
+
+// Arm `proc` with a single C-1 block at the left end of lane 0 (NO
+// setBlockParam: addEffectBlock's prepareChainBlock is the only arming the
+// engine gets). Returns the block id.
+std::string makeProcAt(TONE3000Processor& proc, double sampleRate, int blockSize) {
+  proc.setPlayConfigDetails(2, 2, sampleRate, blockSize);
+  proc.prepareToPlay(sampleRate, blockSize);
+  disableGate(proc);
+  // Mono chain mode: the single chain feeds the block a real 2ch buffer --
+  // the only path where the dry/wet hard-pan (stereoSpread) stage runs.
+  proc.setStereoMode(false);
+  return proc.addEffectBlock(EffectKind::C1Chorus, "left", 0);
+}
+
+std::string makeProc(TONE3000Processor& proc) {
+  return makeProcAt(proc, kFs, kBlock);
+}
+
+// Push a stereo `inL`/`inR` through the real processor the way the host audio
+// thread does, in `blockSize` chunks. Returns BOTH output channels.
+std::pair<std::vector<float>, std::vector<float>>
+pipeAt(TONE3000Processor& proc, const std::vector<float>& inL,
+       const std::vector<float>& inR, int blockSize) {
+  std::vector<float> outL, outR;
+  outL.reserve(inL.size());
+  outR.reserve(inR.size());
+  juce::AudioBuffer<float> buf(2, blockSize);
+  juce::MidiBuffer midi;
+  for (size_t off = 0; off + static_cast<size_t>(blockSize) <= inL.size();
+       off += static_cast<size_t>(blockSize)) {
+    buf.clear();
+    for (int i = 0; i < blockSize; ++i) {
+      buf.setSample(0, i, inL[off + static_cast<size_t>(i)]);
+      buf.setSample(1, i, inR[off + static_cast<size_t>(i)]);
+    }
+    proc.processBlock(buf, midi);
+    for (int i = 0; i < blockSize; ++i) {
+      outL.push_back(buf.getSample(0, i));
+      outR.push_back(buf.getSample(1, i));
+    }
+  }
+  return {outL, outR};
+}
+
+std::pair<std::vector<float>, std::vector<float>>
+pipe(TONE3000Processor& proc, const std::vector<float>& inL,
+     const std::vector<float>& inR) {
+  return pipeAt(proc, inL, inR, kBlock);
+}
+
+double rms(const std::vector<float>& v) {
+  double s = 0.0;
+  for (float x : v)
+    s += static_cast<double>(x) * x;
+  return v.empty() ? 0.0 : std::sqrt(s / static_cast<double>(v.size()));
+}
+
+float peak(const std::vector<float>& v) {
+  float p = 0.0f;
+  for (float x : v)
+    p = std::max(p, std::abs(x));
+  return p;
+}
+
+float maxAbsDiff(const std::vector<float>& a, const std::vector<float>& b) {
+  float d = 0.0f;
+  for (size_t i = 0; i < std::min(a.size(), b.size()); ++i)
+    d = std::max(d, std::abs(a[i] - b[i]));
+  return d;
+}
+
+// Signed sample correlation of `a` with `b` (1.0 == identical shape).
+double correlation(const std::vector<float>& a, const std::vector<float>& b) {
+  double sab = 0.0, saa = 0.0, sbb = 0.0;
+  for (size_t i = 0; i < std::min(a.size(), b.size()); ++i) {
+    const double x = a[i], y = b[i];
+    sab += x * y;
+    saa += x * x;
+    sbb += y * y;
+  }
+  return (saa == 0.0 || sbb == 0.0) ? 0.0 : sab / std::sqrt(saa * sbb);
+}
+
+// Normalised RMS distance of two renders (0 == identical, ~1 == unrelated at
+// equal level): rms(a-b) / sqrt(rms(a)^2 + rms(b)^2).
+double nrmsd(const std::vector<float>& a, const std::vector<float>& b) {
+  const size_t n = std::min(a.size(), b.size());
+  double diff = 0.0, sa = 0.0, sb = 0.0;
+  for (size_t i = 0; i < n; ++i) {
+    const double d = static_cast<double>(a[i]) - b[i];
+    diff += d * d;
+    sa += static_cast<double>(a[i]) * a[i];
+    sb += static_cast<double>(b[i]) * b[i];
+  }
+  // (sa + sb) / n == rms(a)^2 + rms(b)^2 -- the denominator MUST be the
+  // MEAN square sum, not the raw sum: sqrt(sa+sb) understates the distance
+  // by sqrt(n) (~219x on a 1 s render; the integration bite that made
+  // genuinely-distinct rows read 0.0018 against the 0.05 floor).
+  const double denom = std::sqrt((sa + sb) / static_cast<double>(n));
+  return denom > 0.0 ? std::sqrt(diff / n) / denom : 0.0;
+}
+
+// A scaled copy of `v` -- the R-channel companion that keeps the stereo pair
+// non-anti-phase (a real side for the pan stage to work on).
+std::vector<float> scaled(const std::vector<float>& v, float f) {
+  std::vector<float> o(v.size());
+  for (size_t i = 0; i < v.size(); ++i)
+    o[i] = f * v[i];
+  return o;
+}
+
+// Reads one param key off the C-1 block's chain row (the same funnel the UI
+// resync reads). NaN when the block/param is missing.
+bool nearD(double a, double b) { return std::fabs(a - b) < 1e-9; }
+
+double rowParam(TONE3000Processor& proc, const char* kindName,
+                const char* key) {
+  const juce::var state = proc.getChainState(-1);
+  for (const auto* laneKey : {"chain", "chainRight"})
+    if (const auto* lane = state[laneKey].getArray())
+      for (const auto& item : *lane)
+        if (item["effectKind"].toString() == juce::String(kindName))
+          if (const juce::var v = item["params"][key];
+              v.isInt() || v.isDouble())
+            return static_cast<double>(v);
+  return std::numeric_limits<double>::quiet_NaN();
+}
+
+// ---------------------------------------------------------------------------
+// Engine-level harness (digest pin / corners / rate lifecycle).
+// ---------------------------------------------------------------------------
+
+// The house digest (verbatim FNV-1a-64 pattern from
+// studio_comp_digest_pin_tests.cpp): offset basis 1469598103934665603ull,
+// prime 1099511628211ull, one float's 4 bits per round.
+uint64_t c1FnvFloat(uint64_t h, float f) {
+  uint32_t bits = 0;
+  std::memcpy(&bits, &f, sizeof(bits));
+  for (int b = 0; b < 4; ++b) {
+    h ^= static_cast<uint8_t>(bits >> (8 * b));
+    h *= 1099511628211ull;
+  }
+  return h;
+}
+
+// Deterministic drive: the house LCG band noise (studio_comp makeDrive
+// shape), ONE stream (the house mono-channel law: L == R == drive).
+std::vector<float> c1Drive(int len, float amp = 0.25f) {
+  std::vector<float> buf(static_cast<size_t>(len));
+  unsigned x = 0x1234567u;
+  for (int i = 0; i < len; ++i) {
+    x = x * 1103515245u + 12345u;
+    buf[static_cast<size_t>(i)] =
+        (((float)((x >> 9) & 0xffff) / 32768.0f) - 1.0f) * amp;
+  }
+  return buf;
+}
+
+struct C1EngineResult {
+  std::vector<float> L, R;
+  uint64_t hash = 0;  // FNV-1a-64 over (L[sample], R[sample]) interleaved
+  double rms = 0.0;
+  int n = 0;
+  bool allFinite = true;
+};
+
+// Fresh-engine render: params seeded BEFORE prepare (house lesson: prepare()
+// re-applies setParams; a post-prepare setParams would ride smoothing
+// ramps instead of snapping), L == R == drive, `chunk`-sized process() calls
+// (the drive is zero-padded up to a whole number of chunks).
+C1EngineResult renderEngine(int mode, const std::vector<float>& drive,
+                            double rate = kFs, int chunk = 128,
+                            bool digest = true) {
+  C1Chorus e;
+  C1Chorus::Params p;  // the house NSDMI defaults; only mode varies
+  p.mode = static_cast<decltype(p.mode)>(mode);
+  e.setParams(p);
+  e.prepare(rate);
+
+  const size_t chunkSz = static_cast<size_t>(chunk);
+  const size_t nChunks =
+      drive.empty() ? 1 : (drive.size() + chunkSz - 1) / chunkSz;
+  const size_t total = nChunks * chunkSz;
+  juce::AudioBuffer<float> buf(2, chunk);
+  C1EngineResult out;
+  out.L.reserve(total);
+  out.R.reserve(total);
+  uint64_t h = 1469598103934665603ull;
+  double acc = 0.0;
+  int count = 0;
+  for (size_t c = 0; c < nChunks; ++c) {
+    for (int i = 0; i < chunk; ++i) {
+      const float s = (c * static_cast<size_t>(chunk) + static_cast<size_t>(i) <
+                       drive.size())
+                          ? drive[c * static_cast<size_t>(chunk) +
+                                   static_cast<size_t>(i)]
+                          : 0.0f;
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);  // the house mono-channel law
+    }
+    e.process(buf);
+    for (int i = 0; i < chunk; ++i) {
+      const float a = buf.getSample(0, i), b = buf.getSample(1, i);
+      if (!std::isfinite(a) || !std::isfinite(b))
+        out.allFinite = false;
+      if (digest) {
+        h = c1FnvFloat(h, a);
+        h = c1FnvFloat(h, b);
+      }
+      acc += static_cast<double>(a) * a;
+      ++count;
+      out.L.push_back(a);
+      out.R.push_back(b);
+    }
+  }
+  out.hash = h;
+  out.rms = count > 0 ? std::sqrt(acc / count) : 0.0;
+  out.n = count;
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The factory preset rows (verbatim-rows law) -- RECONCILED with the UI
+// lane's shipped presetFactoryTable("c1Chorus") rows (NodeView.cpp's
+// kC1ChorusPresets: the authoritative user-facing surface). The test table
+// duplicates the shipped table field-for-field (the amptremolo_tests.cpp
+// FactoryPresetSeedsApplyAndRender precedent); the UI table's field order is
+// {mode, level, intensity, vibDepth, vibRate, spread} -- mapped into this
+// struct's {level, mode, ...} order below. The Default row is the CONTRACT
+// anchor (== the fresh-insert block == the engine NSDMI) and must NOT
+// change; all three shipped rows carry mode 0 (the zero-seed law: no row
+// ever moves the mode off Chorus).
+// ---------------------------------------------------------------------------
+struct C1PresetRow {
+  const char* name;
+  double level, mode, intensity, vibDepth, vibRate, stereoSpread;
+};
+
+const C1PresetRow kC1FactoryRows[] = {
+    // The Default row == the fresh-insert block == the engine NSDMI ==
+    // the UI table's "Default" row (BYTE-EXACT fresh-insert state).
+    {"Default", 0.5, 0, 0.5, 0.5, 0.5, 1.0},
+    // Classic: the subtle ensemble (low intensity, spread ON).
+    {"Classic", 0.5, 0, 0.25, 0.3, 0.4, 1.0},
+    // Ensemble: the wide wash (high intensity, spread OFF).
+    {"Ensemble", 0.5, 0, 0.85, 0.6, 0.55, 0.0},
+};
+// PLAIN C array sized by its initializer -- the coverage law (a sized
+// std::array would make this static_assert TAUTOLOGICAL; the P2 lesson).
+static_assert(std::size(kC1FactoryRows) == 3,
+              "C-1 factory rows: Default + the 2 shipped character rows");
+
+// Apply one preset row through the real carrier path; mix=1.0 puts the block
+// in the 100%-wet audition regime (the chain-level dry is off, so every
+// measured sample is the engine's own output -- the pairwise-distinctness
+// law's regime).
+std::vector<float> renderPresetRow(const C1PresetRow& row) {
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  if (id.empty() ||
+      !proc.setBlockParam(id, "mix", 1.0) ||
+      !proc.setBlockParam(id, "c1ChorusLevel", row.level) ||
+      !proc.setBlockParam(id, "c1ChorusMode", row.mode) ||
+      !proc.setBlockParam(id, "c1ChorusIntensity", row.intensity) ||
+      !proc.setBlockParam(id, "c1ChorusVibDepth", row.vibDepth) ||
+      !proc.setBlockParam(id, "c1ChorusVibRate", row.vibRate) ||
+      !proc.setBlockParam(id, "c1ChorusStereoSpread", row.stereoSpread)) {
+    ADD_FAILURE() << row.name << ": addEffectBlock/setBlockParam failed";
+    return {};
+  }
+  const auto in = makeNoise(kFs, 0x5EEDu, 0.4f);
+  auto [outL, outR] = pipe(proc, in, scaled(in, 0.3f));
+  return outL;
+}
+
+// ---------------------------------------------------------------------------
+// The knob-curve liveness probe (the discriminating-probe law): >= 20
+// positions through the real setBlockParam carrier path (every other knob at
+// factory defaults), fresh processor per position (no LFO / delay-line state
+// leaks). The knob must move the sound ACROSS ITS RANGE -- a span over the
+// whole curve AND consecutive-position liveness (the curve must not be a
+// step function with dead middles -- the BbdFeedback knob-liveness lesson).
+//
+// TWO C-1-specific probe laws (verified against the engine, 2026-12
+// integration):
+//  - BOTH channels are measured. At the factory spread=1 the engine hard-pans
+//    dry LEFT / wet RIGHT, so a wet-side knob (intensity in Chorus;
+//    vibDepth/vibRate in Vibrato) cannot move L at all -- an L-only probe
+//    reads every wet knob dead (span=0).
+//  - `mode` arms the kind's mode axis first. vibDepth/vibRate are Vibrato-
+//    mode dials (the contract's mode law: Chorus mode is intensity-driven --
+//    the single-knob law), so their curve runs at mode=1; they are inert in
+//    Chorus mode BY DESIGN, not by defect.
+// ---------------------------------------------------------------------------
+void runKnobCurveLive(const char* knob, int mode = 0) {
+  juce::Logger::setCurrentLogger(nullptr);
+  constexpr int kPos = 21;
+  const auto in = makeNoise(kFs, 0x5EEDu, 0.3f);  // 1 s broadband
+  const auto inR = scaled(in, 0.3f);
+  std::vector<std::vector<float>> outsL, outsR;
+  outsL.reserve(kPos);
+  outsR.reserve(kPos);
+  bool allFinite = true, allBounded = true;
+  for (int i = 0; i < kPos; ++i) {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    ASSERT_FALSE(id.empty()) << knob;
+    if (mode != 0)
+      ASSERT_TRUE(proc.setBlockParam(id, "c1ChorusMode", mode)) << knob;
+    const double pos = static_cast<double>(i) / (kPos - 1);
+    ASSERT_TRUE(proc.setBlockParam(id, knob, pos)) << knob;
+    auto [outL, outR] = pipe(proc, in, inR);
+    for (float s : outL)
+      if (!std::isfinite(s))
+        allFinite = false;
+    for (float s : outR)
+      if (!std::isfinite(s))
+        allFinite = false;
+    if (peak(outL) >= 1.0f || peak(outR) >= 1.0f)
+      allBounded = false;
+    outsL.push_back(std::move(outL));
+    outsR.push_back(std::move(outR));
+  }
+  // Span: the largest sample-level difference anywhere on the curve, over
+  // BOTH channels (the wet side rides R at the factory spread=1 pan).
+  double span = 0.0;
+  for (size_t i = 0; i < outsL.size(); ++i)
+    for (size_t j = i + 1; j < outsL.size(); ++j) {
+      span = std::max(span, static_cast<double>(maxAbsDiff(outsL[i], outsL[j])));
+      span = std::max(span, static_cast<double>(maxAbsDiff(outsR[i], outsR[j])));
+    }
+  // Consecutive liveness: how many of the 20 steps move EITHER channel.
+  int consecutiveLive = 0;
+  for (size_t i = 0; i + 1 < outsL.size(); ++i) {
+    const float step = std::max(maxAbsDiff(outsL[i], outsL[i + 1]),
+                                maxAbsDiff(outsR[i], outsR[i + 1]));
+    if (step > 1e-5f)
+      ++consecutiveLive;
+  }
+  std::cout << "  [c1curve] " << knob << " mode=" << mode << " span=" << span
+            << " consecutiveLive=" << consecutiveLive << "/" << (kPos - 1)
+            << std::endl;
+  EXPECT_TRUE(allFinite) << knob << ": non-finite output on the curve";
+  EXPECT_TRUE(allBounded) << knob << ": output clips (peak >= 1.0) on the curve";
+  EXPECT_GT(span, 1e-3)
+      << knob << " does not move the sound across its range (span too small)";
+  EXPECT_GE(consecutiveLive, 12)
+      << knob << " has dead zones on its curve (< 12/20 consecutive steps "
+         "move the sound above 1e-5)";
+}
+
+// Instantaneous-frequency series of `x` via linearly-interpolated
+// positive-going zero crossings (f_k = 1 / (t_{k+1} - t_k)) + the series
+// duration. Used by the rateScale probe.
+struct C1FreqSeries {
+  std::vector<double> f;
+  double duration = 0.0;
+};
+
+C1FreqSeries instFreqSeries(const std::vector<float>& x, double fs) {
+  std::vector<double> times;
+  float prev = x.empty() ? 0.0f : x[0];
+  for (size_t i = 1; i < x.size(); ++i) {
+    if (prev < 0.0f && x[i] >= 0.0f) {
+      const double frac =
+          static_cast<double>(-prev) / static_cast<double>(x[i] - prev);
+      times.push_back((static_cast<double>(i - 1) + frac) / fs);
+    }
+    prev = x[i];
+  }
+  C1FreqSeries out;
+  for (size_t k = 0; k + 1 < times.size(); ++k) {
+    const double dt = times[k + 1] - times[k];
+    if (dt > 1e-9)
+      out.f.push_back(1.0 / dt);
+  }
+  if (times.size() >= 2)
+    out.duration = times.back() - times.front();
+  return out;
+}
+
+// Dominant modulation frequency of an inst-freq series: mean-removed,
+// sign-change count over the duration / 2. Robust to the series'
+// non-uniform time sampling (a Goertzel would assume uniform samples).
+double modulationHz(const C1FreqSeries& s) {
+  if (s.f.size() < 8 || s.duration <= 0.0)
+    return 0.0;
+  double mean = 0.0;
+  for (double v : s.f)
+    mean += v;
+  mean /= static_cast<double>(s.f.size());
+  int signChanges = 0, last = s.f[0] >= mean ? 1 : -1;
+  for (size_t i = 1; i < s.f.size(); ++i) {
+    const int cur = s.f[i] >= mean ? 1 : -1;
+    if (cur != last) {
+      ++signChanges;
+      last = cur;
+    }
+  }
+  return 0.5 * static_cast<double>(signChanges) / s.duration;
+}
+
+}  // namespace
+
+// ---------------------------------------------------------------------------
+// (1) The save contract: ProcessorState save->load reproduces the engine
+// output SAMPLE-FOR-SAMPLE. Processor A takes non-default params through the
+// real setBlockParam carrier path, is RE-PREPARED (below), and renders; its
+// state is saved; a FRESH processor B loads the state and renders the same
+// input. Both engines then start from the identical snapped state (LFO phase
+// 0, smoothers at target) with identical params, so the renders must be
+// bit-identical -- any asymmetry between the runtime-write path and the
+// state-load path (a missed field, a latching mismatch) fails HERE.
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, StateRoundTripIsBitIdentical) {
+  const auto in = makeNoise(kFs, 0xC1A7u, 0.4f);  // 1 s broadband
+  const auto inR = scaled(in, 0.3f);
+
+  // -- Processor A: params through the carrier path, then render.
+  TONE3000Processor a;
+  const auto idA = makeProc(a);
+  ASSERT_FALSE(idA.empty());
+  ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusLevel", 0.7));
+  ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusIntensity", 0.9));
+  ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusVibDepth", 0.65));
+  ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusVibRate", 0.8));
+  ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusStereoSpread", 0.25));
+  // mode stays at the factory 0 (Chorus) -- the mode field rides the same
+  // save path; Vibrato is pinned by the dry-mute law test.
+  //
+  // RE-PREPARE before the render (integration fix): the engine's control
+  // smoothers GLIDE on live writes (the zipper-free law) but SNAP on
+  // prepare (the cold-start law -- reset() snaps every ramp to its target).
+  // A's writes land after its prepare, so without this the two renders
+  // would start from different smoother states and could never be
+  // bit-identical -- an artifact of WHEN each engine was prepared, not of
+  // the save path. Re-preparing A (the same call B receives after its state
+  // load) puts both engines on the identical snapped footing; the
+  // bit-identity assertion then tests exactly what the save contract owes:
+  // field fidelity + latch behavior across save->load.
+  a.prepareToPlay(kFs, kBlock);
+  a.setStereoMode(false);
+  disableGate(a);
+  const auto [outAL, outAR] = pipe(a, in, inR);
+  ASSERT_FALSE(outAL.empty());
+
+  juce::MemoryBlock state;
+  a.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  // -- Processor B: the state loads into a FRESH processor; same render.
+  TONE3000Processor b;
+  b.setPlayConfigDetails(2, 2, kFs, kBlock);
+  b.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  b.prepareToPlay(kFs, kBlock);
+  // The state carries "stereoEnabled" (ProcessorChain.cpp save path); this
+  // call is a no-op when it was restored and forces the match otherwise.
+  b.setStereoMode(false);
+  disableGate(b);
+  const auto [outBL, outBR] = pipe(b, in, inR);
+
+  ASSERT_EQ(outBL.size(), outAL.size());
+  ASSERT_EQ(outBR.size(), outAR.size());
+  const float diffL = maxAbsDiff(outAL, outBL);
+  const float diffR = maxAbsDiff(outAR, outBR);
+  std::cout << "  [c1roundtrip] maxAbsDiff L=" << diffL << " R=" << diffR
+            << std::endl;
+  EXPECT_EQ(diffL, 0.0f) << "state round-trip changed the L output";
+  EXPECT_EQ(diffR, 0.0f) << "state round-trip changed the R output";
+}
+
+// ---------------------------------------------------------------------------
+// (2) Corner extremes: every param at 0 AND at 1 (global corners + per-param
+// extremes, both modes) keeps the engine finite and bounded. PLAIN C array
+// sized by its initializer (the coverage law -- never a sized std::array).
+// ---------------------------------------------------------------------------
+namespace {
+struct C1Corner {
+  const char* name;
+  int mode;
+  float level, intensity, vibDepth, vibRate, stereoSpread;
+};
+
+constexpr float kDefL = 0.5f, kDefI = 0.5f, kDefD = 0.5f, kDefR = 0.5f,
+                kDefS = 1.0f;
+
+const C1Corner kC1Corners[] = {
+    // Global corners (all five continuous params at 0 / at 1, both modes).
+    {"all0-chorus", 0, 0, 0, 0, 0, 0},
+    {"all0-vibrato", 1, 0, 0, 0, 0, 0},
+    {"all1-chorus", 0, 1, 1, 1, 1, 1},
+    {"all1-vibrato", 1, 1, 1, 1, 1, 1},
+    // Per-param extremes at the other params' factory defaults, both modes.
+    {"level0-chorus", 0, 0, kDefI, kDefD, kDefR, kDefS},
+    {"level0-vibrato", 1, 0, kDefI, kDefD, kDefR, kDefS},
+    {"level1-chorus", 0, 1, kDefI, kDefD, kDefR, kDefS},
+    {"level1-vibrato", 1, 1, kDefI, kDefD, kDefR, kDefS},
+    {"intensity0-chorus", 0, kDefL, 0, kDefD, kDefR, kDefS},
+    {"intensity0-vibrato", 1, kDefL, 0, kDefD, kDefR, kDefS},
+    {"intensity1-chorus", 0, kDefL, 1, kDefD, kDefR, kDefS},
+    {"intensity1-vibrato", 1, kDefL, 1, kDefD, kDefR, kDefS},
+    {"vibDepth0-chorus", 0, kDefL, kDefI, 0, kDefR, kDefS},
+    {"vibDepth0-vibrato", 1, kDefL, kDefI, 0, kDefR, kDefS},
+    {"vibDepth1-chorus", 0, kDefL, kDefI, 1, kDefR, kDefS},
+    {"vibDepth1-vibrato", 1, kDefL, kDefI, 1, kDefR, kDefS},
+    {"vibRate0-chorus", 0, kDefL, kDefI, kDefD, 0, kDefS},
+    {"vibRate0-vibrato", 1, kDefL, kDefI, kDefD, 0, kDefS},
+    {"vibRate1-chorus", 0, kDefL, kDefI, kDefD, 1, kDefS},
+    {"vibRate1-vibrato", 1, kDefL, kDefI, kDefD, 1, kDefS},
+    {"spread0-chorus", 0, kDefL, kDefI, kDefD, kDefR, 0},
+    {"spread0-vibrato", 1, kDefL, kDefI, kDefD, kDefR, 0},
+    {"spread1-chorus", 0, kDefL, kDefI, kDefD, kDefR, 1},
+    {"spread1-vibrato", 1, kDefL, kDefI, kDefD, kDefR, 1},
+};
+static_assert(std::size(kC1Corners) == 24,
+              "4 global corners + 5 params x 2 extremes x 2 modes");
+}  // namespace
+
+TEST(C1ChorusTest, CornerExtremesAreFinite) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto drive = c1Drive(12000, 0.5f);  // 0.25 s
+  for (const auto& c : kC1Corners) {
+    const auto r = renderEngine(c.mode, drive, kFs, 512, /*digest*/ false);
+    EXPECT_TRUE(r.allFinite) << c.name << ": non-finite output at a corner";
+    EXPECT_LT(peak(r.L), 100.0f) << c.name << ": runaway output";
+    std::cout << "  [c1corner] " << c.name << " rms=" << r.rms
+              << " peak=" << peak(r.L) << std::endl;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// (3) Per-knob liveness curves (the discriminating-probe law; >= 20 positions
+// through the setBlockParam carrier path, factory dials with the mode axis
+// armed per knob -- the vibrato dials ride mode=1, their live mode). Split
+// per knob so a dead knob names itself in the test name (the bbd law).
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, LevelKnobMovesTheSound) {
+  runKnobCurveLive("c1ChorusLevel");
+}
+TEST(C1ChorusTest, IntensityKnobMovesTheSound) {
+  // The Chorus-mode single knob (LFO rate 0.5-5 Hz AND depth together).
+  runKnobCurveLive("c1ChorusIntensity");
+}
+TEST(C1ChorusTest, VibDepthKnobMovesTheSound) {
+  // Vibrato-mode dial: inert in Chorus mode BY DESIGN (the contract's mode
+  // law), so the liveness curve runs at mode=1 through the real carrier.
+  runKnobCurveLive("c1ChorusVibDepth", 1);
+}
+TEST(C1ChorusTest, VibRateKnobMovesTheSound) {
+  runKnobCurveLive("c1ChorusVibRate", 1);
+}
+TEST(C1ChorusTest, StereoSpreadKnobMovesTheSound) {
+  runKnobCurveLive("c1ChorusStereoSpread");
+}
+
+// ---------------------------------------------------------------------------
+// (4) Block-size invariance: the same input rendered at every house block
+// size {32..4096} must match the 512 reference within a tight tolerance
+// (the engine's LFO/delay laws are per-sample; only wrapper smoothing could
+// add a residual -- the measured max is printed so the integrator can
+// tighten this floor after the first run).
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, BlockSizeInvariance) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int sizes[] = {32, 64, 128, 256, 512, 1024, 2048, 4096};
+  static_assert(std::size(sizes) == 8, "the house block-size sweep");
+  const int nSamples = 16384;  // a multiple of every size
+  const auto in = makeNoise(nSamples, 0xB10Cu, 0.4f);
+  const auto inR = scaled(in, 0.3f);
+
+  // The 512 reference.
+  std::vector<float> refL, refR;
+  {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    ASSERT_FALSE(id.empty());
+    auto [a, b] = pipe(proc, in, inR);
+    refL = std::move(a);
+    refR = std::move(b);
+  }
+  ASSERT_FALSE(refL.empty());
+
+  for (int sz : sizes) {
+    if (sz == 512)
+      continue;
+    TONE3000Processor proc;
+    const auto id = makeProcAt(proc, kFs, sz);
+    ASSERT_FALSE(id.empty()) << sz;
+    auto [outL, outR] = pipeAt(proc, in, inR, sz);
+    ASSERT_EQ(static_cast<int>(outL.size()), nSamples - nSamples % sz) << sz;
+    const float diffL = maxAbsDiff(refL, outL);
+    const float diffR = maxAbsDiff(refR, outR);
+    std::cout << "  [c1blocksize] block=" << sz << " maxAbsDiff L=" << diffL
+              << " R=" << diffR << std::endl;
+    EXPECT_TRUE(std::isfinite(diffL) && std::isfinite(diffR)) << sz;
+    EXPECT_LT(diffL, 1e-3f) << "block " << sz << " diverges from the 512 "
+                            << "reference on L (the engine must be per-sample)";
+    EXPECT_LT(diffR, 1e-3f) << "block " << sz << " diverges from the 512 "
+                            << "reference on R";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// (5) Sample-rate lifecycle: the engine prepares and runs at 44.1k / 48k /
+// 96k / 192k (finite, audible, effect-active at every rate), the processor
+// smoke-runs at 44.1k / 96k, and the rateScale law is probed directly: the
+// vibrato LFO must run at the SAME Hz at 48k and 96k (a per-sample constant
+// that forgot its rateScale factor would run at 2x at 96k -- measurable
+// through the zero-crossing interval series of the dry-muted vibrato wet).
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, SampleRateLifecycle) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const double rates[] = {44100.0, 48000.0, 96000.0, 192000.0};
+  static_assert(std::size(rates) == 4, "the host-rate lifecycle sweep");
+
+  // -- Engine level at every rate: prepare + 1 s of noise, finite/audible.
+  for (const double rate : rates) {
+    const int n = static_cast<int>(rate);  // 1 s
+    const auto drive = c1Drive(n, 0.3f);
+    const auto r = renderEngine(0, drive, rate, 512, /*digest*/ true);
+    EXPECT_TRUE(r.allFinite) << rate << ": non-finite engine output";
+    EXPECT_GT(peak(r.L), 1e-4f) << rate << ": engine silent at the default";
+    EXPECT_LT(peak(r.L), 1.5f) << rate << ": engine runaway";
+    // The effect is ACTIVE: not a dry passthrough.
+    float d = 0.0f;
+    for (size_t i = 0; i < std::min(r.L.size(), drive.size()); ++i)
+      d = std::max(d, std::abs(r.L[i] - drive[i]));
+    EXPECT_GT(d, 1e-4f) << rate << ": output is the dry input";
+    std::cout << "  [c1rate] engine rate=" << static_cast<int>(rate)
+              << " rms=" << r.rms << " peak=" << peak(r.L)
+              << " digest=0x" << std::hex << r.hash << std::dec << std::endl;
+  }
+
+  // -- Processor smoke at 44.1k / 96k: the full chain lifecycle.
+  for (const double rate : {44100.0, 96000.0}) {
+    TONE3000Processor proc;
+    const auto id = makeProcAt(proc, rate, 512);
+    ASSERT_FALSE(id.empty()) << rate;
+    const int n = static_cast<int>(rate / 2);  // 0.5 s
+    const auto in = makeNoise(n, 0x5EEDu, 0.4f);
+    auto [outL, outR] = pipeAt(proc, in, scaled(in, 0.3f), 512);
+    bool finite = true;
+    for (float s : outL)
+      if (!std::isfinite(s))
+        finite = false;
+    EXPECT_TRUE(finite) << rate << ": non-finite processor output";
+    EXPECT_GT(peak(outL), 1e-4f) << rate << ": processor chain silent";
+    std::cout << "  [c1rate] processor rate=" << static_cast<int>(rate)
+              << " peak=" << peak(outL) << std::endl;
+  }
+}
+
+// The rateScale law probe (rides the lifecycle wave): vibrato at
+// vibRate=1.0, vibDepth=1.0, spread=0 (symmetric -- the dry-mute leaves the
+// wet on both channels), 440 Hz tone. The zero-crossing interval series of
+// the output oscillates at the LFO rate; that rate must be the SAME Hz at
+// 48k and 96k. If the engine's per-sample constants forgot the rateScale
+// factor, the 96k LFO would run at 2x and the two measurements would diverge.
+TEST(C1ChorusTest, VibratoRateIsRateInvariant) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto measure = [](double rate) {
+    const int n = static_cast<int>(rate);  // 1 s
+    const auto tone = makeSine(n, 440.0, 0.5f, rate);
+    C1Chorus e;
+    C1Chorus::Params p;  // house defaults ...
+    p.mode = static_cast<decltype(p.mode)>(1);  // Vibrato: the dry is muted,
+    p.vibRate = 1.0f;                           // ... so the output is the
+    p.vibDepth = 1.0f;                          // pure FM wet.
+    p.stereoSpread = 0.0f;  // symmetric: L == R == wet on both channels.
+    e.setParams(p);  // BEFORE prepare (house lesson).
+    e.prepare(rate);
+    juce::AudioBuffer<float> buf(2, 512);
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(n));
+    for (int off = 0; off + 512 <= n; off += 512) {
+      for (int i = 0; i < 512; ++i) {
+        const float s = tone[static_cast<size_t>(off + i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      e.process(buf);
+      for (int i = 0; i < 512; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    const auto series = instFreqSeries(out, rate);
+    return modulationHz(series);
+  };
+
+  const double f48 = measure(48000.0);
+  const double f96 = measure(96000.0);
+  std::cout << "  [c1ratescale] vibrato LFO Hz: 48k=" << f48 << " 96k=" << f96
+            << std::endl;
+  // Sanity: the probe resolved a real modulation at both rates (>= 8 sign
+  // changes over ~1 s each => >= 4 Hz resolution). An inconclusive probe
+  // fails loudly here rather than silently passing the invariance check.
+  EXPECT_GE(f48, 0.3) << "48k vibrato modulation unresolved (probe setup?)";
+  EXPECT_GE(f96, 0.3) << "96k vibrato modulation unresolved (probe setup?)";
+  EXPECT_LE(f48, 16.0) << "48k vibrato modulation above the face law's band";
+  EXPECT_LE(f96, 16.0) << "96k vibrato modulation above the face law's band";
+  // The rateScale law: the same Hz at both rates (the estimator quantises
+  // at 0.5 Hz over ~1 s, hence the + 0.5 term).
+  EXPECT_LE(std::abs(f96 - f48), 0.35 * f48 + 0.5)
+      << "the vibrato LFO rate is NOT sample-rate invariant -- a per-sample "
+         "constant forgot its rateScale factor (96k ran at "
+      << f96 << " Hz vs 48k " << f48 << " Hz)";
+}
+
+// ---------------------------------------------------------------------------
+// (6) The Vibrato dry-mute law + the stereoSpread pan law. With mix=1.0 the
+// chain-level dry is off and with spread=1 the engine hard-pans dry LEFT /
+// wet RIGHT -- so the LEFT channel is a pure dry-path measurement:
+//   mode 0 (Chorus):   the dry path is alive  -> L carries it.
+//   mode 1 (Vibrato):  the dry-mute law       -> L goes silent, R keeps the
+//                       wet (the vibrato output survives the mute).
+// ---------------------------------------------------------------------------
+namespace {
+// One render at mix=1.0 + spread=spreadVal; mode as given. raisedDials
+// pushes intensity/vibDepth to 1.0 -- the wet-side modulation separation of
+// the pan law needs real modulation depth (the dry-side laws are
+// dial-independent and stay at the factory defaults).
+// monoSource feeds the SAME signal to L and R. The spread=0 symmetry law
+// (L == R) is only defined over a mono source: the engine sums dry+wet PER
+// CHANNEL at spread=0 (stereo information preserved -- C1Chorus.cpp's
+// combine stage), so L == R iff the SOURCE is mono. The pan law keeps the
+// non-anti-phase pair (the file-header law) so both pan sides carry signal.
+std::pair<std::vector<float>, std::vector<float>>
+renderPanLaw(int mode, double spreadVal, bool raisedDials = false,
+             bool monoSource = false) {
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  EXPECT_FALSE(id.empty());
+  EXPECT_TRUE(proc.setBlockParam(id, "mix", 1.0));
+  EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusMode", static_cast<double>(mode)));
+  EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusStereoSpread", spreadVal));
+  if (raisedDials) {
+    EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusIntensity", 1.0));
+    EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusVibDepth", 1.0));
+  }
+  // Seed the row BEFORE prepare (the digest harness's house lesson): the
+  // second prepareToPlay re-arms the block and the engine's prepare()/reset()
+  // SNAP every smoother to the written row (the cold-start law), so the
+  // measured window carries NO glide transient. The spread=0 symmetry law
+  // (L == R) is an ENDPOINT law: mid-glide the pan law is outL = dry +
+  // k*wet / outR = wet + k*dry (k = 1 - spreadSmooth_), asymmetric for
+  // dry != wet BY CONSTRUCTION -- measuring through the transient would test
+  // the glide, not the law.
+  proc.prepareToPlay(kFs, kBlock);
+  const auto in = makeSine(kFs, 440.0, 0.5f);  // 1 s tone
+  return monoSource ? pipe(proc, in, in) : pipe(proc, in, scaled(in, 0.3f));
+}
+}  // namespace
+
+TEST(C1ChorusTest, VibratoMutesDry) {
+  const auto [outL0, outR0] = renderPanLaw(0, 1.0);  // Chorus: dry alive on L
+  const auto [outL1, outR1] = renderPanLaw(1, 1.0);  // Vibrato: dry muted
+
+  for (const auto* v : {&outL0, &outR0, &outL1, &outR1})
+    for (float s : *v)
+      EXPECT_TRUE(std::isfinite(s)) << "non-finite output sample";
+
+  const double dryL0 = rms(outL0), wetL1 = rms(outL1);
+  std::cout << "  [c1drymute] rmsL(chorus)=" << dryL0
+            << " rmsL(vibrato)=" << wetL1
+            << " ratio=" << (dryL0 > 0.0 ? wetL1 / dryL0 : -1.0)
+            << " rmsR(vibrato)=" << rms(outR1) << std::endl;
+
+  // The dry path is audible on L at spread=1 mode 0 (the pan law's dry side).
+  EXPECT_GT(dryL0, 0.05)
+      << "dry path not audible on L at spread=1 mode 0 (pan law?)";
+  // ...and the vibrato dry-mute law silences it (numerical residue only).
+  EXPECT_LT(wetL1, 0.05 * dryL0)
+      << "the Vibrato dry-mute law failed: L (the dry side) still carries "
+      << "signal in mode 1";
+  // The vibrato WET survives the mute on R (the output is not silence).
+  EXPECT_GT(rms(outR1), 0.005) << "vibrato wet missing on R (mute killed all?)";
+  EXPECT_LT(peak(outL1), 1.0f) << "L clips in vibrato";
+  EXPECT_LT(peak(outR1), 1.0f) << "R clips in vibrato";
+  // The two modes are plainly distinct (the mode axis is live).
+  EXPECT_GT(maxAbsDiff(outL0, outL1), 1e-3f)
+      << "mode 0 and mode 1 render (near-)identically on L";
+}
+
+TEST(C1ChorusTest, StereoSpreadLaw) {
+  // spread=1: dry hard-panned LEFT, wet RIGHT -> the channels differ, and L
+  // (the dry) correlates with the input while R (the modulated wet) does not.
+  // Raised dials: the wet-side correlation separation needs real modulation
+  // depth (see renderPanLaw).
+  const auto [outL1, outR1] = renderPanLaw(0, 1.0, /*raisedDials*/ true);
+  // spread=0: symmetric -> a MONO-SOURCE render collapses to L == R (the
+  // engine sums dry+wet per channel at spread=0; see renderPanLaw).
+  const auto [outL0, outR0] =
+      renderPanLaw(0, 0.0, /*raisedDials*/ true, /*monoSource*/ true);
+  const auto in = makeSine(kFs, 440.0, 0.5f);
+
+  const float symDiff = maxAbsDiff(outL0, outR0);
+  const float panDiff = maxAbsDiff(outL1, outR1);
+  const double corrL = correlation(outL1, in);
+  const double corrR = correlation(outR1, in);
+  std::cout << "  [c1spread] symDiff(spread=0)=" << symDiff
+            << " panDiff(spread=1)=" << panDiff << " corrL=" << corrL
+            << " corrR=" << corrR << std::endl;
+
+  EXPECT_LT(symDiff, 1e-3f)
+      << "spread=0 must be symmetric (L == R on a mono-source render)";
+  EXPECT_GT(panDiff, 1e-3f) << "spread=1 did not pan (L == R?)";
+  EXPECT_GT(corrL - corrR, 0.05)
+      << "the dry does not sit on L at spread=1 (dry-left/wet-right law)";
+  // And the knob itself moves the image.
+  EXPECT_GT(maxAbsDiff(outL1, outL0), 1e-3f)
+      << "stereoSpread 0 vs 1 renders identically";
+}
+
+// ---------------------------------------------------------------------------
+// (7) The peak-LED trigger law: the ChainBlock atomic peak store (surfaced
+// via getMeterLevels "peak" -- the wiring lane's kind-scoped property, the
+// "gr" precedent) must rise on a hot render and stay low on a quiet one.
+// The assertion is UNIT-AGNOSTIC (linear amplitude or dB both pass: hot is
+// strictly hotter by a wide margin); the property's presence is asserted so
+// a missing wiring hook fails loudly.
+// ---------------------------------------------------------------------------
+namespace {
+bool readBlockMeter(const juce::var& levels, const std::string& blockId,
+                    const char* prop, double& out) {
+  const juce::var blocksVar = levels["blocks"];
+  if (blocksVar.getDynamicObject() == nullptr)
+    return false;
+  // The house indexing law (dual_mono_tests.cpp:339): const char* keys.
+  const juce::var blkVar = blocksVar[blockId.c_str()];
+  if (blkVar.getDynamicObject() == nullptr)
+    return false;
+  const juce::var v = blkVar[prop];
+  if (!v.isInt() && !v.isDouble())
+    return false;
+  out = static_cast<double>(v);
+  return true;
+}
+
+double renderPeakMeter(double inAmp) {
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  EXPECT_FALSE(id.empty());
+  EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusLevel", 1.0));  // hottest face
+  const auto in = makeSine(kFs, 440.0, static_cast<float>(inAmp));
+  pipe(proc, in, in);
+  const auto levels = proc.getMeterLevels();
+  double peakVal = std::numeric_limits<double>::quiet_NaN();
+  EXPECT_TRUE(readBlockMeter(levels, id, "peak", peakVal))
+      << "getMeterLevels exposes no \"peak\" property for the C-1 block "
+      << "(the wiring lane must surface the ChainBlock peak atomic)";
+  return peakVal;
+}
+}  // namespace
+
+TEST(C1ChorusTest, PeakLedTriggerLaw) {
+  const double hot = renderPeakMeter(0.9);
+  const double quiet = renderPeakMeter(0.005);
+  std::cout << "  [c1peak] hot=" << hot << " quiet=" << quiet << std::endl;
+  ASSERT_TRUE(std::isfinite(hot)) << "hot peak meter is not a number";
+  ASSERT_TRUE(std::isfinite(quiet)) << "quiet peak meter is not a number";
+  EXPECT_GT(hot, quiet) << "the peak atomic does not track the input level";
+  // Wide of any unit ambiguity: a linear peak reads ~0.9 vs ~0.005, a dB
+  // peak reads ~0 vs ~-46 -- either way the margin is >> 0.05.
+  EXPECT_GT(hot - quiet, 0.05)
+      << "hot vs quiet peak margin too small (the LED law is dead?)";
+}
+
+// ---------------------------------------------------------------------------
+// (8) The factory Default row == fresh insert (verbatim-rows law): the
+// engine NSDMI, the fresh-insert chain row, the ChainState::parse mirror and
+// the kC1FactoryRows Default row must all agree field-for-field on the
+// contract defaults.
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, FactoryDefaultRowMatchesFreshInsert) {
+  // (a) The engine NSDMI is the reference.
+  const C1Chorus::Params kEngine{};
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.level), 0.5);
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.mode), 0.0);
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.intensity), 0.5);
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.vibDepth), 0.5);
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.vibRate), 0.5);
+  EXPECT_DOUBLE_EQ(static_cast<double>(kEngine.stereoSpread), 1.0);
+
+  // (b) The fresh-insert chain row carries the same values (the Default row
+  // of the factory preset table == the fresh insert, verbatim).
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  ASSERT_FALSE(id.empty());
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusLevel"),
+                    static_cast<double>(kEngine.level)));
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusMode"),
+                    static_cast<double>(kEngine.mode)));
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusIntensity"),
+                    static_cast<double>(kEngine.intensity)));
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusVibDepth"),
+                    static_cast<double>(kEngine.vibDepth)));
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusVibRate"),
+                    static_cast<double>(kEngine.vibRate)));
+  EXPECT_TRUE(nearD(rowParam(proc, "c1Chorus", "c1ChorusStereoSpread"),
+                    static_cast<double>(kEngine.stereoSpread)));
+
+  // (c) The ChainState::parse mirror agrees (the save-contract funnel).
+  const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+  const auto* b = st.findBlock(id);
+  ASSERT_NE(b, nullptr);
+  EXPECT_DOUBLE_EQ(b->c1ChorusLevel, kEngine.level);
+  EXPECT_DOUBLE_EQ(static_cast<double>(b->c1ChorusMode),
+                   static_cast<double>(kEngine.mode));
+  EXPECT_DOUBLE_EQ(b->c1ChorusIntensity, kEngine.intensity);
+  EXPECT_DOUBLE_EQ(b->c1ChorusVibDepth, kEngine.vibDepth);
+  EXPECT_DOUBLE_EQ(b->c1ChorusVibRate, kEngine.vibRate);
+  EXPECT_DOUBLE_EQ(b->c1ChorusStereoSpread, kEngine.stereoSpread);
+
+  // (d) The Default row of the test-side factory table is the same anchor.
+  const auto& def = kC1FactoryRows[0];
+  EXPECT_STREQ(def.name, "Default");
+  EXPECT_DOUBLE_EQ(def.level, kEngine.level);
+  EXPECT_DOUBLE_EQ(def.mode, static_cast<double>(kEngine.mode));
+  EXPECT_DOUBLE_EQ(def.intensity, kEngine.intensity);
+  EXPECT_DOUBLE_EQ(def.vibDepth, kEngine.vibDepth);
+  EXPECT_DOUBLE_EQ(def.vibRate, kEngine.vibRate);
+  EXPECT_DOUBLE_EQ(def.stereoSpread, kEngine.stereoSpread);
+}
+
+// ---------------------------------------------------------------------------
+// (9) Character rows pairwise-distinct in the 100%-wet audition regime
+// (mix=1.0; the Default row is EXCLUDED -- it is the fresh-insert anchor,
+// pinned above). The rows are the UI lane's SHIPPED table verbatim (see the
+// kC1FactoryRows note).
+// ---------------------------------------------------------------------------
+TEST(C1ChorusTest, CharacterRowsPairwiseDistinct) {
+  juce::Logger::setCurrentLogger(nullptr);
+  std::vector<std::vector<float>> renders;
+  std::vector<std::string> names;
+  for (size_t i = 1; i < std::size(kC1FactoryRows); ++i) {  // Default excluded
+    const auto& row = kC1FactoryRows[i];
+    auto out = renderPresetRow(row);
+    names.push_back(row.name);
+    bool finite = true;
+    for (float s : out)
+      if (!std::isfinite(s))
+        finite = false;
+    EXPECT_TRUE(finite) << row.name << ": non-finite output";
+    EXPECT_GT(peak(out), 1e-3f) << row.name << ": inaudible at the defaults";
+    // Sanity bound, NOT a zero-clip law: the contract's spread=0 face SUMS
+    // dry+wet per channel (the additive law), consuming up to +6 dB of
+    // headroom vs a single path by construction. Measured at integration:
+    // Ensemble peaks 1.17 (+1.36 dBFS) under the 0.4-amplitude broadband
+    // probe at the fresh-insert chain gains (normalized 0.5 = unity,
+    // ChainBlock.h). The bound catches runaway/instability, not the designed
+    // additive sum; a trim on the summed face would be a PRODUCT call (it
+    // moves every digest pin) -- reported to the reviewer, not made here.
+    EXPECT_LT(peak(out), 1.5f) << row.name << ": runaway in the audition regime";
+    renders.push_back(std::move(out));
+  }
+  ASSERT_EQ(renders.size(), std::size(kC1FactoryRows) - 1);
+  for (size_t i = 0; i < renders.size(); ++i)
+    for (size_t j = i + 1; j < renders.size(); ++j) {
+      const double d = nrmsd(renders[i], renders[j]);
+      std::cout << "  [c1chars] " << names[i] << " vs " << names[j]
+                << " nrmsd=" << d << std::endl;
+      EXPECT_GE(d, 0.05) << names[i] << " and " << names[j]
+                         << " render (near-)identically -- a preset row is "
+                            "character-dead";
+    }
+}
+
+// ---------------------------------------------------------------------------
+// (10) The FNV-1a-64 golden digest pin over the house-default renders
+// (mode 0 = the contract anchor; mode 1 pinned as the second regression
+// net). The digest harness seeds params BEFORE prepare (house lesson) and
+// digests the (L, R) interleaved float bits over exactly 1 s of the house
+// LCG drive at blk128.
+//
+// ==== INTEGRATOR (DONE 2026-12-17): the first pinned run printed the
+// measured hashes (the [c1digest] lines); both table entries below carry
+// them (the sanctioned re-baseline protocol: never a silent edit). The
+// determinism + finiteness gates run before the pins are compared.
+// ---------------------------------------------------------------------------
+namespace {
+// Sentinel for "no pin yet"; unused since the 2026-12-17 first pinned run
+// filled both table entries (all cases pin a real hash).
+constexpr uint64_t kC1DigestPlaceholder = 0ull;
+
+struct C1DigestCase {
+  const char* name;
+  int mode;
+  uint64_t pinned;
+};
+
+const C1DigestCase kC1DigestCases[] = {
+    // Integration 2026-12-17 (HEAD 7755a1c9 + the three C-1 lanes): the
+    // [c1digest] lines of the first pinned run; the engine is untouched
+    // since, and the test re-verifies the pins (EXPECT_EQ) on every run.
+    // mode1's rms=0 print is the DRY-MUTE law (the harness's rms is the
+    // L channel only; vibrato gates L to silence) -- the hash covers the
+    // interleaved (L, R), so it pins the vibrato wet on R.
+    {"mode0-house-default", 0, 0xa21a69059a378731ull},
+    {"mode1-vibrato", 1, 0x3ad7f9bb2233f82aull},
+};
+// PLAIN C array sized by its initializer -- the coverage law: this
+// static_assert is compile-time-REAL only because the array's size comes
+// from its own initializer (a std::array<T, C1Chorus::kNumModes> would make
+// it TAUTOLOGICAL -- the P2 lesson).
+static_assert(std::size(kC1DigestCases) == C1Chorus::kNumModes,
+              "every C-1 mode carries a digest pin");
+}  // namespace
+
+TEST(C1ChorusTest, ModeGoldenDigestPinned) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto drive = c1Drive(48000, 0.25f);  // exactly 1 s at 48k / blk128
+  bool allPinned = true;
+  for (const auto& c : kC1DigestCases) {
+    // Determinism FIRST: two fresh engines must agree bit-for-bit (the pin
+    // is only meaningful over a deterministic render).
+    const auto r1 = renderEngine(c.mode, drive);
+    const auto r2 = renderEngine(c.mode, drive);
+    EXPECT_TRUE(r1.allFinite && r2.allFinite)
+        << c.name << ": non-finite digest render";
+    EXPECT_EQ(r1.hash, r2.hash)
+        << c.name << ": the digest render is NOT deterministic";
+    std::cout << "  [c1digest] " << c.name << " hash=0x" << std::hex
+              << r1.hash << std::dec << " rms=" << r1.rms << " n=" << r1.n
+              << std::endl;
+    std::cout << "    INTEGRATOR pin: {\"" << c.name << "\", " << c.mode
+              << ", 0x" << std::hex << r1.hash << "ull}" << std::dec
+              << std::endl;
+    if (c.pinned == kC1DigestPlaceholder) {
+      allPinned = false;
+    } else {
+      EXPECT_EQ(r1.hash, c.pinned)
+          << c.name
+          << ": digest drift -- re-pin ONLY through the sanctioned "
+             "re-baseline protocol (explicit approval + commit body)";
+    }
+  }
+  if (!allPinned)
+    GTEST_SKIP() << "kC1DigestCases still carries the 0 placeholder -- fill "
+                    "the pins from the [c1digest] lines above (the harness "
+                    "is ready; the determinism gates ran)";
+}

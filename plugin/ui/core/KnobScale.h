@@ -2164,6 +2164,28 @@ inline const KnobScale& bbdWave() {
   }();
   return s;
 }
+// C-1 Chorus Vibrato Rate face: STORES the engine's 0..1 normalised fraction
+// (the engine maps it to 0.5..8 Hz internally, C1Chorus.h), DISPLAYS the rate
+// in Hz (Hz = 0.5 + n*7.5, one decimal). The storage pair stays identity 0..1
+// so a resync never snaps (the bbdDelayTimeMs pattern).
+inline const KnobScale& c1VibRateHz() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return 0.5 + juce::jlimit(0.0, 1.0, n) * 7.5; };
+    c.fromDisplay = [](double d) { return (juce::jlimit(0.5, 8.0, d) - 0.5) / 7.5; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) {
+      return juce::String(0.5 + juce::jlimit(0.0, 1.0, n) * 7.5, 1) + " Hz";
+    };
+    c.editText = [](double n) {
+      return juce::String(0.5 + juce::jlimit(0.0, 1.0, n) * 7.5, 1);
+    };
+    return c;
+  }();
+  return s;
+}
+
 // Tape Echo Age face: 3 detents (New / Used / Old) stored as the 0/1/2 int
 // the engine reads (the 0..2 scale the other knobs don't have); the knob
 // clicks between the three and the readout says the name.

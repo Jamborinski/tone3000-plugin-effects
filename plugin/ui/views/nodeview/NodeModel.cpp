@@ -48,6 +48,10 @@ const Kind kKindAutoWah = {juce::Colour(240, 178, 46), nodeKindGlyph("autowah"),
 // teal/cyan (46,196,182): the BBD node must read as June's sibling, not a
 // separate colour family.
 const Kind kKindBbdChorus = {kKindJuneChorus.colour, nodeKindGlyph("bbdChorus"), "BBD Chorus"};
+// C-1 Chorus: the modulation family blue -- the SAME border colour as June
+// Chorus (kKindJuneChorus.colour, referenced so the chorus siblings can never
+// drift), with its own detuned-ensemble glyph.
+const Kind kKindC1Chorus = {kKindJuneChorus.colour, nodeKindGlyph("c1Chorus"), "C-1 Chorus"};
 // Rack Delay: the 80s studio rack delay. The delay family's teal (same as
 // delay/bbdDelay/tapeEcho); the dedicated kRackDelay rack-slab art tells it
 // apart.
@@ -111,6 +115,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "phaser") return kKindPhaser;
   if (effectKind == "autowah") return kKindAutoWah;
   if (effectKind == "bbdChorus") return kKindBbdChorus;
+  if (effectKind == "c1Chorus") return kKindC1Chorus;
   if (effectKind == "rackDelay") return kKindRackDelay;
   if (effectKind == "overdrive") return kKindOverdrive;
   if (effectKind == "imperator") return kKindImperator;

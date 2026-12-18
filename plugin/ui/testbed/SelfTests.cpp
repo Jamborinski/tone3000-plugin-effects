@@ -1387,7 +1387,7 @@ struct DragScrollerTests : juce::UnitTest {
       expect(items[0].label == "Paste");
       const juce::String expectedCats[7] = {"Utility", "Delays", "Reverb", "Modulation",
                                             "Dynamics", "Drive", "Amp"};
-      const juce::String expectedLeaves[7][10] = {
+      const juce::String expectedLeaves[7][11] = {
           {"Wave", "Volume"},
           {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
           {"Reverb", "Spring Reverb", "Ocean Reverb", "Convolver", "Retro Reverb",
@@ -1396,11 +1396,11 @@ struct DragScrollerTests : juce::UnitTest {
           // addLeafLabel fall-through (AddTile.cpp: tapeEcho/rackDelay/
           // juneChorus/bbdChorus have no case and hit the final
           // `return "Cabinet";`) -- pinned as-is, not a typo here.
-          {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "Studio Chorus",
-           "Uni-Mod", "Vibrato", "Phaser", "Auto Wah"},
+          {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "C-1 Chorus",
+           "Studio Chorus", "Uni-Mod", "Vibrato", "Phaser", "Auto Wah"},
           {"Compressor", "FET Compressor", "Studio Compressor"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 10, 3, 4, 2};  // Modulation 9->10 (autowah)
+      const int expectedCount[7] = {2, 5, 7, 11, 3, 4, 2};  // Modulation 10->11 (c1Chorus)
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1424,7 +1424,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 33);  // OLD pin was 32 (pre-autowah)
+      expect(total == 34);  // OLD pin was 33 (pre-c1Chorus)
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1434,7 +1434,7 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 33 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 34 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
       // the gallery's AddTile menu: seven categories, 33 leaves (32 until
@@ -1465,7 +1465,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 33);  // OLD pin was 32 (pre-autowah)
+      expect(total == 34);  // OLD pin was 33 (pre-c1Chorus)
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)
@@ -2520,6 +2520,15 @@ struct ReadoutTests : juce::UnitTest {
     expectEquals(bbdPs.size(), (size_t)11);
     expectEquals(bbdPs[0].param, juce::String("bbdChorusDelay"));
     expectEquals(bbdPs[10].param, juce::String("bbdChorusWave"));
+
+    beginTest("paramsFor: the c1Chorus face is the 5 control knobs in order (no face Mix)");
+    ChainItem c1;
+    c1.effectKind = "c1Chorus";
+    auto c1Ps = paramsFor(c1, false);
+    expectEquals(c1Ps.size(), (size_t)5);
+    expectEquals(c1Ps[0].param, juce::String("c1ChorusLevel"));
+    expectEquals(c1Ps[3].param, juce::String("c1ChorusVibRate"));
+    expectEquals(c1Ps[4].param, juce::String("c1ChorusStereoSpread"));
 
     beginTest("paramsFor: the imperator/timotheos faces carry the 4 pot knobs -- the selects ride the strips");
     // The Clip (Open|Soft|Hard) + Supply (9V|12V|18V) selects ride the tile
@@ -6071,6 +6080,47 @@ struct GalleryViewTests : juce::UnitTest {
                "the bbdChorus preset bar must sit clear of the Clean toggle "
                "(the +44+6 header shift), got bar x=" + juce::String(bar.preset->getX())
                    + " vs Clean right=" + juce::String(clean->getRight()));
+    }
+    {
+      beginTest("the c1Chorus strip reveals the preset bar with the Spread toggle (C1ChorusStripShowsPresetBar)");
+      // The c1Chorus branch carries its OWN reveal (the bbdChorus pattern):
+      // the bar shows, the Stereo Spread toggle is visible + laid out (its
+      // header-slot layout branch is the first placement -- the bbdChorus
+      // stale-bounds lesson), and the bar sits clear of it (the +76+6 shift).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string c1Id = svc.chain.addEffect("c1Chorus", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!c1Id.empty(), "c1Chorus addEffect returned no id");
+      if (c1Id.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* c1Cell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("C-1 Chorus")) c1Cell = ch;
+      expect(c1Cell != nullptr, "no C-1 Chorus cell in the node grid");
+      if (c1Cell == nullptr) return;
+      drive::click(live.root(), *c1Cell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the c1Chorus strip must show the Presets button (its own reveal branch)");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the c1Chorus strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the c1Chorus strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the c1Chorus strip must show the Delete button");
+      auto* spread = findButtonByHelpPrefix(*node, "Spread: ");
+      expect(spread != nullptr && spread->isVisible() && spread->getWidth() > 0,
+             "the c1Chorus Stereo Spread toggle must be visible + laid out");
+      if (spread != nullptr && bar.preset != nullptr)
+        expect(bar.preset->getX() >= spread->getRight(),
+               "the c1Chorus preset bar must sit clear of the Spread toggle "
+               "(the +76+6 header shift), got bar x=" + juce::String(bar.preset->getX())
+                   + " vs Spread right=" + juce::String(spread->getRight()));
     }
     {
       beginTest("the vibrato strip reveals the preset bar (VibratoStripShowsPresetBar)");

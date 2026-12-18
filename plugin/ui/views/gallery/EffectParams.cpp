@@ -398,6 +398,30 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::bbdWave(), "bbdChorusWave", "Wave", b.bbdChorusWave,
          help::Key::bbdChorusWave},
     };
+  if (k == "c1Chorus")
+    return {
+        // C-1 Chorus (see C1Chorus.h): a classic 512-stage BBD chorus
+        // ensemble -- level / intensity / vibrato depth / vibrato rate (the
+        // 0.5..8 Hz face) + the Stereo Spread on-off detent. All stored
+        // 0..1; the engine maps to real units. The shared rail mix_ is the
+        // blend, so the block Mix is NOT a face knob (the bbdChorus pattern).
+        // Stereo Spread ALSO rides the node strip's tapA header toggle; the
+        // strip's knob grid excludes it (c1ChorusStripSpecs -- no dual
+        // control, the studioComp HQ exclusion pattern).
+        // Order MUST match EffectTile.cpp's knobAt(i)->setBounds position map
+        // (the bbdChorus :371-377 comment law): 0 Level, 1 Intensity,
+        // 2 Vib Depth, 3 Vib Rate, 4 Stereo Spread.
+        {&scales::fraction01(), "c1ChorusLevel", "Level", b.c1ChorusLevel,
+         help::Key::c1ChorusLevel},
+        {&scales::fraction01(), "c1ChorusIntensity", "Intensity",
+         b.c1ChorusIntensity, help::Key::c1ChorusIntensity},
+        {&scales::fraction01(), "c1ChorusVibDepth", "Vib Depth",
+         b.c1ChorusVibDepth, help::Key::c1ChorusVibDepth},
+        {&scales::c1VibRateHz(), "c1ChorusVibRate", "Vib Rate",
+         b.c1ChorusVibRate, help::Key::c1ChorusVibRate},
+        {&scales::onOff(), "c1ChorusStereoSpread", "Spread",
+         b.c1ChorusStereoSpread, help::Key::c1ChorusStereoSpread},
+    };
   if (k == "rackDelay")
     return {
         // 80s studio rack delay (see RackDelay.h): a single continuous 20-400

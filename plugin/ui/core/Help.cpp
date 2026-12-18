@@ -521,6 +521,15 @@ std::map<Key, String> buildTable() {
   t[Key::bbdChorusWidth] = knobDesktop("Width", "the stereo width of the chorus return: an M/S side-gain on the wet. 0 is a mono fold (left = right), 0.5 is the stock width, 1 extends the side signal past unity for a wider image. The dry is untouched.");
   t[Key::bbdChorusClarity] = knobDesktop("Clarity", "the grain-cleanup filter on the chorus return: a 24 dB/oct low-pass that closes from 24 kHz (full BBD grain) down to 6 kHz (clean). The BBD's sample-and-hold hiss lives up high, so this tames the static without touching the delay or the modulation. 0 = the raw lo-fi BBD, 1 = smoothed.");
   t[Key::bbdChorusClean] = knobDesktop("Clean", "a gain-stage toggle for a cleaner BBD: it pulls the level down into the grain stage (the sample-and-hold + the cubic shaper, both level-dependent) so they produce less grit, then makes the gain back up after, so the output level is preserved. The BBD character (the delay, the modulation, the tone) stays; only the grit drops. Off = the full lo-fi BBD, On = cleaner at the same level.");
+  // C-1 Chorus (the classic 512-stage BBD chorus ensemble)
+  t[Key::addEffectC1Chorus] =
+      U("Add C-1 Chorus: insert a classic BBD chorus ensemble in this slot. It models a 512-stage bucket-brigade chorus -- a modulated delay ensemble with analog preamp saturation, a Chorus/Vibrato mode switch, and an L/R stereo-spread control.");
+  t[Key::effectC1Chorus] = U("C-1 Chorus setting: adjust the value for this classic BBD chorus block.");
+  t[Key::c1ChorusLevel] = knobDesktop("Level", "the level of the chorus return that the block blends against the dry signal (the block Mix owns the overall blend; this trims the ensemble itself). 0.5 is the reference level.");
+  t[Key::c1ChorusIntensity] = knobDesktop("Intensity", "how deeply the ensemble modulates: 0 = a barely-there shimmer, higher = the wide, swelly pitch movement the classic BBD chorus is known for.");
+  t[Key::c1ChorusVibDepth] = knobDesktop("Vib Depth", "the depth of the Vibrato mode's pitch modulation: 0 = no wobble, higher = a stronger pitch swing. Vibrato-mode-only -- inert while the mode menu is set to Chorus.");
+  t[Key::c1ChorusVibRate] = knobDesktop("Vib Rate", "the rate of the Vibrato mode's pitch modulation: a continuous 0.5-8 Hz. Slow settings read as a gentle vibrato; fast settings as a fast, dedicated wobble. Vibrato-mode-only -- inert while the mode menu is set to Chorus.");
+  t[Key::c1ChorusStereoSpread] = knobDesktop("Spread", "the stereo placement of the chorus return: On decorrelates the ensemble left/right for a wide image; Off folds it to the centre (mono-safe). The dry stays centred either way.");
   // Rack Delay (the 80s studio rack delay)
   t[Key::addEffectRackDelay] =
       U("Add Rack Delay: insert an 80s studio rack delay in this slot. It is a 100% wet single echo with a continuous 20-400 ms time and no feedback -- run it as a send or parallel, not inline.");

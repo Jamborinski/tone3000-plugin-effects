@@ -79,10 +79,11 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   // (right after vibrato -- 2026-12-15, the dedicated phase-shifter wave;
   // OLD pin was 31u), then to 33 when autowah landed in Modulation (right
   // after phaser -- 2026-12-15, the dedicated envelope-filter wave; OLD pin
-  // was 32u). The order IS the menu contract, shared with the
-  // gallery's AddTile menu.
+  // was 32u), then to 34 when c1Chorus landed in Modulation (right after
+  // bbdChorus -- 2026-12-17, the C-1 Chorus wave; OLD pin was 33u). The
+  // order IS the menu contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 33u);
+  ASSERT_EQ(p.size(), 34u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -102,20 +103,21 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[16].toStdString(), "ampTremolo");
   EXPECT_EQ(p[17].toStdString(), "juneChorus");
   EXPECT_EQ(p[18].toStdString(), "bbdChorus");
-  EXPECT_EQ(p[19].toStdString(), "studioChorus");
-  EXPECT_EQ(p[20].toStdString(), "uniMod");
-  EXPECT_EQ(p[21].toStdString(), "vibrato");
-  EXPECT_EQ(p[22].toStdString(), "phaser");
-  EXPECT_EQ(p[23].toStdString(), "autowah");
-  EXPECT_EQ(p[24].toStdString(), "compressor");
-  EXPECT_EQ(p[25].toStdString(), "fetCompressor");
-  EXPECT_EQ(p[26].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[27].toStdString(), "overdrive");
-  EXPECT_EQ(p[28].toStdString(), "imperator");
-  EXPECT_EQ(p[29].toStdString(), "timotheos");
-  EXPECT_EQ(p[30].toStdString(), "echoBoost");
-  EXPECT_EQ(p[31].toStdString(), "namamp");
-  EXPECT_EQ(p[32].toStdString(), "cabinet");
+  EXPECT_EQ(p[19].toStdString(), "c1Chorus");
+  EXPECT_EQ(p[20].toStdString(), "studioChorus");
+  EXPECT_EQ(p[21].toStdString(), "uniMod");
+  EXPECT_EQ(p[22].toStdString(), "vibrato");
+  EXPECT_EQ(p[23].toStdString(), "phaser");
+  EXPECT_EQ(p[24].toStdString(), "autowah");
+  EXPECT_EQ(p[25].toStdString(), "compressor");
+  EXPECT_EQ(p[26].toStdString(), "fetCompressor");
+  EXPECT_EQ(p[27].toStdString(), "studioCompressor");
+  EXPECT_EQ(p[28].toStdString(), "overdrive");
+  EXPECT_EQ(p[29].toStdString(), "imperator");
+  EXPECT_EQ(p[30].toStdString(), "timotheos");
+  EXPECT_EQ(p[31].toStdString(), "echoBoost");
+  EXPECT_EQ(p[32].toStdString(), "namamp");
+  EXPECT_EQ(p[33].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
@@ -130,6 +132,7 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_STREQ(Model::paletteLabel("uniMod"), "Uni-Mod");
   EXPECT_STREQ(Model::paletteLabel("imperator"), "Imperator");
   EXPECT_STREQ(Model::paletteLabel("timotheos"), "Timotheos");
+  EXPECT_STREQ(Model::paletteLabel("c1Chorus"), "C-1 Chorus");
 }
 
 // ---------------------------------------------------------------- lane access

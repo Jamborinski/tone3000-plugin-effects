@@ -44,6 +44,9 @@ juce::String MeterStore::blockOutId(const std::string& blockId, Channel channel)
 juce::String MeterStore::blockGrId(const std::string& blockId) {
   return "block:" + juce::String(blockId) + ":gr";
 }
+juce::String MeterStore::blockPeakId(const std::string& blockId) {
+  return "block:" + juce::String(blockId) + ":peak";
+}
 
 MeterStore::MeterStore(Backend& backend, UiClock& clock) : backend_(backend), clock_(clock) {}
 MeterStore::~MeterStore() { clock_.removeListener(this); }
@@ -95,6 +98,10 @@ void MeterStore::apply(const MeterLevels& m) {
     // fire on it.
     if (b.gr >= 0.0f)
       update(blockGrId(b.id), b.gr, false);
+    // C-1 Chorus output peak (dBFS, -60..0): a LEVEL, so the 0-dB clip latch
+    // stays armed on it; the <-60 sentinel means the payload carried none.
+    if (b.peak > -120.0f)
+      update(blockPeakId(b.id), b.peak);
   }
   applyCpu(m.cpu);
   applyCorrelation(m.correlation);

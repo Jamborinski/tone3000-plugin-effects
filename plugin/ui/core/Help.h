@@ -100,6 +100,11 @@ enum class Key {
   // cutoff rides the input envelope; NOT any other effect's internal filter).
   addEffectAutoWah, effectAutoWah, autowahMode, autowahDirection, autowahSensitivity,
   autowahAttack, autowahRelease, autowahMinFreq, autowahMaxFreq, autowahResonance,
+  // C-1 Chorus (the classic 512-stage BBD chorus ensemble; Chorus/Vibrato
+  // mode wave + the Stereo Spread toggle). Block Mix rides effectMix (the
+  // standard block-level blend, not a c1 key).
+  addEffectC1Chorus, effectC1Chorus, c1ChorusLevel, c1ChorusIntensity,
+  c1ChorusVibDepth, c1ChorusVibRate, c1ChorusStereoSpread,
 };
 
 // The (touch-reworded when applicable) copy for a key.

@@ -41,6 +41,9 @@ public:
   // Not a level: its 0 is silence, never clipping — see MeterStore::update's
   // latchesClip flag.
   static juce::String blockGrId(const std::string& blockId);
+  // C-1 Chorus output peak (dBFS level, -60..0; the peak-side twin of the
+  // blockGrId law -- the GrMeter reads it in its peak scale).
+  static juce::String blockPeakId(const std::string& blockId);
 
   MeterStore(Backend& backend, UiClock& clock);
   ~MeterStore() override;

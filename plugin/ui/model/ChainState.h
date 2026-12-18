@@ -378,6 +378,16 @@ struct ChainItem {
   double bbdChorusClarity = 0.0;   // 0..1 -> wet grain-cleanup LPF 24k..6 kHz exponential (0=full grain, 1=clean); always live, Clean does not override it
   double bbdChorusClean = 1.0;     // 0/1 toggle (default ON, ChainBlock fresh law) -> gain-stage down into the grain stage + make up after + shaper 0 + noise 0 (cleaner); Clarity stays independently live
   int bbdChorusMode = 0;           // 0..BbdChorus::kNumModes-1 (the mode wave; appended LAST -- matches BbdChorus::Params order)
+  // C-1 Chorus (EffectKind::C1Chorus): classic 512-stage BBD chorus ensemble.
+  // All params normalised 0..1; the engine maps to real units (mirrors
+  // ChainBlock.h defaults). The block Mix stays the standard block-level
+  // params.mix -- NOT a c1 field (the bbdChorus pattern: no engine mix param).
+  double c1ChorusLevel = 0.5;        // 0..1 chorus return level
+  double c1ChorusIntensity = 0.5;    // 0..1 modulation intensity
+  double c1ChorusVibDepth = 0.5;     // 0..1 vibrato depth
+  double c1ChorusVibRate = 0.5;      // 0..1 -> 0.5..8 Hz vibrato rate
+  double c1ChorusStereoSpread = 1.0; // 0/1: L/R decorrelated spread (default ON)
+  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (0 Chorus, 1 Vibrato)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high
@@ -790,6 +800,9 @@ struct MeterLevels {
     // Gain-reduction amount in dB (0 = idle, up to 60), Studio Compressor
     // + FET Compressor blocks; < 0 = the payload carried none.
     float gr = -1.0f;
+    // C-1 Chorus output peak in dBFS (-60..0, 0 = full scale); below -60
+    // = the payload carried none (the gr sentinel law, peak-side domain).
+    float peak = -121.0f;
   };
   std::vector<Block> blocks;
   float cpu = 0;

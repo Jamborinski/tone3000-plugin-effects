@@ -609,6 +609,23 @@ const DefaultPin kDefaultPins[] = {
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusLpfFreq; }},
     {EffectKind::BbdChorus, "bbdChorus", "bbdChorusClean", 1.0,
      [](const t3k::ui::ChainItem& it) { return it.bbdChorusClean; }},
+    // C-1 Chorus (C-1 wave): the contract defaults the fresh block must
+    // carry through every mirror (the engine NSDMI is the same anchor --
+    // c1_chorus_tests.cpp FactoryDefaultRowMatchesFreshInsert pins it).
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusLevel", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.c1ChorusLevel; }},
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusMode", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.c1ChorusMode);
+     }},
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusIntensity", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.c1ChorusIntensity; }},
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusVibDepth", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.c1ChorusVibDepth; }},
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusVibRate", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.c1ChorusVibRate; }},
+    {EffectKind::C1Chorus, "c1Chorus", "c1ChorusStereoSpread", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.c1ChorusStereoSpread; }},
     {EffectKind::Cabinet, "cabinet", "cabBlend", 0.5,
      [](const t3k::ui::ChainItem& it) { return it.cabBlend; }},
     {EffectKind::StudioReverb, "studioreverb", "studioReverbSpace", 1.0,

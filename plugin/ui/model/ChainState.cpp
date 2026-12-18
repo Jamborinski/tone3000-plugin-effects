@@ -401,6 +401,16 @@ ChainItem parseItem(const juce::var& v) {
     item.bbdChorusMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(BbdChorus::kNumModes) - 1.0,
         num(v["params"], "bbdChorusMode", 0)));
+    // C-1 Chorus (EffectKind::C1Chorus): the defaults here MUST equal the
+    // ChainBlock.h + C1Chorus.h NSDMI (house rule; the block Mix rides the
+    // standard params.mix path, not a c1 key).
+    item.c1ChorusLevel = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusLevel", 0.5));
+    item.c1ChorusIntensity = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusIntensity", 0.5));
+    item.c1ChorusVibDepth = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusVibDepth", 0.5));
+    item.c1ChorusVibRate = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusVibRate", 0.5));
+    item.c1ChorusStereoSpread = (num(v["params"], "c1ChorusStereoSpread", 1.0) > 0.5) ? 1.0 : 0.0;
+    item.c1ChorusMode = static_cast<int>(juce::jlimit(
+        0.0, 1.0, num(v["params"], "c1ChorusMode", 0)));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.
@@ -894,6 +904,7 @@ MeterLevels MeterLevels::parse(const juce::var& v) {
       b.outLR[0] = b.outLR[1] = b.out;  // a payload without the pair
       pair(prop.value, "outLR", b.outLR);
       b.gr = static_cast<float>(num(prop.value, "gr", -1));
+      b.peak = static_cast<float>(num(prop.value, "peak", -121));
       m.blocks.push_back(std::move(b));
     }
   }

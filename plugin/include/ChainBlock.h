@@ -33,6 +33,7 @@
 #include "effects/echoboost/EchoBoost.h"
 #include "effects/junechorus/JuneChorus.h"
 #include "effects/bbdchorus/BbdChorus.h"
+#include "effects/c1chorus/C1Chorus.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -58,7 +59,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -91,6 +92,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Vibrato) return "vibrato";
   if (kind == EffectKind::Phaser) return "phaser";
   if (kind == EffectKind::AutoWah) return "autowah";
+  if (kind == EffectKind::C1Chorus) return "c1Chorus";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -125,6 +127,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "vibrato") return EffectKind::Vibrato;
   if (s == "phaser") return EffectKind::Phaser;
   if (s == "autowah") return EffectKind::AutoWah;
+  if (s == "c1Chorus") return EffectKind::C1Chorus;
   return EffectKind::Delay;
 }
 
@@ -726,6 +729,12 @@ struct ChainBlock {
   // FetCompressor::process(), read by the UI via getMeterLevels() (the "gr"
   // field of a block's payload). Inert for every other kind.
   std::atomic<float> fetGrMeterDb{0.0f};
+
+  // C-1 Chorus preamp peak-hold (dB, -60 floor) -- the same plumbing as the
+  // GR atomics above: written by the audio thread right after C1Chorus::
+  // process(), read by the UI via getMeterLevels() (the "peak" field of a
+  // block's payload). Inert for every other kind.
+  std::atomic<float> c1ChorusPeakMeterDb{-60.0f};
 
   // Per-block 6-band EQ: on the wet signal after the model by default
   // (before Out Gain and the mix), or between the input gain and the model
@@ -1488,6 +1497,37 @@ struct ChainBlock {
       }
     }
   }
+  // C-1 Chorus (EffectKind::C1Chorus): the 'C-1 Chorus' effect block -- a
+  // classic 512-stage bucket-brigade chorus ensemble (see
+  // effects/c1chorus/C1Chorus.h). All params normalised 0..1; the engine's
+  // setParams() does the real-unit mapping (preamp drive, LFO rate 0.5-5 Hz
+  // (Chorus -- intensity scales rate AND depth together) / 0.5-8 Hz
+  // (Vibrato, the vibRate face), total delay 3-10 ms, stereo spread
+  // dry-left/wet-right).
+  // ORDER MUST MATCH C1Chorus::Params (positional).
+  // NO per-mode trim table: the 2 modes (Chorus/Vibrato) share ONE signal
+  // path, so they are level-parity at the factory dials by construction --
+  // the vibrato dry-mute is the mode's CHARACTER (a dry gate, not a level
+  // imbalance), and the surgical-trim law requires MEASURED entries (this
+  // lane ships no builds), so a 2-mode chorus that is parity-by-construction
+  // carries no trim. Documented per the surgical-trim law.
+  double c1ChorusLevel = 0.5;        // 0..1 -> preamp drive into the asym soft clip
+  double c1ChorusIntensity = 0.5;    // 0..1 -> Chorus single-knob law: LFO rate 0.5..5 Hz AND depth together
+  double c1ChorusVibDepth = 0.5;     // 0..1 -> Vibrato-mode depth (delay-line swing)
+  double c1ChorusVibRate = 0.5;      // 0..1 -> Vibrato-mode LFO rate face 0.5..8 Hz
+  double c1ChorusStereoSpread = 1.0; // 0..1 -> 1 = hard-panned dry-left/wet-right, 0 = summed dry+wet
+  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (Chorus/Vibrato); appended LAST -- matches C1Chorus::Params order
+  C1Chorus::Params c1ChorusParams() const {
+    // ORDER MUST MATCH C1Chorus::Params exactly (positional):
+    // {level, mode, intensity, vibDepth, vibRate, stereoSpread}. The
+    // double->float / int->float narrowing is explicit per field.
+    return {static_cast<float>(c1ChorusLevel),
+            static_cast<float>(c1ChorusMode),
+            static_cast<float>(c1ChorusIntensity),
+            static_cast<float>(c1ChorusVibDepth),
+            static_cast<float>(c1ChorusVibRate),
+            static_cast<float>(c1ChorusStereoSpread)};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -2153,6 +2193,7 @@ struct ChainBlock {
   EchoBoost echoBoost;
   JuneChorus juneChorus;
   BbdChorus bbdChorus;
+  C1Chorus c1Chorus;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;

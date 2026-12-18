@@ -98,6 +98,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorus;  // the dedicated ce-chorus art
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorus;  // the two-voice crossing-waves art
+  if (kind == EffectKind::C1Chorus) return audio_icons::kC1Chorus;  // the detuned-ensemble wave-stack art
   if (kind == EffectKind::UniMod) return audio_icons::kUniMod;  // the console/pedal-face opto modulator art
   if (kind == EffectKind::Vibrato) return audio_icons::kVibrato;  // the sine-wave vibrato art
   if (kind == EffectKind::Phaser) return audio_icons::kPhaser;  // the phase-shifter zigzag art
@@ -149,6 +150,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::Chorus) return audio_icons::kChorusNode;
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art
   if (kind == EffectKind::BbdChorus) return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
+  if (kind == EffectKind::C1Chorus) return audio_icons::kC1ChorusNode;  // the detuned-ensemble wave-stack node art
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == EffectKind::UniMod) return audio_icons::kUniModNode;  // the console/pedal-face opto modulator node art
   if (kind == EffectKind::Vibrato) return audio_icons::kVibratoNode;  // the sine-wave vibrato node art
@@ -208,6 +210,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "phaser") return audio_icons::kPhaserNode;  // the phase-shifter zigzag node art
   if (kind == "autowah") return audio_icons::kAutowahNode;  // the envelope-filter node art
   if (kind == "bbdChorus") return audio_icons::kBbdChorusNode;  // the BBD chorus pedal (2x2 knobs + footswitch plate)
+  if (kind == "c1Chorus") return audio_icons::kC1ChorusNode;  // the detuned-ensemble wave-stack node art
   if (kind == "tremolo") return custom_icons::kFXTremolo;
   if (kind == "ampTremolo") return custom_icons::kFxAmpTremolo;  // dedicated amp-tremolo glyph (cab + pulse bars)
   if (kind == "compressor") return custom_icons::kFxCompressor;

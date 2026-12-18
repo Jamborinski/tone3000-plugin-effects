@@ -375,6 +375,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
+  // C-1 Chorus's two-mode character axis (Chorus / Vibrato).
+  static const char* c1[C1Chorus::kNumModes] = {
+      "chorus -- the classic 512-stage BBD ensemble: modulated delay voices + analog preamp saturation",
+      "vibrato -- pure pitch modulation from the same BBD engine: no ensemble thickening"};
+  if (kind == "c1Chorus") return c1[juce::jlimit(0, C1Chorus::kNumModes - 1, m)];
   if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
   if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
   if (kind == "vibrato") return vi[juce::jlimit(0, Vibrato::kNumModes - 1, m)];
@@ -2122,11 +2127,62 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.deletePresetB().setHelpText("Delete the current user preset");
     st.deletePresetB().setVisible(true);
     updatePresetButtons();
+  } else if (k == "c1Chorus") {
+    // C-1 Chorus: the mode line carries the ACTIVE mode name (the mode
+    // button's menu picks it); the Stereo Spread toggle rides the tapA header
+    // slot (the bbdChorus Clean pattern) -- the strip's knob grid deliberately
+    // excludes it (c1ChorusStripSpecs: no dual control).
+    {
+      const int mode = juce::jlimit(
+          0, C1Chorus::kNumModes - 1, (int)std::lround(b.c1ChorusMode));
+      modeLine = juce::String(C1Chorus::modeName(mode));
+    }
+    auto* cb = &st.tapA();
+    cb->setClickingTogglesState(true);
+    cb->setButtonText("Spread");
+    cb->setToggleState(b.c1ChorusStereoSpread >= 0.5, juce::dontSendNotification);
+    cb->setHelpText(help::text(help::Key::c1ChorusStereoSpread));
+    cb->onClick = [this, btn = cb]() {
+      const bool on = btn->getToggleState();
+      btn->setButtonText(on ? "Spread: On" : "Spread: Off");
+      services_.chain.setBlockParam(model_.selectedId, "c1ChorusStereoSpread", on ? 1.0 : 0.0);
+    };
+    cb->setVisible(true);
+    st.addAndMakeVisible(*cb);
+    st.tapB().setVisible(false);
+    st.tapC().setVisible(false);
+    st.tapD().setVisible(false);
+    st.tapE().setVisible(false);
+    st.tapeSync().setVisible(false);
+    // The output-peak bar joins the mode line (the studioCompressor GR-bar
+    // pattern): repoint the shared widget at THIS block's peak store id, in
+    // its dBFS peak scale, and reveal it (the default hide above keeps it off
+    // every other face).
+    st.grMeter().setPeakScale(true);
+    st.grMeter().setId(MeterStore::blockPeakId(std::string(b.blockId)));
+    st.grMeter().setVisible(true);
+    // Preset bar (the 2026-12 mode wave): c1Chorus carries its OWN branch (the
+    // bbdChorus pattern -- the shared reveal branch never sees it), so reveal
+    // the four preset buttons here (the Default/Classic/Ensemble factory rows
+    // live in presetFactoryTable; user presets persist via t3k::presets::Store).
+    st.presetB().setButtonText("Presets");
+    st.presetB().setHelpText("Choose a preset (built-in or user)");
+    st.presetB().setVisible(true);
+    st.presetNameB().setHelpText("Rename the current user preset");
+    st.presetNameB().setVisible(true);
+    st.savePresetB().setHelpText("Save the current program + controls as a user preset");
+    st.savePresetB().setVisible(true);
+    st.deletePresetB().setHelpText("Delete the current user preset");
+    st.deletePresetB().setVisible(true);
+    updatePresetButtons();
   } else if (k == "studioCompressor") {
     modeLine = StudioCompressor::modeName(b.studioCompressorMode);
     // The GR bar joins the mode line (the gallery tile's GrMeter widget):
     // repoint it at THIS block's store id and reveal it -- the only kind
     // that shows it (the default hide above keeps it off every other face).
+    // (the peak scale is C-1-only: reset it here so a c1Chorus -> comp switch
+    // can't leave the GR bar in the dBFS peak domain)
+    st.grMeter().setPeakScale(false);
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
     // The None/Stan/HQ latency cycle rides the header row beside the mode
@@ -2162,6 +2218,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // store id and reveal it (the default hide above keeps it off every
     // other face).
     modeLine = "Tone";
+    st.grMeter().setPeakScale(false);
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
   } else if (k == "studioChorus") {
@@ -2946,6 +3003,34 @@ static std::vector<EffectParams> bbdDelayStripSpecs(const ChainItem& b) {
   return list;
 }
 
+// C-1 Chorus strip face (7 knobs, ONE row -- the default layout branch lays
+// it out): trio + the 4 continuous dials. Stereo Spread is NOT a strip knob --
+// it rides the tapA header toggle (refreshModeLine owns it; the studioComp HQ
+// exclusion pattern: no dual control). The resync path
+// (updateStripKnobValues) iterates the SAME table, so build + resync + labels
+// + readouts can't drift (the bbdDelay MAJOR-1 lesson).
+static std::vector<EffectParams> c1ChorusStripSpecs(const ChainItem& b) {
+  std::vector<EffectParams> list;
+  auto add = [&](const KnobScale* scale, const char* param, const char* label,
+                 double raw, help::Key hk) {
+    list.push_back(EffectParams{scale, param, label, raw, hk});
+  };
+  add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+  add(&scales::gainDb(), "inputGain", "In", b.params.inputGain,
+      help::Key::effectInput);
+  add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+      help::Key::effectOutput);
+  add(&scales::fraction01(), "c1ChorusLevel", "Level", b.c1ChorusLevel,
+      help::Key::c1ChorusLevel);
+  add(&scales::fraction01(), "c1ChorusIntensity", "Intensity",
+      b.c1ChorusIntensity, help::Key::c1ChorusIntensity);
+  add(&scales::fraction01(), "c1ChorusVibDepth", "Vib Depth",
+      b.c1ChorusVibDepth, help::Key::c1ChorusVibDepth);
+  add(&scales::c1VibRateHz(), "c1ChorusVibRate", "Vib Rate",
+      b.c1ChorusVibRate, help::Key::c1ChorusVibRate);
+  return list;
+}
+
 void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   const juce::String id = b.blockId;
   // The face flags are per-KIND and the NodeStrip is reused across blocks:
@@ -3035,6 +3120,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // with the 7x2 gallery bbdChorusFull face; no header toggles -- BBD has
     // no voice enables).
     kMaxKnobs = 14;
+  } else if (b.isEffect && b.effectKind == "c1Chorus") {
+    // C-1 Chorus: 3 trio + 4 dials = 7 knobs in the single-row strip (the
+    // default layout branch); Stereo Spread rides the tapA header toggle
+    // (refreshModeLine), NOT the grid -- c1ChorusStripSpecs is the source.
+    kMaxKnobs = 7;
   } else if (b.isEffect && b.effectKind == "studioChorus") {
     // Studio Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // studioChorusStrip branch in layoutStripKnobs handles the 2x7 layout,
@@ -3082,6 +3172,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // (updateStripKnobValues) iterates the SAME table, so build + resync +
     // labels + readouts can't drift (the studioComp MAJOR-1 lesson).
     list = bbdDelayStripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "c1Chorus") {
+    // C-1 Chorus strip face (7 knobs, one row): c1ChorusStripSpecs() is the
+    // single source of that order (the bbdDelay m03636 pattern) -- Stereo
+    // Spread is excluded here (it rides the tapA header toggle: no dual
+    // control).
+    list = c1ChorusStripSpecs(b);
   } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
     // NOT part of paramsFor — the baseline inline loop added it first.
@@ -3398,6 +3494,19 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
            specs[i].scale == &scales::gainDb());
       setv(i, specs[i].scale, specs[i].raw, identity);
     }
+  } else if (b.isEffect && b.effectKind == "c1Chorus") {
+    // C-1 strip face: resync EVERY knob from the SAME spec list the build
+    // uses (c1ChorusStripSpecs -- the bbdDelay pattern), so build + resync +
+    // labels + readouts can't drift. The Spread header toggle resyncs its own
+    // state in refreshModeLine (the bbdDelay rule: it runs right after this
+    // call on the in-place refresh path).
+    const auto specs = c1ChorusStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
@@ -3541,6 +3650,8 @@ void NodeView::layoutStripKnobs() {
         px += 2 * 44 + 6;  // /2 + Fat hold the header slot (the 2026-12 mode wave dropped the Chor/Vib pair -- the mode menu picks it)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdChorus")
         px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
+      if (blk0 && blk0->isEffect && blk0->effectKind == "c1Chorus")
+        px += 76 + 6;      // the Spread toggle holds the header slot (widened for "Spread: On/Off"; the c1 branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
         px += 3 * 44 + 6;
       if (blk0 && blk0->isEffect && blk0->effectKind == "retroreverb")
@@ -3597,6 +3708,8 @@ void NodeView::layoutStripKnobs() {
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
     const bool bcChorus =
         blk && blk->isEffect && blk->effectKind == "bbdChorus";
+    const bool c1Chorus =
+        blk && blk->isEffect && blk->effectKind == "c1Chorus";
     const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
     const bool eb = blk && blk->isEffect && blk->effectKind == "echoBoost";
     const bool drive =
@@ -3629,6 +3742,12 @@ void NodeView::layoutStripKnobs() {
       // bounds (overlapping the bar after a kind switch) -- the preset bar
       // shifts right around it (the +44+6 slot shift above).
       st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
+    } else if (c1Chorus) {
+      // C-1 Chorus: the Stereo Spread toggle (the bbdChorus Clean slot,
+      // widened to 76 px for the "Spread: On/Off" text; refreshModeLine owns
+      // its label/state/onClick). The preset bar shifts right around it (the
+      // +76+6 entry above).
+      st.tapA().setBounds(14 + nameW + 8, 23, 76, 22);
     } else if (rev) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
       const int tx = 14 + nameW + 8;
@@ -4384,6 +4503,9 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
   if (kind == "bbdChorus")
     return ModeTableEntry{BbdChorus::kNumModes, "bbdChorusMode",
                           [](int m) { return juce::String(BbdChorus::modeName(m)); }};
+  if (kind == "c1Chorus")
+    return ModeTableEntry{C1Chorus::kNumModes, "c1ChorusMode",
+                          [](int m) { return juce::String(C1Chorus::modeName(m)); }};
   if (kind == "uniMod")
     return ModeTableEntry{UniMod::kNumModes, "uniModMode",
                           [](int m) { return juce::String(UniMod::modeName(m)); }};
@@ -5025,6 +5147,21 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"bbdChorusWidth", b.bbdChorusWidth},
         {"bbdChorusClarity", b.bbdChorusClarity},
         {"bbdChorusClean", b.bbdChorusClean},
+    };
+  if (b.effectKind.toStdString() == "c1Chorus")
+    return {
+        // Mode wave (2026-12): c1ChorusMode FIRST (the bbdChorus rule) -- the
+        // zero-seed law means no mode transition re-seeds any field, but the
+        // mode key still leads and every field is captured explicitly AFTER
+        // it. Key order mirrors ChainBlock.h's c1ChorusParams() packer (mode
+        // appended LAST there, leads the capture). The block Mix rides the
+        // standard params.mix path (not a c1 key -- the bbdChorus pattern).
+        {"c1ChorusMode", (double)b.c1ChorusMode},
+        {"c1ChorusLevel", b.c1ChorusLevel},
+        {"c1ChorusIntensity", b.c1ChorusIntensity},
+        {"c1ChorusVibDepth", b.c1ChorusVibDepth},
+        {"c1ChorusVibRate", b.c1ChorusVibRate},
+        {"c1ChorusStereoSpread", b.c1ChorusStereoSpread},
     };
   if (b.effectKind.toStdString() == "bbdDelay")
     return {
@@ -5871,6 +6008,41 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"bbdChorusWidth", 0.5},
           {"bbdChorusClarity", 0.0},
           {"bbdChorusClean", 1.0},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "c1Chorus") {
+    // The 3 factory c1Chorus presets: Default = the BYTE-EXACT fresh-insert
+    // state (the 2026-12-15 default-preset law: level 0.5, mode 0, intensity
+    // 0.5, vibDepth 0.5, vibRate 0.5, stereoSpread 1, block mix 0.5), Classic
+    // = the subtle ensemble (low intensity, spread ON), Ensemble = the wide
+    // wash (high intensity, spread OFF). The zero-seed law: every row carries
+    // ALL params (incl. the block mix) with c1ChorusMode FIRST (the bbdChorus
+    // rule); no mode ever moves a knob, so the captured dials ARE what runs.
+    // Key order mirrors presetCapture's c1Chorus branch.
+    struct C1Preset {
+      const char* name;
+      double mode, level, intensity, vibDepth, vibRate, spread;
+    };
+    static const C1Preset kC1ChorusPresets[] = {
+        {"Default",  0.0, 0.5, 0.50, 0.5, 0.50, 1.0},
+        {"Classic",  0.0, 0.5, 0.25, 0.3, 0.40, 1.0},
+        {"Ensemble", 0.0, 0.5, 0.85, 0.6, 0.55, 0.0},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kC1ChorusPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"c1ChorusMode", p.mode},
+          {"c1ChorusLevel", p.level},
+          {"c1ChorusIntensity", p.intensity},
+          {"c1ChorusVibDepth", p.vibDepth},
+          {"c1ChorusVibRate", p.vibRate},
+          {"c1ChorusStereoSpread", p.spread},
+          {"mix", 0.5},
       };
       out.push_back(std::move(pr));
     }

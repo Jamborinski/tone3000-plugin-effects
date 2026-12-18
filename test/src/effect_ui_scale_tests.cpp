@@ -40,6 +40,7 @@
 #include "OceanReverb.h"
 #include "StudioDelay.h"
 #include "UniMod.h"
+#include "C1Chorus.h"
 #include "model/ChainState.h"
 
 namespace {
@@ -1543,5 +1544,103 @@ TEST(AutoWahSkewedFaces, SingleSegmentLogFacesRoundTripWithEndpointPins) {
       EXPECT_TRUE(inside(0.0, 1.0, written))
           << f.key << " knob " << i << "% wrote " << written;
     }
+  }
+}
+
+// C-1 Chorus's five 0..1 knobs must round-trip through the UI scale
+// unchanged. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
+// sweep.) All five faces store the identity 0..1 fraction (the contract:
+// Level/Intensity/VibDepth/VibRate/StereoSpread store 0..1; the vibRate face
+// DISPLAYS 0.5..8 Hz while the storage stays the fraction -- the phaserRate
+// law). ==== INTEGRATOR: when the UI lane ships dedicated display scales
+// (e.g. a c1ChorusVibRate Hz face), extend the rows below with them -- the
+// storage law is the identity either way.
+TEST(ChainRoundTrip, C1ChorusKnobsWrittenViaUiScaleSurviveResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::C1Chorus, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const char* knobs[] = {
+      "c1ChorusLevel", "c1ChorusIntensity", "c1ChorusVibDepth",
+      "c1ChorusVibRate", "c1ChorusStereoSpread",
+  };
+  for (const char* k : knobs)
+    for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
+      const double stored = knobToStored(scales::fraction01(), pos);
+      // The stored value must stay in the 0..1 clamp range (a display-unit
+      // leak would clamp and corrupt state).
+      EXPECT_TRUE(inside(0.0, 1.0, stored)) << k << " pos=" << pos;
+      ASSERT_TRUE(proc.setBlockParam(id, k, stored)) << k;
+      const double back = paramFromState(proc.getChainState(-1), k);
+      EXPECT_TRUE(near(back, stored)) << k << " pos=" << pos;
+      // And the display side: stored -> knob pos must land back on `pos`
+      // (all five C-1 faces store the identity 0..1).
+      EXPECT_TRUE(near(knobFromStored(scales::fraction01(), back), pos))
+          << k << " pos=" << pos;
+    }
+  // The mode (discrete int, 0..kNumModes-1) round-trips too.
+  for (int m = 0; m < C1Chorus::kNumModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "c1ChorusMode", (double)m)) << m;
+    const double back = paramFromState(proc.getChainState(-1), "c1ChorusMode");
+    EXPECT_TRUE(near(back, m)) << "mode " << m;
+  }
+}
+
+// C-1 face endpoint pins (the squashed-range lesson): every face's n=0/n=1
+// must land EXACTLY on the engine clamp extremes (0.0 / 1.0), the whole
+// written domain must stay inside the clamp, and the endpoints must survive
+// the real processor round-trip. A face that drifts off the identity-storage
+// law (the AmpTremoloGain squashed-face class) fails HERE, before any audio
+// test. The fresh-insert defaults ride along (the OceanSpreadBloom...OnInsert
+// precedent: the insert path must surface the engine NSDMI).
+TEST(ChainRoundTrip, C1ChorusFaceEndpointsLandOnStorageExtremes) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::C1Chorus, "left", 0);
+  ASSERT_FALSE(id.empty());
+  const char* knobs[] = {
+      "c1ChorusLevel", "c1ChorusIntensity", "c1ChorusVibDepth",
+      "c1ChorusVibRate", "c1ChorusStereoSpread",
+  };
+
+  // (a) The fresh-insert defaults equal the engine NSDMI (before any write).
+  const C1Chorus::Params kEngine{};
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "c1ChorusLevel"),
+                   static_cast<double>(kEngine.level)))
+      << "c1ChorusLevel insert default";
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "c1ChorusIntensity"),
+                   static_cast<double>(kEngine.intensity)))
+      << "c1ChorusIntensity insert default";
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "c1ChorusVibDepth"),
+                   static_cast<double>(kEngine.vibDepth)))
+      << "c1ChorusVibDepth insert default";
+  EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), "c1ChorusVibRate"),
+                   static_cast<double>(kEngine.vibRate)))
+      << "c1ChorusVibRate insert default";
+  EXPECT_TRUE(
+      near(paramFromState(proc.getChainState(-1), "c1ChorusStereoSpread"),
+           static_cast<double>(kEngine.stereoSpread)))
+      << "c1ChorusStereoSpread insert default";
+
+  // (b) The endpoint pins + the written-domain clamp + the real round-trip.
+  const auto& sc = scales::fraction01();
+  for (const char* k : knobs) {
+    // The knob ends land on the engine clamp extremes exactly.
+    EXPECT_NEAR(knobToStored(sc, 0.0), 0.0, 1e-9) << k;
+    EXPECT_NEAR(knobToStored(sc, 1.0), 1.0, 1e-9) << k;
+    // The whole written domain stays inside the engine clamp (the "changes
+    // sound then snaps back" class this file guards).
+    for (int i = 0; i <= 100; ++i) {
+      const double written = knobToStored(sc, i / 100.0);
+      EXPECT_TRUE(inside(0.0, 1.0, written))
+          << k << " knob " << i << "% wrote " << written;
+    }
+    // The endpoints survive the real processor clamp round-trip.
+    ASSERT_TRUE(proc.setBlockParam(id, k, knobToStored(sc, 0.0))) << k;
+    EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), k), 0.0)) << k;
+    ASSERT_TRUE(proc.setBlockParam(id, k, knobToStored(sc, 1.0))) << k;
+    EXPECT_TRUE(near(paramFromState(proc.getChainState(-1), k), 1.0)) << k;
   }
 }

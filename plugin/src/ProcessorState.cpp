@@ -485,6 +485,14 @@ blockState.setProperty("bbdChorusClarity", block.bbdChorusClarity, nullptr);
 blockState.setProperty("bbdChorusClean", block.bbdChorusClean, nullptr);
 blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       blockState.setProperty("bbdChorusClarityLiveV1", 1, nullptr);  // Clarity-live marker; makes restore's clean->clarity remap a no-op for this save
+      // C-1 Chorus (EffectKind::C1Chorus) -- the 6-carrier positional pack
+      // (the save contract; ORDER mirrors C1Chorus::Params).
+      blockState.setProperty("c1ChorusLevel", block.c1ChorusLevel, nullptr);
+      blockState.setProperty("c1ChorusMode", block.c1ChorusMode, nullptr);
+      blockState.setProperty("c1ChorusIntensity", block.c1ChorusIntensity, nullptr);
+      blockState.setProperty("c1ChorusVibDepth", block.c1ChorusVibDepth, nullptr);
+      blockState.setProperty("c1ChorusVibRate", block.c1ChorusVibRate, nullptr);
+      blockState.setProperty("c1ChorusStereoSpread", block.c1ChorusStereoSpread, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -1108,6 +1116,14 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
             block.bbdChorusClean > 0.5)
           block.bbdChorusClarity = 1.0;
       }
+      // C-1 Chorus (EffectKind::C1Chorus): the 6-carrier load (the save
+      // contract; missing key -> factory default = backward compat).
+      block.c1ChorusLevel = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusLevel", 0.5)));
+      block.c1ChorusMode = juce::jlimit(0, C1Chorus::kNumModes - 1, static_cast<int>(blockState.getProperty("c1ChorusMode", 0)));
+      block.c1ChorusIntensity = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusIntensity", 0.5)));
+      block.c1ChorusVibDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusVibDepth", 0.5)));
+      block.c1ChorusVibRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusVibRate", 0.5)));
+      block.c1ChorusStereoSpread = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusStereoSpread", 1.0)));
       // RackDelay (EffectKind::RackDelay): the continuous 10..1500 ms time
       // (0..1) plus feedback/drive/HP/Dark/bits. The load fallbacks carry the
       // CURRENT factory defaults (house rule: match ChainBlock.h + RackDelay.h;
@@ -1439,6 +1455,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // dynamics over the saved values (the zero-seed wave has no seeds to
       // re-fire, but the latch must still be clean before audio resumes).
       block.bbdChorus.setParamsFromState(block.bbdChorusParams());
+      // C-1 Chorus: NON-LATCHING restore of the mode wave (the BbdChorus
+      // precedent above): setParamsFromState pre-syncs the mode latch edge so
+      // a restored Vibrato state does NOT fire the live mode edge dynamics
+      // over the saved values (the two modes share one signal path, but the
+      // latch must still be clean before audio resumes).
+      block.c1Chorus.setParamsFromState(block.c1ChorusParams());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // the Smooth entry preset does NOT re-fire over a saved state (loading

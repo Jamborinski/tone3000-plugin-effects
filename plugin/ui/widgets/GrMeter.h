@@ -41,6 +41,21 @@ class GrMeter : public juce::Component,
     sync();
   }
 
+  // Peak-scale mode (the C-1 Chorus output peak): the store id carries a
+  // dBFS LEVEL (-60 floor = silence, 0 = full scale) instead of a
+  // gain-reduction AMOUNT (0 = idle, positive). The bar maps
+  // (raw + 60) / 60 and the tag reads "PK" instead of "GR". Callers that
+  // share ONE widget across kinds must set this on EVERY reveal (the node
+  // strip's studioCompressor / fetCompressor branches reset it to false).
+  void setPeakScale(bool peak) {
+    if (peak == peakScale_)
+      return;
+    peakScale_ = peak;
+    amount_ = 0.0f;
+    peak_ = 0.0f;
+    sync();
+  }
+
   void paint(juce::Graphics& g) override;
 
  private:
@@ -52,6 +67,7 @@ class GrMeter : public juce::Component,
   juce::String id_;
   float amount_ = 0.0f;
   float peak_ = 0.0f;
+  bool peakScale_ = false;  // false = the GR amount domain (default)
 };
 
 }  // namespace t3k::ui
