@@ -1495,22 +1495,24 @@ struct ChainBlock {
   // classic 512-stage bucket-brigade chorus ensemble (see
   // effects/c1chorus/C1Chorus.h). All params normalised 0..1; the engine's
   // setParams() does the real-unit mapping (preamp drive, LFO rate 0.5-5 Hz
-  // (Chorus -- intensity scales rate AND depth together) / 0.5-8 Hz
-  // (Vibrato, the vibRate face), total delay 3-10 ms, stereo spread
-  // dry-left/wet-right).
+  // (Chorus family -- intensity scales rate AND depth together) / 0.5-8 Hz
+  // (Vibrato family, the vibRate face), total delay 3-10 ms, stereo spread
+  // dry-left/wet-right). The 2026-12 eight-mode wave: Chorus family
+  // 0/2/3/4, Vibrato family 1/5/6/7 (C1Chorus::isVibratoFamily).
   // ORDER MUST MATCH C1Chorus::Params (positional).
-  // NO per-mode trim table: the 2 modes (Chorus/Vibrato) share ONE signal
-  // path, so they are level-parity at the factory dials by construction --
-  // the vibrato dry-mute is the mode's CHARACTER (a dry gate, not a level
-  // imbalance), and the surgical-trim law requires MEASURED entries (this
-  // lane ships no builds), so a 2-mode chorus that is parity-by-construction
-  // carries no trim. Documented per the surgical-trim law.
+  // NO per-mode trim table: the eight-mode wave's level-affecting modes
+  // (Ensemble's second voice, Warped's summed second LFO) carry their own
+  // MEASURED engine-side mix constants (kEnsembleVoiceGain / kWarpedMix,
+  // C1Chorus.h) pinned to ±3 dB parity with mode 0 by
+  // c1_chorus_tests.cpp's LevelParityEnsembleAndWarpedWithin3dB; the
+  // vibrato-family dry-mute is the mode's CHARACTER (a dry gate, not a level
+  // imbalance). Documented per the surgical-trim law.
   double c1ChorusLevel = 0.5;        // 0..1 -> preamp drive into the asym soft clip
-  double c1ChorusIntensity = 0.5;    // 0..1 -> Chorus single-knob law: LFO rate 0.5..5 Hz AND depth together
-  double c1ChorusVibDepth = 0.5;     // 0..1 -> Vibrato-mode depth (delay-line swing)
-  double c1ChorusVibRate = 0.5;      // 0..1 -> Vibrato-mode LFO rate face 0.5..8 Hz
+  double c1ChorusIntensity = 0.5;    // 0..1 -> Chorus-family single-knob law: LFO rate 0.5..5 Hz AND depth together
+  double c1ChorusVibDepth = 0.5;     // 0..1 -> Vibrato-family depth (delay-line swing)
+  double c1ChorusVibRate = 0.5;      // 0..1 -> Vibrato-family LFO rate face 0.5..8 Hz
   double c1ChorusStereoSpread = 1.0; // 0..1 -> 1 = hard-panned dry-left/wet-right, 0 = summed dry+wet
-  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (Chorus/Vibrato); appended LAST -- matches C1Chorus::Params order
+  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (Chorus family 0/2/3/4, Vibrato family 1/5/6/7); appended LAST -- matches C1Chorus::Params order
   C1Chorus::Params c1ChorusParams() const {
     // ORDER MUST MATCH C1Chorus::Params exactly (positional):
     // {level, mode, intensity, vibDepth, vibRate, stereoSpread}. The

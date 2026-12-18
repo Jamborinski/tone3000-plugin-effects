@@ -1927,15 +1927,17 @@ void EffectTile::syncKnobs() {
   }
   if (block_.effectKind == "c1Chorus") {
     // Mode-inactive grey-out (spec spc-1797562658291), the overdrive no-tone
-    // precedent just above: Chorus leaves the Vibrato dials inert; Vibrato
-    // supersedes Intensity (the vibRate/vibDepth pair drives rate+depth) and
-    // mutes the dry, which makes Stereo Spread behaviorally inert (keepWet =
-    // 1 - spread*gate, C1Chorus.cpp). Face order: 0 Gain, 1 Intensity,
-    // 2 Vib Depth, 3 Vib Rate, 4 Spread. Runs on every resync, so a mode-menu
-    // pick from the node strip dims the tile live (GalleryLane re-syncs the
-    // tile on every chain revision).
+    // precedent just above; the 2026-12 eight-mode wave extends the law to
+    // the FAMILIES via C1Chorus::isVibratoFamily (the one spelling the engine
+    // reads): the Chorus family leaves the Vibrato dials inert; the Vibrato
+    // family supersedes Intensity (the vibRate/vibDepth pair drives
+    // rate+depth) and mutes the dry, which makes Stereo Spread behaviorally
+    // inert (keepWet = 1 - spread*gate, C1Chorus.cpp). Face order: 0 Gain,
+    // 1 Intensity, 2 Vib Depth, 3 Vib Rate, 4 Spread. Runs on every resync,
+    // so a mode-menu pick from the node strip dims the tile live (GalleryLane
+    // re-syncs the tile on every chain revision).
     const int m = juce::jlimit(0, C1Chorus::kNumModes - 1, block_.c1ChorusMode);
-    const bool vib = (m == C1Chorus::Vibrato);
+    const bool vib = C1Chorus::isVibratoFamily(m);
     Knob* face[5] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_};
     const bool dim[5] = {false, vib, !vib, !vib, vib};
     for (int i = 0; i < 5; ++i) {

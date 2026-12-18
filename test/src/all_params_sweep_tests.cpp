@@ -197,19 +197,22 @@ const std::vector<KindSpec>& kindTable() {
       // law), so no companion row is needed.
       {EffectKind::BbdChorus, "bbdChorus", "BbdChorus", true, "bbdChorusMode", 9, 1,
        kRenderLen, 0.5, false, false, false, false, nullptr, true},
-      // C-1 Chorus (C-1 wave): c1ChorusMode (0..1, Chorus|Vibrato) is the
-      // kind's mode axis -- a menu param outside paramsFor, so it rides the
-      // synthesized intModeAxis. The 5 face knobs (Level/Intensity/VibDepth/
-      // VibRate/StereoSpread) all store the 0..1 fraction; StereoSpread is a
-      // FACE knob (not a toggle), and on the mono-mirrored probe its
-      // dry/wet hard-pan (spread=1 -> dry L, wet R) still moves the
-      // interleaved output. vibDepth/vibRate are Vibrato-mode dials (the
-      // contract's mode law: Chorus mode is intensity-driven), so they ride
-      // the companionTable (c1ChorusMode=1) -- inert at the factory mode by
-      // design, not by defect. 1 s render: the LFO law spans 0.5..8 Hz, so
-      // a 0.25 s window would clip the slowest face's first cycle (the
-      // UniMod law).
-      {EffectKind::C1Chorus, "c1Chorus", "C1Chorus", true, "c1ChorusMode", 2, 1,
+      // C-1 Chorus (C-1 wave; 2026-12 eight-mode wave): c1ChorusMode
+      // (0..7 -- the Chorus family 0/2/3/4 and the Vibrato family 1/5/6/7)
+      // is the kind's mode axis -- a menu param outside paramsFor, so it
+      // rides the synthesized intModeAxis (all 8 modes pairwise-audible per
+      // c1_chorus_tests.cpp's digest pins). The 5 face knobs
+      // (Level/Intensity/VibDepth/VibRate/StereoSpread) all store the 0..1
+      // fraction; StereoSpread is a FACE knob (not a toggle), and on the
+      // mono-mirrored probe its dry/wet hard-pan (spread=1 -> dry L, wet R)
+      // still moves the interleaved output. vibDepth/vibRate are the
+      // Vibrato-family dials (the contract's mode law: the Chorus family is
+      // intensity-driven), so they ride the companionTable (c1ChorusMode=1,
+      // the reference vibrato mode -- the sweep's only vibrato-family pass)
+      // -- inert at the factory mode by design, not by defect. 1 s render:
+      // the LFO law spans 0.5..8 Hz, so a 0.25 s window would clip the
+      // slowest face's first cycle (the UniMod law).
+      {EffectKind::C1Chorus, "c1Chorus", "C1Chorus", true, "c1ChorusMode", 8, 1,
        kDelayRenderLen, 0.5, false, false, false, false, nullptr, true},
       // TapeEcho: 1 s render -- the block is 100% wet (no dry path) and the
       // heads default to 270/513/743 ms, so a 0.25 s probe would render pure

@@ -387,7 +387,7 @@ struct ChainItem {
   double c1ChorusVibDepth = 0.5;     // 0..1 vibrato depth
   double c1ChorusVibRate = 0.5;      // 0..1 -> 0.5..8 Hz vibrato rate
   double c1ChorusStereoSpread = 1.0; // 0..1 continuous L/R spread (default 1 = hard dry-left/wet-right)
-  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (0 Chorus, 1 Vibrato)
+  int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (Chorus family 0/2/3/4, Vibrato family 1/5/6/7)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high

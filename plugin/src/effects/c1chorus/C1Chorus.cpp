@@ -52,7 +52,13 @@ void C1Chorus::prepare(double sampleRate) {
   rateScale_ = 48000.0f / static_cast<float>(sampleRate_);
 
   // Delay lines: sized for the FULL 3-10 ms envelope + the Lagrange-3 tap
-  // reach + margin, so the depth law never reallocates in process().
+  // reach + margin, so the depth law never reallocates in process(). The
+  // Ensemble mode's second voice deliberately does NOT enlarge this sizing:
+  // a longer line changes the write-head sequence and with it the float
+  // rounding of every read position (ULP-level), which would break the
+  // mode-0/1 digest pins (MEASURED 2026-12). The second voice instead reads
+  // TOWARD the head (a shorter voice), which the shipped envelope already
+  // covers with room to spare.
   const int maxDelaySamples =
       static_cast<int>(std::ceil(kDelayMaxMs * 0.001 * sampleRate_));
   const int margin =
@@ -71,6 +77,7 @@ void C1Chorus::prepare(double sampleRate) {
   gateCoef_ = 1.0f - std::exp(-1.0f / (kGateTauSec * sr));
   spreadCoef_ = 1.0f - std::exp(-1.0f / (kSpreadTauSec * sr));
   dcCoef_ = 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) * kDcHz / sr);
+  shCoef_ = 1.0f - std::exp(-1.0f / (kRandomTauSec * sr));
 
   // Filter coefficients (one-poles; the corners are Hz — rate-exact by
   // construction). The cascade scalings put each CASCADE's -3 dB at the
@@ -84,6 +91,7 @@ void C1Chorus::prepare(double sampleRate) {
   const float reconPoleHz = kReconHz / kTwoPoleScale;
   reconLpCoef_ =
       1.0f - std::exp(-2.0f * static_cast<float>(M_PI) * reconPoleHz / sr);
+  ensembleSpread_ = kEnsembleSpreadSamples / rateScale_;
 
   // Re-sync the mode latch so prepare() never fires a spurious live edge,
   // re-aim the targets from the CURRENT params (never NSDMI identity), then
@@ -114,6 +122,12 @@ void C1Chorus::reset() {
   levelSmooth_ = params_.level;
   gateSmooth_ = gateTarget_;
   spreadSmooth_ = params_.stereoSpread;
+  // Per-mode dynamics cold start: Warped's second phase and the Random
+  // S&H walk (resetModeDynamics is the single source of truth for the
+  // latter; the first hold is drawn immediately — no dead time).
+  warpedPhase_ = 0.0f;
+  lastMod_ = 0.0f;
+  resetModeDynamics();
   // Re-sync the mode latch (the reset path never inherits a previous mode).
   lastMode_ = mode_;
 }
@@ -141,8 +155,9 @@ void C1Chorus::setParams(const Params& pIn) {
   // The mode edge (live UI/chain transition): the latch comparison fires
   // BEFORE the new mode's params land (the JuneChorus/BbdChorus law order).
   // setParamsFromState pre-syncs the latch on restore, so this never fires on
-  // a state load. C-1's two modes share ONE signal path, so the edge resets
-  // no per-mode dynamics (see resetModeDynamics).
+  // a state load. The edge resets the per-mode dynamics state (the Random
+  // S&H walk — see resetModeDynamics); the reference modes 0/1 own none of
+  // it, so their renders are bit-identical across mode edges.
   const int newMode =
       juce::jlimit(0, kNumModes - 1, static_cast<int>(std::lround(p.mode)));
   if (newMode != lastMode_)
@@ -155,31 +170,49 @@ void C1Chorus::setParams(const Params& pIn) {
 
 //==============================================================================
 void C1Chorus::resetModeDynamics() {
-  // C-1's two modes share ONE signal path (one LFO + one delay line + one
-  // filter bank); there is NO per-mode walk/pump phase to clear (contrast
-  // BbdChorus/JuneChorus). Every mode-dependent quantity — the LFO rate
-  // target, the depth target and the dry-gate target — is a one-pole-smoothed
-  // target re-aimed by applyParams(), so the live edge glides click-free by
-  // construction. The hook exists so the mode-wave contract's shape is
-  // preserved (the latch edge fires here) and a future mode that owns
-  // phase-continuous dynamics has a defined place to reset. Intentionally
-  // empty for the shipped Chorus/Vibrato pair.
+  // The Random mode's sample-and-hold walk is the ONLY per-mode dynamics
+  // state (contrast BbdChorus/JuneChorus — C-1's reference modes 0/1 share
+  // ONE signal path and own none of it). On the live edge: restart the
+  // xorshift from the FIXED seed (deterministic; the zero-seed law — no dial
+  // is re-aimed), draw the first hold IMMEDIATELY (the dead-time law — the
+  // walk never sits on zero), and seed the one-pole from the last modulation
+  // value ch0 actually used, so the wave-shape switch GLIDES instead of
+  // stepping the delay position (the phase-continuous law). Warped's second
+  // phase is intentionally NOT reset — it is phase-continuous by
+  // construction. Every other mode-dependent quantity — the LFO rate target,
+  // the depth target and the dry-gate target — is a one-pole-smoothed target
+  // re-aimed by applyParams(), so the live edge glides click-free by
+  // construction.
+  shPrng_ = kRandomSeed;
+  shPrng_ ^= shPrng_ << 13;
+  shPrng_ ^= shPrng_ >> 17;
+  shPrng_ ^= shPrng_ << 5;
+  shHold_ =
+      static_cast<float>(static_cast<int32_t>(shPrng_)) * (1.0f / 2147483648.0f);
+  shSmooth_ = lastMod_;
 }
 
 //==============================================================================
 void C1Chorus::applyParams() {
   // The mode law (ZERO-seed: the dials keep their values; the mode only
-  // chooses WHICH dial drives the LFO and gates the dry).
-  if (mode_ == Vibrato) {
-    // Vibrato: the rate comes from vibRate (0.5..8 Hz), the depth from
-    // vibDepth; the dry path is hard-gated off (the vibrato dry-mute law).
+  // chooses WHICH family of dials drives the LFO and gates the dry).
+  if (isVibratoFamily(mode_)) {
+    // Vibrato family: the rate comes from vibRate (0.5..8 Hz), the depth
+    // from vibDepth; the dry path is hard-gated off (the dry-mute law).
     rateTarget_ =
         kVibRateMinHz + params_.vibRate * (kVibRateMaxHz - kVibRateMinHz);
     depthTarget_ = params_.vibDepth;
     gateTarget_ = 0.0f;
+    if (mode_ == Swell) {
+      // Swell: the half-rate law + the depth floor — the modulation never
+      // drops below kSwellDepthFloor of full scale, whatever the dial says.
+      rateTarget_ *= kSwellRateScale;
+      depthTarget_ = std::max(depthTarget_, kSwellDepthFloor);
+    }
   } else {
-    // Chorus (the default face): the single-knob law — INTENSITY scales the
-    // LFO rate (0.5..5 Hz) AND the depth together. The dry path passes.
+    // Chorus family (Chorus is the default face): the single-knob law —
+    // INTENSITY scales the LFO rate (0.5..5 Hz) AND the depth together.
+    // The dry path passes.
     rateTarget_ =
         kChorusRateMinHz + params_.intensity * (kChorusRateMaxHz - kChorusRateMinHz);
     depthTarget_ = params_.intensity;
@@ -229,17 +262,71 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
 
     // --- The phase-continuous LFO (integrate the phase; the RATE smooths) --
     lfoPhase_ += rateSmooth_ * invSr;
-    if (lfoPhase_ >= 1.0f)
+    const bool phaseWrapped = lfoPhase_ >= 1.0f;
+    if (phaseWrapped)
       lfoPhase_ -= 1.0f;  // the increment is bounded (rate << sr), one wrap is exact
     const float lfo = lfoWave(lfoPhase_);           // [-1, 1]
-    const float lfo01 = 0.5f * (lfo + 1.0f);        // [0, 1]
+
+    // --- The per-mode modulation source (HARD-SKIPPED: modes 0/1 keep the
+    // shared hybrid LFO bit-identically — the whole term branches, no mode
+    // ever multiplies another's contribution by zero) --------------------
+    float modA = lfo, modB = lfo;
+    if (mode_ == Warped) {
+      // The golden-ratio second LFO summed in at equal weight: the blend
+      // stays inside [-1, 1], so the 3-10 ms envelope law is untouched.
+      warpedPhase_ +=
+          rateSmooth_ * static_cast<float>(kWarpedGoldenRatio) * invSr;
+      if (warpedPhase_ >= 1.0f)
+        warpedPhase_ -= 1.0f;
+      modA = modB =
+          (1.0f - kWarpedMix) * lfo + kWarpedMix * lfoWave(warpedPhase_);
+    } else if (mode_ == Random) {
+      // Stepped sample-and-hold: the xorshift PRNG advances once per
+      // modulation period (the LFO phase wrap), and the one-pole keeps the
+      // steps zipper-free; the phase-continuous LFO keeps rate moves
+      // phase-continuous.
+      if (phaseWrapped) {
+        shPrng_ ^= shPrng_ << 13;
+        shPrng_ ^= shPrng_ >> 17;
+        shPrng_ ^= shPrng_ << 5;
+        shHold_ =
+            static_cast<float>(static_cast<int32_t>(shPrng_)) *
+            (1.0f / 2147483648.0f);
+      }
+      shSmooth_ += shCoef_ * (shHold_ - shSmooth_);
+      modA = modB = shSmooth_;
+    } else if (mode_ == Wide) {
+      // The right channel's LFO runs a quarter cycle ahead (the wrapped
+      // phase keeps lfoWave's input inside [0, 1)).
+      float ph = lfoPhase_ + 0.25f;
+      if (ph >= 1.0f)
+        ph -= 1.0f;
+      modB = lfoWave(ph);
+    } else if (mode_ == Spin) {
+      // Per-channel quadrature: sine left, cosine right of the same phase.
+      const float w = 2.0f * static_cast<float>(M_PI) * lfoPhase_;
+      modA = std::sin(w);
+      modB = std::cos(w);
+    }
+
+    lastMod_ = modA;  // the Random entry ramp seeds from the live value
 
     // --- The total-delay law: one-sided from the 3 ms base, span grows with
     // depth -> exactly 3-10 ms at full depth, ~4.75 ms center at the factory.
-    const float delayMs =
-        kDelayBaseMs + kDelaySpanMs * depthSmooth_ * lfo01;
-    const float delaySamples = delayMs * 0.001f * sr;
-    const float readBase = static_cast<float>(writePos_) - delaySamples;
+    // Per-channel: for every mode except Wide/Spin modA == modB, so both
+    // channels evaluate the IDENTICAL expression on identical values (the
+    // bit-identical law for the reference modes). A one-channel buffer uses
+    // the ch0 (primary) leg — dual mono.
+    const float lfo01A = 0.5f * (modA + 1.0f);     // [0, 1]
+    const float lfo01B = 0.5f * (modB + 1.0f);     // [0, 1]
+    const float delayMsA =
+        kDelayBaseMs + kDelaySpanMs * depthSmooth_ * lfo01A;
+    const float delayMsB =
+        kDelayBaseMs + kDelaySpanMs * depthSmooth_ * lfo01B;
+    const float delaySamplesA = delayMsA * 0.001f * sr;
+    const float delaySamplesB = delayMsB * 0.001f * sr;
+    const float readBaseA = static_cast<float>(writePos_) - delaySamplesA;
+    const float readBaseB = static_cast<float>(writePos_) - delaySamplesB;
 
     // --- The preamp drive gain (the level law, from the smoothed dial) -----
     const float drive = 1.0f + kPreDriveMax * levelSmooth_ * levelSmooth_;
@@ -271,7 +358,19 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
       // The modulated delay line: write the current sample, read it back
       // delayed (Lagrange-3) behind the write head.
       line_[c][static_cast<size_t>(writePos_)] = w;
+      const float readBase = (c == 0) ? readBaseA : readBaseB;
       float wet = readDelayCubic(line_[c].data(), lineLen_, readBase);
+      if (mode_ == Ensemble) {
+        // The second, detuned voice: the SAME modulated line read a fixed
+        // tap offset (the 48 kHz-law sample count) from the primary voice,
+        // mixed at the voice gain — the level-parity test pins the trim.
+        // TOWARD the head (a shorter voice): the delay law never dips below
+        // kDelayBaseMs, so the offset always stays inside the line's valid
+        // reach (see prepare()'s no-enlarge law).
+        const float wet2 =
+            readDelayCubic(line_[c].data(), lineLen_, readBase + ensembleSpread_);
+        wet += kEnsembleVoiceGain * wet2;
+      }
       // Wet-only colour: very low-level odd-order soft saturation (the
       // subtractive cubic; bounded in the operating range, monotone here).
       wet -= kColorCubic * wet * wet * wet;

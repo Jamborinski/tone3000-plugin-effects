@@ -375,10 +375,26 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
-  // C-1 Chorus's two-mode character axis (Chorus / Vibrato).
+  // C-1 Chorus's eight-mode character axis (the 2026-12 wave: the Chorus
+  // family 0/2/3/4 + the Vibrato family 1/5/6/7 -- display names + blurbs
+  // only; the mode ints are the save contract and never move).
   static const char* c1[C1Chorus::kNumModes] = {
+      // Chorus:
       "chorus -- the classic 512-stage BBD ensemble: modulated delay voices + analog preamp saturation",
-      "vibrato -- pure pitch modulation from the same BBD engine: no ensemble thickening"};
+      // Vibrato:
+      "vibrato -- pure pitch modulation from the same BBD engine: no ensemble thickening",
+      // Ensemble:
+      "ensemble -- the chorus plus a second, slightly detuned voice read from the same modulated line",
+      // Wide:
+      "wide -- the left and right modulation run a quarter-cycle apart for a broader, decorrelated image",
+      // Warped:
+      "warped -- a second modulator at a golden-ratio rate wanders under the primary sweep for evolving motion",
+      // Spin:
+      "spin -- quadrature pitch modulation: the channels' motion is a quarter-cycle apart (sine / cosine)",
+      // Swell:
+      "swell -- half-rate vibrato with a guaranteed depth floor: a slow, always-present swell",
+      // Random:
+      "random -- stepped sample-and-hold pitch wander, smoothed so the steps never zipper"};
   if (kind == "c1Chorus") return c1[juce::jlimit(0, C1Chorus::kNumModes - 1, m)];
   if (kind == "ampTremolo") return at[juce::jlimit(0, AmpTremolo::kNumStyles - 1, m)];
   if (kind == "uniMod") return um[juce::jlimit(0, UniMod::kNumModes - 1, m)];
@@ -2137,14 +2153,17 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
           0, C1Chorus::kNumModes - 1, (int)std::lround(b.c1ChorusMode));
       modeLine = juce::String(C1Chorus::modeName(mode));
       // Mode-inactive grey-out (spec spc-1797562658291, the overdrive
-      // Germanium precedent: setEnabled(false) + setAlpha). Chorus leaves the
-      // Vibrato dials inert; Vibrato supersedes Intensity (the vibRate/
-      // vibDepth pair drives rate+depth) and mutes the dry, which makes
-      // Stereo Spread behaviorally inert (keepWet = 1 - spread*gate,
-      // C1Chorus.cpp). This runs on every in-place refresh, so a mode-menu
-      // pick dims live; the fresh-pick path re-applies at the
-      // rebuildStripKnobs tail (the Germanium both-places rule).
-      const bool vib = (mode == C1Chorus::Vibrato);
+      // Germanium precedent: setEnabled(false) + setAlpha; the 2026-12
+      // eight-mode wave extends the law from the mode pair to the FAMILIES
+      // via C1Chorus::isVibratoFamily -- the one spelling the engine reads).
+      // The Chorus family leaves the Vibrato dials inert; the Vibrato family
+      // supersedes Intensity (the vibRate/vibDepth pair drives rate+depth)
+      // and mutes the dry, which makes Stereo Spread behaviorally inert
+      // (keepWet = 1 - spread*gate, C1Chorus.cpp). This runs on every
+      // in-place refresh, so a mode-menu pick dims live; the fresh-pick path
+      // re-applies at the rebuildStripKnobs tail (the Germanium both-places
+      // rule).
+      const bool vib = C1Chorus::isVibratoFamily(mode);
       for (auto* knob : st.knobs()) {
         const auto lbl = knob->knobLabel();
         const bool dim = vib ? (lbl == "Intensity" || lbl == "Spread")
@@ -2155,8 +2174,9 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     }
     // Preset bar (the 2026-12 mode wave): c1Chorus carries its OWN branch (the
     // bbdChorus pattern -- the shared reveal branch never sees it), so reveal
-    // the four preset buttons here (the Default/Classic/Ensemble factory rows
-    // live in presetFactoryTable; user presets persist via t3k::presets::Store).
+    // the four preset buttons here (the Default/Classic/Ensemble/Spin factory
+    // rows live in presetFactoryTable; user presets persist via
+    // t3k::presets::Store).
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
     st.presetB().setVisible(true);
@@ -3398,13 +3418,15 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   }
   // C-1 Chorus: grey out the mode-inactive dials on every (re)build (the
   // Germanium precedent just above; refreshModeLine re-applies on the
-  // in-place mode-menu refresh -- the both-places rule). Chorus leaves the
-  // Vibrato dials inert; Vibrato supersedes Intensity and mutes the dry,
-  // which makes Stereo Spread behaviorally inert (spec spc-1797562658291).
+  // in-place mode-menu refresh -- the both-places rule). The Chorus family
+  // leaves the Vibrato dials inert; the Vibrato family supersedes Intensity
+  // and mutes the dry, which makes Stereo Spread behaviorally inert (spec
+  // spc-1797562658291; the 2026-12 eight-mode wave extends the law to the
+  // families via C1Chorus::isVibratoFamily).
   if (b.isEffect && b.effectKind == "c1Chorus") {
     const int mode = juce::jlimit(
         0, C1Chorus::kNumModes - 1, (int)std::lround(b.c1ChorusMode));
-    const bool vib = (mode == C1Chorus::Vibrato);
+    const bool vib = C1Chorus::isVibratoFamily(mode);
     for (auto& k : st.knobs()) {
       const auto lbl = k->knobLabel();
       const bool dim = vib ? (lbl == "Intensity" || lbl == "Spread")
@@ -4871,6 +4893,33 @@ void NodeView::openModeMenu() {
     showStripMenu(std::move(cols), anchor);
     return;
   }
+  if (k == "c1Chorus") {
+    // The 8 C-1 modes as a 2-column family menu (the juneChorus/uniMod
+    // family layout): Chorus (Chorus/Ensemble/Wide/Warped -- the
+    // intensity-driven ensemble voices) and Vibrato (Vibrato/Spin/Swell/
+    // Random -- the vibRate/vibDepth dials with the dry muted; the split IS
+    // the engine's C1Chorus::isVibratoFamily law, pinned by
+    // c1_chorus_tests.cpp's ModeMenuFamilyWiring). The category grouping is
+    // DISPLAY-ONLY: makeItem carries the true mode int, so the enum order
+    // and the save contract never move. The zero-seed wave means the plain
+    // setBlockParam is the whole action -- no knob is mirrored on a live
+    // mode switch.
+    struct Family { const char* name; int modes[5]; int n; };
+    static const Family families[2] = {
+        {"Chorus",  {0, 2, 3, 4}, 4},
+        {"Vibrato", {1, 5, 6, 7}, 4},
+    };
+    std::vector<ContextMenu::Column> cols;
+    for (const auto& fam : families) {
+      ContextMenu::Column col;
+      col.header = fam.name;
+      for (int i = 0; i < fam.n; ++i)
+        col.items.push_back(makeItem(fam.modes[i]));
+      cols.push_back(std::move(col));
+    }
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "studioreverb") {
     // Studio reverb: the 25 voices as a 5-column x 5-row grid in
     // StudioReverb::kModeDisplayOrder (display-only: Reverse Swell sits
@@ -6014,14 +6063,17 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     return out;
   }
   if (kind == "c1Chorus") {
-    // The 3 factory c1Chorus presets: Default = the BYTE-EXACT fresh-insert
+    // The 4 factory c1Chorus presets: Default = the BYTE-EXACT fresh-insert
     // state (the 2026-12-15 default-preset law: level 0.5, mode 0, intensity
     // 0.5, vibDepth 0.5, vibRate 0.5, stereoSpread 1, block mix 0.5), Classic
     // = the subtle ensemble (low intensity, spread ON), Ensemble = the wide
-    // wash (high intensity, spread OFF). The zero-seed law: every row carries
-    // ALL params (incl. the block mix) with c1ChorusMode FIRST (the bbdChorus
-    // rule); no mode ever moves a knob, so the captured dials ARE what runs.
-    // Key order mirrors presetCapture's c1Chorus branch.
+    // wash (high intensity, spread OFF), Spin = the 2026-12 eight-mode wave's
+    // quadrature vibrato (mode 5 -- the dry is muted, so the audition is the
+    // pure modulated wet; the row could NOT be named "Ensemble": the mode-0
+    // wash row above already carries that name). The zero-seed law: every row
+    // carries ALL params (incl. the block mix) with c1ChorusMode FIRST (the
+    // bbdChorus rule); no mode ever moves a knob, so the captured dials ARE
+    // what runs. Key order mirrors presetCapture's c1Chorus branch.
     struct C1Preset {
       const char* name;
       double mode, level, intensity, vibDepth, vibRate, spread;
@@ -6030,6 +6082,7 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Default",  0.0, 0.5, 0.50, 0.5, 0.50, 1.0},
         {"Classic",  0.0, 0.5, 0.25, 0.3, 0.40, 1.0},
         {"Ensemble", 0.0, 0.5, 0.85, 0.6, 0.55, 0.0},
+        {"Spin",     5.0, 0.5, 0.50, 0.7, 0.40, 1.0},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kC1ChorusPresets) {

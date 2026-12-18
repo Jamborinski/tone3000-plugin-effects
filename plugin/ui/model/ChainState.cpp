@@ -413,8 +413,13 @@ ChainItem parseItem(const juce::var& v) {
     // toggle's carrier law). Default 1 = hard dry-left/wet-right.
     item.c1ChorusStereoSpread =
         juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusStereoSpread", 1.0));
+    // The 2026-12 eight-mode wave widened this clamp 0..1 -> 0..kNumModes-1
+    // (the BbdChorus idiom above): the old-world values 0/1 load unchanged;
+    // out-of-range ints clamp to the new envelope instead of silently folding
+    // every mode > 1 back into Vibrato.
     item.c1ChorusMode = static_cast<int>(juce::jlimit(
-        0.0, 1.0, num(v["params"], "c1ChorusMode", 0)));
+        0.0, static_cast<double>(C1Chorus::kNumModes) - 1.0,
+        num(v["params"], "c1ChorusMode", 0)));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.

@@ -9,12 +9,13 @@
 //   protocol is run TWICE per configuration and the SECOND (warm) run is
 //   the one guarded — the house cold-start policy.
 //
-// Matrix: both modes (Chorus / Vibrato) at DEFAULT Params (the NSDMI face —
-// only mode varies), params seeded BEFORE prepare() (house lesson: prepare()
-// re-applies setParams; a post-prepare setParams would ride smoothing ramps
-// instead of snapping). A FRESH stimulus per configuration (the C8
-// contamination fix — an engine can drive a shared in-place buffer toward
-// silence and contaminate the next config).
+// Matrix: ALL EIGHT modes (the 2026-12 eight-mode wave, spec
+// spc-1797570028259) at DEFAULT Params (the NSDMI face — only mode varies),
+// params seeded BEFORE prepare() (house lesson: prepare() re-applies
+// setParams; a post-prepare setParams would ride smoothing ramps instead of
+// snapping). A FRESH stimulus per configuration (the C8 contamination fix —
+// an engine can drive a shared in-place buffer toward silence and contaminate
+// the next config).
 //
 // Cap law (house keep-efficient, per the StudioComp/Reverb ceiling
 // precedent): the cap is 3x the worst measured median. ==== INTEGRATOR
@@ -41,16 +42,23 @@ namespace {
 constexpr int kFs = 48000;
 constexpr int kBlock = 128;
 
-// Integration 2026-12-17 (HEAD 7755a1c9 + the three C-1 lanes): the
+// Integration 2026-12-17, RE-BASELINED for the eight-mode wave (spec
+// spc-1797570028259; HEAD 68a7acac + the C-1 eight-mode lane): the
 // [c1cpguard-baseline] medians of CpuBaselinePerMode (blk128, stereo 48 kHz,
 // 440 Hz @0.2, median-of-3-passes-of-256, warm; protocol run twice, the
 // second pinned):
-//   Chorus  4.42 us/block
-//   Vibrato 4.29 us/block
+//   Chorus   4.93 us/block      Ensemble  6.72 us/block
+//   Vibrato  4.92 us/block      Wide      5.15 us/block
+//   Warped   5.29 us/block      Spin      4.84 us/block
+//   Swell    4.93 us/block      Random    4.39 us/block
+// The reference pair drifted up from the 2026-12-17 first-pin run
+// (Chorus 4.42 / Vibrato 4.29 at HEAD 7755a1c9) with the intervening C-1
+// lanes — the re-baseline is on the CURRENT tree, per the house policy.
 // House cap law: 3x the worst (the StudioComp kStudioCompCeiling*Us
 // precedent: 3x 49.87 = 149.6 -> 150.0), rounded up past the ~3% run-to-run
-// spread seen between the two protocol runs.
-constexpr double kC1ChorusCeilingUs = 13.5;  // 3x worst Chorus 4.42 = 13.26
+// spread seen between the two protocol runs. The worst mode is Ensemble (the
+// second-voice read adds one Lagrange-3 tap per channel per sample).
+constexpr double kC1ChorusCeilingUs = 20.5;  // 3x worst Ensemble 6.72 = 20.16
 
 double medianOf(std::vector<double> v) {
   std::sort(v.begin(), v.end());
@@ -113,7 +121,7 @@ double measureWarm(C1Chorus& e, const juce::AudioBuffer<float>& buf) {
 // Rows: [c1cpguard-baseline] mode=<m> name=<mode> median=<us>/block.
 TEST(C1ChorusCeiling, CpuBaselinePerMode) {
   juce::Logger::setCurrentLogger(nullptr);
-  std::cerr << "\n[C-1 Chorus CPU baseline] (2 modes, default Params, blk128, "
+  std::cerr << "\n[C-1 Chorus CPU baseline] (8 modes, default Params, blk128, "
                "stereo, 48 kHz, 440 Hz sine @0.2; median-of-3-passes-of-256, "
                "warm 64; protocol run twice, the SECOND run pinned)\n";
   for (int m = 0; m < C1Chorus::kNumModes; ++m) {

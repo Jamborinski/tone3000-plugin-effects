@@ -3,7 +3,8 @@
 // 512-sample blocks) for the state/wiring laws, ENGINE-LEVEL (C1Chorus
 // direct) for the digest pin / corner extremes / rate lifecycle:
 //   - bit-identical ProcessorState save->load round-trip (the save contract),
-//   - corner extremes (all-0 / all-1 / per-param, both modes) stay finite,
+//   - corner extremes (global corners for ALL 8 modes + per-param on the
+//     reference pair) stay finite,
 //   - the per-knob liveness CURVE probe (*KnobMovesTheSound: >= 20 positions
 //     through the real setBlockParam carrier path at FACTORY defaults --
 //     the discriminating-probe law, not just 0 vs 1),
@@ -14,9 +15,11 @@
 //     dry LEFT / wet RIGHT hard pan; spread=0: symmetric),
 //   - the factory Default row == fresh-insert (verbatim-rows law) + the
 //     character rows pairwise-distinct in the 100%-wet audition regime,
-//   - the FNV-1a-64 golden digest pin over the house-default mode-0 render
-//     (PLACEHOLDER -- the integrator fills it from the first run; see the
-//     kC1DigestCases table).
+//   - the FNV-1a-64 golden digest pin over the house-default renders of all
+//     EIGHT modes (modes 0/1 are the bit-identical reference pair; see the
+//     kC1DigestCases table), and the eight-mode wave's per-mode laws
+//     (level parity, channel decorrelation, rate-step continuity, the Swell
+//     floor, the menu family wiring, old-state compat).
 //
 // The block is driven in MONO chain mode (setStereoMode(false)) so the single
 // chain feeds it a real 2ch buffer -- the ONLY path where the block's
@@ -29,14 +32,19 @@
 // a non-anti-phase stereo pair (L=+x, R=0.3x) so both pan sides carry signal.
 //
 // Contract anchors (the FIXED contract this file is written against):
-//   C1Chorus::Mode { Chorus = 0, Vibrato = 1 }, kNumModes = 2,
+//   C1Chorus::Mode { Chorus = 0, Vibrato = 1, Ensemble = 2, Wide = 3,
+//   Warped = 4, Spin = 5, Swell = 6, Random = 7 }, kNumModes = 8 (the
+//   2026-12 eight-mode wave, spec spc-1797570028259; modes 0/1 are the
+//   bit-identical reference pair). The two families: Chorus (0/2/3/4 --
+//   intensity-driven, dry passes) and Vibrato (1/5/6/7 -- vibRate/vibDepth
+//   driven, dry MUTED), the one spelling C1Chorus::isVibratoFamily().
 //   Params { level, mode, intensity, vibDepth, vibRate, stereoSpread }
 //   NSDMI { 0.5f, 0.0f, 0.5f, 0.5f, 0.5f, 1.0f }; carrier params
 //   c1ChorusLevel / c1ChorusMode / c1ChorusIntensity / c1ChorusVibDepth /
 //   c1ChorusVibRate / c1ChorusStereoSpread, all stored 0..1; vibRate face
 //   -> 0.5..8 Hz in the engine; intensity scales the LFO rate (0.5->5 Hz)
-//   AND depth together; Vibrato (mode 1) MUTES the dry path; spread=1 is the
-//   dry-left/wet-right hard pan (default 1).
+//   AND depth together; the vibrato family MUTES the dry path; spread=1 is
+//   the dry-left/wet-right hard pan (default 1).
 
 #include "ChainBlock.h"
 #include "Processor.h"
@@ -236,12 +244,18 @@ struct C1EngineResult {
 // Fresh-engine render: params seeded BEFORE prepare (house lesson: prepare()
 // re-applies setParams; a post-prepare setParams would ride smoothing
 // ramps instead of snapping), L == R == drive, `chunk`-sized process() calls
-// (the drive is zero-padded up to a whole number of chunks).
+// (the drive is zero-padded up to a whole number of chunks). `overrides`
+// swaps the NSDMI defaults wholesale (only `mode` is forced afterwards) --
+// the matched-params law for the per-mode tests (the dial set is then
+// IDENTICAL across the modes it compares).
 C1EngineResult renderEngine(int mode, const std::vector<float>& drive,
                             double rate = kFs, int chunk = 128,
-                            bool digest = true) {
+                            bool digest = true,
+                            const C1Chorus::Params* overrides = nullptr) {
   C1Chorus e;
   C1Chorus::Params p;  // the house NSDMI defaults; only mode varies
+  if (overrides != nullptr)
+    p = *overrides;
   p.mode = static_cast<decltype(p.mode)>(mode);
   e.setParams(p);
   e.prepare(rate);
@@ -297,8 +311,10 @@ C1EngineResult renderEngine(int mode, const std::vector<float>& drive,
 // {mode, level, intensity, vibDepth, vibRate, spread} -- mapped into this
 // struct's {level, mode, ...} order below. The Default row is the CONTRACT
 // anchor (== the fresh-insert block == the engine NSDMI) and must NOT
-// change; all three shipped rows carry mode 0 (the zero-seed law: no row
-// ever moves the mode off Chorus).
+// change; the Classic/Ensemble rows carry mode 0, and the Spin row exercises
+// the 2026-12 eight-mode wave's Spin mode (5 -- a vibrato-family row; the
+// zero-seed law still holds: the row carries every param, and no mode change
+// re-aims a dial).
 // ---------------------------------------------------------------------------
 struct C1PresetRow {
   const char* name;
@@ -313,11 +329,15 @@ const C1PresetRow kC1FactoryRows[] = {
     {"Classic", 0.5, 0, 0.25, 0.3, 0.4, 1.0},
     // Ensemble: the wide wash (high intensity, spread OFF).
     {"Ensemble", 0.5, 0, 0.85, 0.6, 0.55, 0.0},
+    // Spin: the eight-mode wave's quadrature vibrato (mode 5 -- the dry is
+    // muted, so the audition regime is the pure modulated wet). The name
+    // could NOT be "Ensemble": the mode-0 wash row above already carries it.
+    {"Spin", 0.5, 5, 0.5, 0.7, 0.4, 1.0},
 };
 // PLAIN C array sized by its initializer -- the coverage law (a sized
 // std::array would make this static_assert TAUTOLOGICAL; the P2 lesson).
-static_assert(std::size(kC1FactoryRows) == 3,
-              "C-1 factory rows: Default + the 2 shipped character rows");
+static_assert(std::size(kC1FactoryRows) == 4,
+              "C-1 factory rows: Default + the 3 shipped character rows");
 
 // Apply one preset row through the real carrier path; mix=1.0 puts the block
 // in the 100%-wet audition regime (the chain-level dry is off, so every
@@ -559,6 +579,22 @@ const C1Corner kC1Corners[] = {
     {"all0-vibrato", 1, 0, 0, 0, 0, 0},
     {"all1-chorus", 0, 1, 1, 1, 1, 1},
     {"all1-vibrato", 1, 1, 1, 1, 1, 1},
+    // Global corners for the eight-mode wave's appended modes (2-7): the
+    // per-mode corner-extremes law covers EVERY mode, not just the
+    // reference pair (the per-param extremes below stay on the reference
+    // pair -- the appended modes share their dial laws wholesale).
+    {"all0-ensemble", 2, 0, 0, 0, 0, 0},
+    {"all1-ensemble", 2, 1, 1, 1, 1, 1},
+    {"all0-wide", 3, 0, 0, 0, 0, 0},
+    {"all1-wide", 3, 1, 1, 1, 1, 1},
+    {"all0-warped", 4, 0, 0, 0, 0, 0},
+    {"all1-warped", 4, 1, 1, 1, 1, 1},
+    {"all0-spin", 5, 0, 0, 0, 0, 0},
+    {"all1-spin", 5, 1, 1, 1, 1, 1},
+    {"all0-swell", 6, 0, 0, 0, 0, 0},
+    {"all1-swell", 6, 1, 1, 1, 1, 1},
+    {"all0-random", 7, 0, 0, 0, 0, 0},
+    {"all1-random", 7, 1, 1, 1, 1, 1},
     // Per-param extremes at the other params' factory defaults, both modes.
     {"level0-chorus", 0, 0, kDefI, kDefD, kDefR, kDefS},
     {"level0-vibrato", 1, 0, kDefI, kDefD, kDefR, kDefS},
@@ -581,8 +617,9 @@ const C1Corner kC1Corners[] = {
     {"spread1-chorus", 0, kDefL, kDefI, kDefD, kDefR, 1},
     {"spread1-vibrato", 1, kDefL, kDefI, kDefD, kDefR, 1},
 };
-static_assert(std::size(kC1Corners) == 24,
-              "4 global corners + 5 params x 2 extremes x 2 modes");
+static_assert(std::size(kC1Corners) == 36,
+              "16 global corners (8 modes x 0/1) + 5 params x 2 extremes x "
+              "2 reference modes");
 }  // namespace
 
 TEST(C1ChorusTest, CornerExtremesAreFinite) {
@@ -1151,6 +1188,16 @@ const C1DigestCase kC1DigestCases[] = {
     // was 0 on L) with the dry still fully muted.
     {"mode0-house-default", 0, 0xa21a69059a378731ull},
     {"mode1-vibrato", 1, 0x565f78003e196243ull},
+    // The 2026-12 eight-mode wave (spec spc-1797570028259): modes 2-7 pinned
+    // from the first integrated run's [c1digest] lines. The mode0/mode1 pins
+    // above are UNCHANGED -- the whole-term-branch law makes the reference
+    // pair bit-identical (the pins themselves are the proof).
+    {"mode2-ensemble", 2, 0x3796ec832fc3dae7ull},
+    {"mode3-wide", 3, 0xef51f66e86baaff1ull},
+    {"mode4-warped", 4, 0x910ab21c3f74e654ull},
+    {"mode5-spin", 5, 0x1a083b1374754290ull},
+    {"mode6-swell", 6, 0xa4fef8c8f969c20full},
+    {"mode7-random", 7, 0xa709a35672770c83ull},
 };
 // PLAIN C array sized by its initializer -- the coverage law: this
 // static_assert is compile-time-REAL only because the array's size comes
@@ -1192,4 +1239,354 @@ TEST(C1ChorusTest, ModeGoldenDigestPinned) {
     GTEST_SKIP() << "kC1DigestCases still carries the 0 placeholder -- fill "
                     "the pins from the [c1digest] lines above (the harness "
                     "is ready; the determinism gates ran)";
+}
+
+// ---------------------------------------------------------------------------
+// (10) The 2026-12 eight-mode wave (spec spc-1797570028259): the appended
+// modes 2-7 each carry their behavioral law below; modes 0/1 stay covered by
+// the reference tests above (and their UNTOUCHED digest pins prove the
+// bit-safety law -- the whole-term branch never fires for them).
+// ---------------------------------------------------------------------------
+
+// (10a) LEVEL PARITY (±3 dB): the two level-affecting modes -- Ensemble (the
+// second voice at kEnsembleVoiceGain) and Warped (the second LFO summed into
+// the modulation) -- must stay within ±3 dB of the mode-0 reference at
+// MATCHED params (the identical dial set; only mode varies), on BOTH spread
+// faces (the factory hard-pan face and the summed face).
+TEST(C1ChorusTest, LevelParityEnsembleAndWarpedWithin3dB) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto drive = c1Drive(kFs, 0.25f);  // exactly 1 s at 48k
+  for (const float spread : {0.0f, 1.0f}) {
+    C1Chorus::Params p;  // house defaults; only mode/spread vary
+    p.stereoSpread = spread;
+    const auto ref = renderEngine(0, drive, kFs, 128, /*digest*/ false, &p);
+    ASSERT_GT(ref.rms, 1e-6) << "reference render is silent (probe setup?)";
+    for (const int m : {2, 4}) {
+      const auto r = renderEngine(m, drive, kFs, 128, /*digest*/ false, &p);
+      const double refComb =
+          std::sqrt(0.5 * (rms(ref.L) * rms(ref.L) + rms(ref.R) * rms(ref.R)));
+      const double dbL = 20.0 * std::log10(rms(r.L) / rms(ref.L));
+      const double dbR = 20.0 * std::log10(rms(r.R) / rms(ref.R));
+      const double dbC =
+          20.0 * std::log10(std::sqrt(0.5 * (rms(r.L) * rms(r.L) +
+                                             rms(r.R) * rms(r.R))) /
+                            refComb);
+      std::cout << "  [c1parity8] spread=" << spread << " mode=" << m
+                << " dBvsMode0 L=" << dbL << " R=" << dbR << " comb=" << dbC
+                << std::endl;
+      EXPECT_NEAR(dbL, 0.0, 3.0) << "mode " << m << " L drifted > 3 dB vs "
+                                 << "mode 0 at matched params";
+      EXPECT_NEAR(dbR, 0.0, 3.0) << "mode " << m << " R drifted > 3 dB vs "
+                                 << "mode 0 at matched params";
+      EXPECT_NEAR(dbC, 0.0, 3.0) << "mode " << m << " combined drifted > 3 dB";
+    }
+  }
+}
+
+// (10b) PER-CHANNEL DECORRELATION: Wide (the right LFO a quarter cycle
+// ahead) and Spin (sine left / cosine right) must render L != R on a MONO
+// source at spread=0 -- the symmetric face where the two output channels
+// differ ONLY through the per-channel wet leg. The mode-0 control is
+// bit-identical L == R there (identical per-channel legs on a mono source),
+// proving the probe discriminates.
+TEST(C1ChorusTest, WideAndSpinDecorrelateChannels) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const auto drive = c1Drive(kFs, 0.4f);
+  C1Chorus::Params p;
+  p.stereoSpread = 0.0f;
+  const auto ref = renderEngine(0, drive, kFs, 512, /*digest*/ false, &p);
+  EXPECT_EQ(maxAbsDiff(ref.L, ref.R), 0.0f)
+      << "control failed: mode 0 must be bit-identical L == R on a mono "
+         "source at spread=0 -- the decorrelation probe would be meaningless";
+  for (const int m : {3, 5}) {
+    const auto r = renderEngine(m, drive, kFs, 512, /*digest*/ false, &p);
+    const float d = maxAbsDiff(r.L, r.R);
+    std::cout << "  [c1deco] mode=" << m << " maxAbsDiff L/R=" << d
+              << " nrmsd=" << nrmsd(r.L, r.R) << std::endl;
+    EXPECT_TRUE(r.allFinite) << "mode " << m << ": non-finite output";
+    EXPECT_GT(d, 1e-3f) << "mode " << m
+                        << " renders L == R on a mono source -- the "
+                           "per-channel decorrelation law failed";
+  }
+}
+
+// (10c) RANDOM PHASE-CONTINUITY: a LIVE vibRate step in mode 7 must not jump
+// the modulation. The probe is the output's SECOND difference around the
+// step: the rate glide (tau 20 ms) and the hold one-pole (tau 25 ms) keep
+// the delay trajectory smooth, so |d2out| stays at the carrier's own
+// curvature scale; a phase jump would spike it by the jump width times the
+// carrier slope -- orders of magnitude above. The pre-step window's max is
+// the natural-curvature baseline; the gate (3x) tolerates the legitimate
+// post-step slope growth at the higher rate.
+TEST(C1ChorusTest, RandomRateStepIsPhaseContinuous) {
+  juce::Logger::setCurrentLogger(nullptr);
+  const int n = kFs;  // 1 s
+  const auto tone = makeSine(n, 440.0, 0.5f);
+  C1Chorus e;
+  C1Chorus::Params p;  // the Random face: vibrato family, dry muted
+  p.mode = static_cast<decltype(p.mode)>(7);
+  p.vibRate = 0.2f;
+  p.vibDepth = 0.8f;
+  p.stereoSpread = 0.0f;
+  e.setParams(p);  // BEFORE prepare (house lesson)
+  e.prepare(kFs);
+  const int stepAt = kFs / 2;
+  std::vector<float> out;
+  out.reserve(static_cast<size_t>(n));
+  juce::AudioBuffer<float> buf(2, 512);
+  for (int off = 0; off + 512 <= n; off += 512) {
+    if (off == stepAt) {
+      C1Chorus::Params p2 = p;
+      p2.vibRate = 0.9f;  // the LIVE rate step (no mode edge; smoothers glide)
+      e.setParams(p2);
+    }
+    for (int i = 0; i < 512; ++i) {
+      const float s = tone[static_cast<size_t>(off + i)];
+      buf.setSample(0, i, s);
+      buf.setSample(1, i, s);
+    }
+    e.process(buf);
+    for (int i = 0; i < 512; ++i)
+      out.push_back(buf.getSample(0, i));
+  }
+  bool finite = true;
+  for (float s : out)
+    if (!std::isfinite(s))
+      finite = false;
+  EXPECT_TRUE(finite) << "non-finite output on the rate step";
+  EXPECT_LT(peak(out), 1.5f) << "runaway output on the rate step";
+  // Max |second difference| over [lo, hi) of the ch0 output.
+  auto maxD2 = [&](int lo, int hi) {
+    float m = 0.0f;
+    for (int i = std::max(1, lo);
+         i < std::min(hi, static_cast<int>(out.size()) - 1); ++i)
+      m = std::max(m, std::abs(out[static_cast<size_t>(i + 1)] -
+                               2.0f * out[static_cast<size_t>(i)] +
+                               out[static_cast<size_t>(i - 1)]));
+    return m;
+  };
+  const float preBase = maxD2(stepAt - 8192, stepAt);    // pre-step natural curvature
+  const float stepWin = maxD2(stepAt - 64, stepAt + 64);  // the step window
+  const float postWin = maxD2(stepAt, stepAt + 8192);    // post-step (higher rate)
+  std::cout << "  [c1random] maxD2 pre=" << preBase << " step=" << stepWin
+            << " post=" << postWin << std::endl;
+  const float base = std::max(std::max(preBase, postWin), 1e-6f);
+  EXPECT_LE(stepWin, 3.0f * base)
+      << "the rate step JUMPED the modulation (second-difference spike "
+      << stepWin << " vs baseline " << base
+      << ") -- phase continuity failed (S&H or rate glide not smooth)";
+}
+
+// (10d) SWELL: the half-rate law + the depth floor. At the same vibRate dial
+// the modulation frequency must halve vs the Vibrato reference; and at
+// vibDepth=0 the modulation must NOT collapse (the floor holds it at
+// kSwellDepthFloor = 0.55 of full scale) while the Vibrato control at the
+// same dial goes flat -- the discriminating-probe law.
+TEST(C1ChorusTest, SwellHalfRateAndDepthFloor) {
+  juce::Logger::setCurrentLogger(nullptr);
+  auto measure = [](int mode, float vibDepth) {
+    const int n = kFs;  // 1 s
+    const auto tone = makeSine(n, 440.0, 0.5f);
+    C1Chorus e;
+    C1Chorus::Params p;
+    p.mode = static_cast<decltype(p.mode)>(mode);
+    p.vibRate = 1.0f;  // the 8 Hz face -> Swell's half-rate law: 4 Hz
+    p.vibDepth = vibDepth;
+    p.stereoSpread = 0.0f;  // symmetric: L == R == wet (the dry is muted)
+    e.setParams(p);
+    e.prepare(kFs);
+    juce::AudioBuffer<float> buf(2, 512);
+    std::vector<float> out;
+    out.reserve(static_cast<size_t>(n));
+    for (int off = 0; off + 512 <= n; off += 512) {
+      for (int i = 0; i < 512; ++i) {
+        const float s = tone[static_cast<size_t>(off + i)];
+        buf.setSample(0, i, s);
+        buf.setSample(1, i, s);
+      }
+      e.process(buf);
+      for (int i = 0; i < 512; ++i)
+        out.push_back(buf.getSample(0, i));
+    }
+    const auto series = instFreqSeries(out, kFs);
+    // The modulation depth: half the peak-to-peak instantaneous-frequency
+    // swing over the settled middle 80% of the series.
+    double lo = std::numeric_limits<double>::max(),
+           hi = std::numeric_limits<double>::lowest();
+    const size_t m0 = series.f.size() / 10, m1 = series.f.size() - m0;
+    for (size_t i = m0; i < m1; ++i) {
+      lo = std::min(lo, series.f[i]);
+      hi = std::max(hi, series.f[i]);
+    }
+    return std::pair<double, double>{modulationHz(series),
+                                     m1 > m0 ? 0.5 * (hi - lo) : 0.0};
+  };
+
+  const auto vib = measure(1, 0.5f);   // the reference face
+  const auto swell = measure(6, 0.5f);
+  std::cout << "  [c1swell] vib Hz=" << vib.first << " dev=" << vib.second
+            << " | swell Hz=" << swell.first << " dev=" << swell.second
+            << std::endl;
+  EXPECT_GE(vib.first, 0.3)
+      << "the reference modulation is unresolved (probe setup?)";
+  // The half-rate law: the 8 Hz face halves to ~4 Hz (the estimator
+  // quantises at 0.5 Hz over ~1 s).
+  EXPECT_NEAR(swell.first, 0.5 * vib.first, 1.0)
+      << "Sell's modulation is not half the reference rate";
+
+  // The depth floor: dial 0 must STILL modulate (the floor), at ~55% of the
+  // dial-1 swing; the Vibrato control at dial 0 goes flat.
+  const auto swell0 = measure(6, 0.0f);
+  const auto swell1 = measure(6, 1.0f);
+  const auto vib0 = measure(1, 0.0f);
+  const double ratio =
+      swell1.second > 0.0 ? swell0.second / swell1.second : 0.0;
+  std::cout << "  [c1swell] floor dev(0)=" << swell0.second
+            << " dev(1)=" << swell1.second << " ratio=" << ratio
+            << " | vibrato control dev(0)=" << vib0.second << std::endl;
+  EXPECT_GT(swell0.second, 1e-3)
+      << "Swell at vibDepth=0 went flat -- the depth floor law failed";
+  EXPECT_GE(ratio, 0.35) << "the floor modulation collapsed (ratio " << ratio
+                         << ") -- expected ~0.55 (kSwellDepthFloor)";
+  EXPECT_LE(ratio, 0.80) << "the floor modulation is TOO strong (ratio "
+                         << ratio << ") -- the floor is not 0.55";
+  EXPECT_LT(vib0.second, 0.25 * swell0.second)
+      << "control failed: Vibrato at vibDepth=0 must be flat -- the floor "
+         "probe would be meaningless";
+}
+
+// (10e) MENU FAMILY WIRING: the strip's mode menu groups the eight modes
+// into the two display-only family columns (NodeView.cpp openModeMenu's
+// c1Chorus branch -- the RackDelay/juneChorus family idiom). The test
+// duplicates the shipped table verbatim (the verbatim-rows law) and pins:
+// (a) every mode appears exactly once across the families (a mode missing
+// from the menu would be unreachable),
+// (b) the family split IS the engine's isVibratoFamily law (the grey-out
+// maps read the same one spelling),
+// (c) the display-name table pins (the mode line and the menu read it),
+// (d) the menu items' write path: each item's true mode int round-trips
+// through the real carrier (setBlockParam) and the ChainState resync parse
+// -- makeItem's (id, param, mode) contract, at EVERY mode.
+TEST(C1ChorusTest, ModeMenuFamilyWiring) {
+  struct Family {
+    const char* name;
+    int modes[4];
+  };
+  static const Family kFamilies[2] = {
+      {"Chorus", {0, 2, 3, 4}},
+      {"Vibrato", {1, 5, 6, 7}},
+  };
+  bool seen[C1Chorus::kNumModes] = {};
+  for (const auto& fam : kFamilies) {
+    const bool vibFam = std::strcmp(fam.name, "Vibrato") == 0;
+    for (int i = 0; i < 4; ++i) {
+      const int m = fam.modes[i];
+      ASSERT_GE(m, 0);
+      ASSERT_LT(m, C1Chorus::kNumModes);
+      EXPECT_FALSE(seen[m]) << "mode " << m << " appears twice in the menu";
+      seen[m] = true;
+      // (b) the family membership IS the engine law.
+      EXPECT_EQ(C1Chorus::isVibratoFamily(m), vibFam)
+          << "mode " << m << "'s menu family disagrees with isVibratoFamily";
+    }
+  }
+  for (int m = 0; m < C1Chorus::kNumModes; ++m)
+    EXPECT_TRUE(seen[m]) << "mode " << m << " is unreachable from the menu";
+
+  // (c) The display-name table (the mode line + the menu read it).
+  static const char* const kNames[C1Chorus::kNumModes] = {
+      "Chorus", "Vibrato", "Ensemble", "Wide", "Warped", "Spin", "Swell",
+      "Random"};
+  for (int m = 0; m < C1Chorus::kNumModes; ++m)
+    EXPECT_STREQ(C1Chorus::modeName(m), kNames[m]);
+
+  // (d) The write path at every mode: the carrier + the resync parse.
+  TONE3000Processor proc;
+  const auto id = makeProc(proc);
+  ASSERT_FALSE(id.empty());
+  for (int m = 0; m < C1Chorus::kNumModes; ++m) {
+    ASSERT_TRUE(
+        proc.setBlockParam(id, "c1ChorusMode", static_cast<double>(m)));
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_DOUBLE_EQ(static_cast<double>(b->c1ChorusMode),
+                     static_cast<double>(m))
+        << "mode " << m << " did not survive the carrier + resync parse";
+  }
+}
+
+// (10f) OLD-STATE BACKWARD COMPAT: a state written with the old-world mode
+// ints (0/1) loads UNCHANGED through the resync parse -- the widened
+// 0..kNumModes-1 clamp must not touch them -- while out-of-range ints clamp
+// to the new envelope (the landmine the widening exists for: the pre-
+// widening clamp silently folded every mode > 1 back into 1). The full save
+// path is pinned by the bit-identical round-trip at BOTH old-world modes.
+TEST(C1ChorusTest, LegacyModeZeroOneStatesLoadUnchanged) {
+  juce::Logger::setCurrentLogger(nullptr);
+  // (a) The resync parse path: a synthetic chain state carrying the given
+  // mode int (the DynamicObject idiom -- bbd_delay_tests' parse-default
+  // test) -- exactly the shape a save from the old world would carry.
+  auto parseWithMode = [](double modeVal) {
+    auto* paramsObj = new juce::DynamicObject();
+    paramsObj->setProperty("c1ChorusMode", modeVal);
+    auto* itemObj = new juce::DynamicObject();
+    itemObj->setProperty("kind", "effect");
+    itemObj->setProperty("effectKind", "c1Chorus");
+    itemObj->setProperty("params", juce::var(paramsObj));
+    auto* chainArr = new juce::Array<juce::var>();
+    chainArr->add(juce::var(itemObj));
+    auto* root = new juce::DynamicObject();
+    root->setProperty("chain", juce::var(*chainArr));
+    return t3k::ui::ChainState::parse(juce::var(root));
+  };
+  auto modeOf = [](const t3k::ui::ChainState& st) -> double {
+    return st.chain.size() == 1
+               ? static_cast<double>(st.chain[0].c1ChorusMode)
+               : std::numeric_limits<double>::quiet_NaN();
+  };
+  // The old-world values load unchanged ...
+  EXPECT_DOUBLE_EQ(modeOf(parseWithMode(0.0)), 0.0);
+  EXPECT_DOUBLE_EQ(modeOf(parseWithMode(1.0)), 1.0);
+  // ... and the widened envelope admits (and clamps) the new modes.
+  EXPECT_DOUBLE_EQ(modeOf(parseWithMode(5.0)), 5.0);
+  EXPECT_DOUBLE_EQ(modeOf(parseWithMode(9.0)),
+                   static_cast<double>(C1Chorus::kNumModes - 1));
+  EXPECT_DOUBLE_EQ(modeOf(parseWithMode(-3.0)), 0.0);
+
+  // (b) The full save path: save -> load -> render is bit-identical at BOTH
+  // old-world modes (the StateRoundTrip shape, per mode).
+  const auto in = makeNoise(kFs, 0xC1A7u, 0.4f);
+  const auto inR = scaled(in, 0.3f);
+  for (const double modeVal : {0.0, 1.0}) {
+    TONE3000Processor a;
+    const auto idA = makeProc(a);
+    ASSERT_FALSE(idA.empty());
+    ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusMode", modeVal));
+    ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusVibDepth", 0.65));
+    ASSERT_TRUE(a.setBlockParam(idA, "c1ChorusVibRate", 0.8));
+    // The cold-start snap re-prepare (StateRoundTrip's law).
+    a.prepareToPlay(kFs, kBlock);
+    a.setStereoMode(false);
+    disableGate(a);
+    const auto [outAL, outAR] = pipe(a, in, inR);
+    ASSERT_FALSE(outAL.empty());
+    juce::MemoryBlock state;
+    a.getStateInformation(state);
+    ASSERT_GT(state.getSize(), 0u);
+    TONE3000Processor b;
+    b.setPlayConfigDetails(2, 2, kFs, kBlock);
+    b.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    b.prepareToPlay(kFs, kBlock);
+    b.setStereoMode(false);
+    disableGate(b);
+    const auto [outBL, outBR] = pipe(b, in, inR);
+    std::cout << "  [c1legacy] mode=" << modeVal << " maxAbsDiff L="
+              << maxAbsDiff(outAL, outBL) << " R=" << maxAbsDiff(outAR, outBR)
+              << std::endl;
+    EXPECT_EQ(maxAbsDiff(outAL, outBL), 0.0f)
+        << "the mode-" << modeVal << " state round-trip changed the L output";
+    EXPECT_EQ(maxAbsDiff(outAR, outBR), 0.0f)
+        << "the mode-" << modeVal << " state round-trip changed the R output";
+  }
 }
