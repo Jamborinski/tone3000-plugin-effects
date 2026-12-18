@@ -100,11 +100,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/effects-invariants.md": {
-      "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
-      "sourceFingerprint": "sha256:795640d44548f4dc2982ee177887994e6fa51f7d8323c3a96efcacdd23cc2ec8",
-      "pageVersion": "sha256:32729324e0c847fc299d09f134019b461b07b64f848cc87fae0cc2fc17078a89",
+      "pageVersion": "sha256:0795cc6b350e4c7e92743bc4ec815b9552065507769171312c71cc50acdce86f",
       "completedBy": "pi",
-      "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
+      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a",
+      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
+      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29"
     },
     "/openwiki/systems/effects-map.md": {
       "gitHead": "687743f351c3573104ac302b93742c3c6159b1c2",
@@ -170,11 +170,11 @@
       "completedRunId": "a956909d-f72f-4369-9263-f14f31f1ada6"
     },
     "/openwiki/systems/reverb-families.md": {
-      "pageVersion": "sha256:78c376b4b0b4000f5df4cbf6b7c5786ee16f5101387ba8ed1eec02b7819efc4b",
+      "pageVersion": "sha256:db6829da24923485df472261bbe542593b31028d0c2f35c1dd506429bfb5afb6",
       "completedBy": "pi",
-      "completedRunId": "90cc992d-e80b-4245-af4b-f967243f797b",
-      "gitHead": "54756cebb11e8d86eb45e8e67cca706ae2c495c5",
-      "sourceFingerprint": "sha256:d2c5524689ca462e0f87077373f82c77a1372848c8f465e7c8929e0713e9c8bd"
+      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a",
+      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
+      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29"
     },
     "/openwiki/systems/spring-reverb.md": {
       "gitHead": "20b2139a52443761c438d3a1acca5e45280b929b",
@@ -198,11 +198,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/studio-compressor.md": {
+      "gitHead": "f5e9bf5cdfcef502b3b6da068b3f011902d258fb",
+      "sourceFingerprint": "sha256:fb57ae5d96ffafce1f7ca0f30ee21187fb2adcbbbc9cf3eb1378849aec3ef310",
       "pageVersion": "sha256:8e0cad87922150ab3ed79e3e3c071d2f408efad13177f4b6a3981425c42e6f39",
       "completedBy": "pi",
-      "completedRunId": "93438369-7c43-4dfd-8ca7-1a3011440e0c",
-      "gitHead": "f5e9bf5cdfcef502b3b6da068b3f011902d258fb",
-      "sourceFingerprint": "sha256:fb57ae5d96ffafce1f7ca0f30ee21187fb2adcbbbc9cf3eb1378849aec3ef310"
+      "completedRunId": "93438369-7c43-4dfd-8ca7-1a3011440e0c"
     },
     "/openwiki/systems/studio-delay.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",

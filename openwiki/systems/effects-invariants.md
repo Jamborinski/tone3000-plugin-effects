@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Effects DSP invariants"
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-07T04:14:01.544Z" }
+generated: { by: "pi", at: "2026-12-18T00:12:50.485Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-12T19:16:20.376Z
+    at: 2026-12-18T00:12:50.485Z
 sources:
   - id: openwiki-source-8037e2358a2c4f9b2c722a11
     resource: repo://AGENTS.md
@@ -17,6 +17,12 @@ sources:
     resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-36e3d489c281c677dc096cf1
     resource: repo://plugin/include/effects/studiocompressor/dsp/SCCrossover.hpp
+  - id: openwiki-source-188eb58cae406426dba902dc
+    resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
+  - id: openwiki-source-34942db957942a87aa1908e9
+    resource: repo://test/src/chain_load_param_restore_tests.cpp
   - id: openwiki-source-f7314a6753252640f3c29f89
     resource: repo://test/src/studio_delay_tests.cpp
 ---
@@ -90,3 +96,22 @@ user-eared contracts — never silently simplify a declined idea back in.
 Zero latency for all effects and ports regardless of license; the
 restore-funnel law (`prepare()` idempotent, never resets engine state);
 the wet-path one-pole smoothing tau is banned from feedback-loop feeds.
+
+## Fresh-insert Mix law (2026-12-17)
+
+**Every delay and reverb `EffectKind` seeds the block Mix at 50% (0.5)
+on fresh insert** (user ruling 2026-12-17: "any delays or reverbs should
+default their mix to 50%"). The per-kind seed lives in exactly ONE place —
+the fully-wet ternary in `addEffectBlock` (ProcessorChain.cpp):
+**RetroReverb, StudioReverb, and RackReverb were removed from it** (they
+seeded 100% from their kind intros, `ce8fdbd5` / `bfdfa9ec`); the other
+nine delay/reverb kinds were already balanced. **EchoBoost is deliberately
+NOT covered** — it is a Drive-category clean boost, fully wet by design,
+not a delay. Because the DSP applies a square taper (`m = mix²`,
+Processor.cpp), the 50% knob lands at **25% wet** — the regime every delay
+kind already ships in. Drift-proofing: `EveryDelayAndReverbKindSeeds-
+FreshMixAtFiftyPercent` (chain_load_param_restore_tests.cpp) pins all 12
+kinds' fresh serialized rows — the list cannot silently re-drift. Block-level
+Mix is never carried on preset rows (the Default-preset-row law: fresh
+insert == Default row; see presets-persistence). Non-delay/reverb fully-wet
+kinds (AmpTremolo, compressors, cabs, …) are untouched by this law.

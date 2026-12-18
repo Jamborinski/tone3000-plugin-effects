@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:32729324e0c847fc299d09f134019b461b07b64f848cc87fae0cc2fc17078a89",
+  "pageVersion": "sha256:0795cc6b350e4c7e92743bc4ec815b9552065507769171312c71cc50acdce86f",
   "claims": [
     {
       "id": "claim_a38590f035e74b73aed08acc85548c77",
@@ -91,10 +91,28 @@
           "version": "repo-file-v1:sha256:a6d8534f77bbcacd3fbc448a81689c66420a0cd4a33640cfe9318b66773b3b0b"
         }
       ]
+    },
+    {
+      "id": "claim_6aa961a98f3742e6874d1b819d7a6cb2",
+      "statement": "Mix-50 fresh-insert law (2026-12-17): every delay and reverb EffectKind seeds the block Mix at 0.5 on fresh insert; the per-kind seed is the fully-wet ternary in addEffectBlock (ProcessorChain.cpp) from which RetroReverb, StudioReverb, and RackReverb were removed (they seeded 1.0 since their kind intros ce8fdbd5/bfdfa9ec); EchoBoost is deliberately NOT covered (Drive-category clean boost, fully wet by design); the square taper m=mix² (Processor.cpp) puts the 50% default at 25% wet; EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent (chain_load_param_restore_tests.cpp) pins all 12 kinds' fresh serialized rows against re-drift.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp",
+          "version": "repo-file-v1:sha256:3412b55aba995b12ab642e5c6b940b40055d428161837ff900df4bb04f81df9b"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:65c879e52d0a012ac75def9a8964f4df4529c43752950cdd03bc3e6fb20e5cbc"
+        },
+        {
+          "resource": "repo://test/src/chain_load_param_restore_tests.cpp",
+          "version": "repo-file-v1:sha256:f2c4ee38e5cd7e58ef7cbf7bfa06fece9119a134883ace3f66e8d549e4611eec"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-12T19:16:20.376Z"
+    "at": "2026-12-18T00:12:50.485Z"
   }
 }

@@ -4,15 +4,17 @@ title: "Spring, Ocean & Retro reverb families"
 description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-17T18:20:23.357Z" }
+generated: { by: "pi", at: "2026-12-18T00:12:50.485Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-17T18:20:23.357Z
+    at: 2026-12-18T00:12:50.485Z
 sources:
   - id: openwiki-source-8888a3cc8005ad18b4b97700
     resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
     resource: repo://plugin/include/effects/retroreverb/RRDenormals.hpp
+  - id: openwiki-source-d103344a290c9a68e703f253
+    resource: repo://plugin/include/effects/retroreverb/xl/alt_voicing.hpp
   - id: openwiki-source-6c23a4b94ae8d6251039f6f5
     resource: repo://plugin/include/effects/retroreverb/xl/concert.hpp
   - id: openwiki-source-e467a1da613bf4f0e1f37915
@@ -25,6 +27,8 @@ sources:
     resource: repo://plugin/src/effects/retroreverb/RetroReVerb.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
     resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-fbe20d668cd183c9fb53adb2
@@ -195,8 +199,10 @@ edge.
 
 ### Test contract
 
-`RetroReverbTest`: **31/31** (12 tests added by the 2026-12-09 wave in
-`test/src/retro_reverb_tests.cpp`): bit-identical state round-trip,
+`RetroReverbTest`: **41/41** (12 tests added by the 2026-12-09 wave; +8 Alt
+liveness/click tests by the 2026-12-17 Alt feature; +`AltRichPlateToggleMidTail-
+IsRampSmoothed` (m19 rework) +`AltHighDecayDoesNotLimitCycle` (m8
+re-curation) in `test/src/retro_reverb_tests.cpp`): bit-identical state round-trip,
 corner extremes across all 28 modes, ≥30 s soak, block-size invariance
 {32…4096}, sample-rate lifecycle, oversampling island ×2/×4/×8, mix
 square-taper law, live-parameter click guard, XL fader liveness for
@@ -206,8 +212,8 @@ law (arrived → late-window RMS < first-tail-window, else late < 1e-4),
 never a silence floor. `ReverbMixParity` needed no threshold shift from
 the soft-clip change.
 
-`RetroReverbDigestPin`: **4 TESTs** (`test/src/retro_reverb_digest_pin_tests.cpp`,
-CPU-campaign WAVE 1, `00efb308`) — the latency tripwire (FNV-1a-64 over the
+`RetroReverbDigestPin`: **5 TESTs** (`test/src/retro_reverb_digest_pin_tests.cpp`,
+CPU-campaign WAVE 1 `00efb308` + Alt feature `e100f7ab`) — the latency tripwire (FNV-1a-64 over the
 28-mode `latencySamples()` vector == `0x43899d1d0dde10c3`, identical at
 ×1/×2/×4/×8 — the constant-0 contract, a tripwire not a discriminator), the
 28-mode ×1 render-digest matrix, the island rows (m0×8, m27×2/×4/×8), and a
@@ -215,10 +221,101 @@ fresh-instance stability check. Drive protocol: deterministic LCG band noise
 (seed `0x1234567 + 0x9E3779B9·ch`, amp 0.1, 2 s window), engine-level
 in-place. **Modes 0≡2 render bit-identically** (both run network 0 with
 identical predelay minima/spans — a bank-routing fact, recorded as-is per
-house law). These 32 rows are the standing bit-identity gate for any future
-RetroReverb engine change.
+house law). The 32 off-state rows + the 22 `AltRenderDigests` rows (modes 6–27
+Alt-on; v3/v4 re-records: m19 sanctioned default-inversion swap, m8 dead-zone
+note) are the standing bit-identity gate for any future RetroReverb engine
+change.
 
-### CPU-optimization campaign (2026-12-17 — CLOSED)
+### Alt voicing toggle (2026-12-17 — LANDED)
+
+Per-mode curated **alternate-voice toggle** for the XL programs (owner feature;
+RetroReverb ONLY). Mechanism: `xl/alt_voicing.hpp` — a 22-row constexpr
+`AltVoicing` table of **control-side deltas only** (decay remap `decay_lo/hi`,
+diffusion floor, `cap_alt`/`wet_gain_alt` overrides, mod rate×16/step-add/borrow,
+post-filter shelf/LPF shifts, dynamics force) + a `dual_state` m19 row with
+explicit on-state values; applied via a whole-term `if (p.alt)` branch in
+`XLEngineSet::setControlsImpl` — **hard-skip law**: off = pre-Alt code verbatim
+for the 21 single-state rows, zero new float ops when off, the WAVE-2
+`loop_cap_unit_` identity skip intact. No bank-blob regeneration, no topology
+change. Carrier `retroReverbAlt` (0/1 double, lit ≥0.5) across all five surfaces
+(ChainBlock NSDMI 0.0 · ProcessorChain BlockRow/sync/serialization/allowlist/
+isDiscreteEffect · ChainState · ProcessorState missing-key→0 · NodeView copy);
+UI = "Alt" header button on the tapA() slot (RackDelay idiom), **disabled+greyed
+on base modes 0–5**, mode-line suffix `"<Mode> · Alt: <word>"` via
+`RetroReverb::altName()`; presets: all 10 rows Alt=0.00 + capture/restore
+(Default row == fresh insert).
+
+**Owner rulings that fixed values (verbatim):** "dark halls alt oscilates" →
+m8 `cap_alt` 0.99 reverted to 0 (bounded ≠ musical — the owner ear outranks the
+stability grid); "dark hall still oscillates at high decay levels (about 95% and
+higher)" — "for dark halls alt mode only that is" → m8 re-curation; "replace the
+current rich plate default with the current lush" + "make an even lusher mode
+for its alt Lush mode" (rationale: the lush voicing "sounds more like IRs of the
+actual rich plate") → m19 default inversion; "rich hall is good now" → Rich
+Plate **APPROVED**.
+
+**Measured values (evidence `~/.pi/agent/campaign-evidence/zz_retroreverb_alt/`):**
+m19 default = lush cap **0.93** + remap 127/254 + floor 24 (the classic 0.88
+default is **DISCONTINUED** — a sanctioned, owner-ruled state change); m19 Alt =
+even-lush cap **0.98** + floor **48** (stability cliff measured at cap 1.02 —
+sustained limit cycle; shipped ≥0.04 below the cliff; floor sweep 24–63
+stability-identical — the floor rides the feedforward diffusion allpass, not the
+loop; Diffuse knob stays live above ~0.76); m8 = remap band **127/225**
+(`decay_hi` 254→225 — see the oscillation guard below); m22 fb-cell push **128**
+(192 passes-tight = instability onset, 254 violates the decay-0 cap); m21
+`wet_gain_alt` **0.35** (+40%, peak law); NO wet re-trims (m19 peak 1.97× the
+22-program median, inside the natural spread — two-trim law held).
+
+**bounded ≠ musical, now MEASURED:** the oscillation class the
+bounded/finite/soak tests could not hear (m8 Alt's ~500 Hz high-decay limit
+cycle passed every stability contract) got a permanent musical guard:
+`AltHighDecayDoesNotLimitCycle` — late-tail envelope **plateau** (min active
+≥2%-of-peak windowed RMS / peak; clean decay ≈0.02, limit cycle 0.27–0.65) <0.10
+at decay 0.90/0.95/1.00; the rejected old-row baselines (0.2722@0.95, 0.6470@1.00)
+are recorded in the test comment; non-vacuity proven revert-test-restore. The
+fix traced the trigger to the diffusion-floor interaction at raw ≥~230 (bands
+capping raw <~230 are clean at both 0.95 and 1.00). The **decay-0.5 digest pin
+is BLIND to m8 Alt re-curation** (the raw 176–190 dead zone renders
+bit-identically — the v4 pin note records this); the guard is the only high-decay
+pin for that row. Pattern: future cap-variant rows adopt the guard.
+
+**Dirt-sweep click-bound amendment:** `kM19DirtSweepClickBound = 6.0`,
+mode-19 dirt ONLY (the 3.0× guard was calibrated on the quiet classic; the
+owner-ruled louder default measures 4.41× lush / 4.76× even-lush — distributed
+growth, not a click: 23 deltas >0.30 across the ramp, max mid-ramp at dirt≈0.44,
+not the DAC-bypass branch; the dirt path is byte-unchanged). Owner-audition
+flag: revert WITH the voicing if the ear hears a dirt-sweep artifact.
+
+**Pin history:** v1 (`e100f7ab`: 32 off rows + 22 Alt rows) → v3 (`0a52c773`:
+m19 sanctioned re-record — off row classic→lush `0x2f80fa8ea5a20e77`, empirically
+== the old lush Alt row; alt row → even-lush `0x2c94eb837f14d1e9`) → v4
+(`5be07eac`: m8 Alt hash UNCHANGED `0x6af3d0d5a3ac7ee2` — dead-zone note). The
+53 frozen rows + islands + latency tripwire verified unmoved at every re-record.
+
+**Follow-up finding:** **m15 (Inverse Room) OFF-state soak instability
+(pre-existing)** — a value-no-op Alt config (floor→0, step→0) fails LongSoak at
+the heaviest corner (win1 1.61× running max, 0.26..0.72 beating 30 s) while the
+shipped m15 Alt row (E3 floor-only) passes; the off-state soak coverage
+{0,6,13,19,27} missed it — the Alt-dimension extension surfaced it. Backlog
+task #1; any off-state fix touches the frozen render law + pins → own pin
+protocol required. The approved m15 row (remap + step+4) measured UNSTABLE →
+E3 fallback per the never-ship-unstable law.
+
+**OPEN items (owner pending):** (1) motion-family curation verdict — modes
+17/18/20/26: the brief's "variance rises" claim is MEASURED-FALSE (8 metric
+variants; Alt smooths the envelope); rows pinned as liveness-shape + measured
+direction, table-only amendable. (2) Base-6 Alt wave — design complete
+(Controls-overlay on the base engine path, zero engine changes, reuses the XL
+carriers/UI; 6-row first pass proposed; step transients accepted as default —
+the base path has NO smoothing; mode-0≡2 digest-distinctness is the critical
+pin; `decay_optimization=false` excluded pending measurement).
+
+Commits: `e100f7ab` (stage-1 engine) + `523bcd86` (stage-2 carriers/UI/tests)
++ `f261c4b9` (m8 cap revert) + `0a52c773` (m19 rework) + `5be07eac` (m8
+re-curation + guard). Audits: stages 1–2 PASS no amends
+(`audit_stages1-2.md`); fix-commits audit per closeout.
+
+## SpringReverb (2026-12-17 — CLOSED)
 
 Fourth in the RackReverb → Conv-Reverb → StudioReverb → StudioCompressor
 series. Baseline `60861df3` → `54756ceb`: **2 commits** (pin wave +

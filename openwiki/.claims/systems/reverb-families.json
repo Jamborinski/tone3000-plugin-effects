@@ -1,14 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:78c376b4b0b4000f5df4cbf6b7c5786ee16f5101387ba8ed1eec02b7819efc4b",
+  "pageVersion": "sha256:db6829da24923485df472261bbe542593b31028d0c2f35c1dd506429bfb5afb6",
   "claims": [
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
-      "statement": "RetroReverb XL: 22 programs (XL::Programs + set_native_controls in concert48.hpp); level mechanics = levelFol loop-stability trim INSIDE the loop (dark_hall 0.98, rich_plate 0.88 caps) + post-engine wet_gain output trim (rich_plate 2.0, resonant_chords 0.25, multiband_delay 1.37, chamber 1.29, small_room 1.18); the wet gain never touches loop gain; retune rule: re-verify chain peak ceiling + budget pins. Program names are internal designations (dark_hall, rich_plate, …) — fine to keep; vendor references are not.",
+      "statement": "RetroReverb XL: 22 programs (XL::Programs + set_native_controls in concert48.hpp); level mechanics = levelFol loop-stability trim INSIDE the loop (dark_hall 0.98, rich_plate constexpr 0.88) + post-engine wet_gain output trim (rich_plate 2.0, resonant_chords 0.25, multiband_delay 1.37, chamber 1.29, small_room 1.18); the wet gain never touches loop gain; retune rule: re-verify chain peak ceiling + budget pins. SINCE THE 2026-12-17 ALT VOICING LAYER (xl/alt_voicing.hpp) effective caps/trims are state-overridable: rich_plate default = lush cap 0.93 (owner ruling — the constexpr 0.88 default is discontinued), Alt = even-lush 0.98; dark_hall Alt holds 0.98 with remap band 127/225; resonant_chords Alt wet 0.35. Program names are internal designations (dark_hall, rich_plate, …) — fine to keep; vendor references are not.",
       "evidence": [
         {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/alt_voicing.hpp",
+          "version": "repo-file-v1:sha256:bfee9979834aad9a855238b219f5c992fa8711dd1225810838b674c9a1290592"
+        },
+        {
           "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp",
-          "version": "repo-file-v1:sha256:b8317cf7067e82ae0cbd2fa6cb7026778de739eecc9ada8ba98825ad3b209ba5"
+          "version": "repo-file-v1:sha256:d173dc6e46cff6fb0a1219637c97d8a188bf8370e9df235c7733294ac69387a4"
         }
       ]
     },
@@ -35,12 +39,12 @@
           "version": "repo-lines-v1:sha256:bd739b1fdc194bd5559804400ac4c50e7129ce811334b302b72010c67081b332:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBkODM3NjU2NjViYmUyM2YwNzJhZTllMjMzYjI3YTQzNjQ5ODZjY2NjYjA1ZThkNTZmNjMwODM4NTdmMGJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI5ZWMyNzExMTgyZWFkMDBhZTUxZDIyODQ1MjZjYzM2YzJlYWEzMjgwMDZiYTk2YjM3YTkxYmJhMTg2ZmNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1MDY2N2UwYWJlMTc0ODA3NjA3MGMyZGFhNTcxNTYyNjg3NTI3MjUxNWE3ZWU3MzlkZGE5OTcxMWEwMWEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1YTAzMDk1MjI3NTdkYTE4OTllMjllYjIxOTc5MTM5ZmNiOGM2NGZiNGZmODUzNDgxYjZmMTkwMTFjNmUzOCJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp#L82-L121",
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp#L94-L133",
           "version": "repo-lines-v1:sha256:3c896ef3d5763655b253a6e7ab90771e7ad3289f7bb77c5516a701a148caea7b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5ZjU4YjZhYzE5OGU5NDYwZDE0YjMwM2I3Njc1Yzk1OWNmNTI0ZTExMzAwOGZkMGVkYTk2NjU5NTI5MzE0ZDAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0MWY2YjNhOTM0NWRhZjgyYTYwNGM4ODYzZGFkMDM0NmFhYTEwNGE1OGRhOGQwZjY2YjAyZDEwNDczNWZmNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzNjA5YzAwMzc2NjZlNzg5ZTRmY2E1NjcyYzI0ZmFhMDU2YWM2NGM5Y2MzMGRmOWRjNzZkZTMzM2EwMjA2YzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUyNmE2YzJkNzdmNWM2ZjhmYzQ4NzZiMGY1ZDYxMTc5MjM1OWQxZmEzODFjOGJmZWZhOGQ3NmFhZjEwODc4MjEifQ"
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:f21994e38134bd48b305d89e8c56163d5c08e34efd567ac1aa7d9f077798c0af"
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
         }
       ]
     },
@@ -56,7 +60,7 @@
     },
     {
       "id": "claim_9009deeea2a645d88f614d07847924b3",
-      "statement": "XL engine lifecycle laws (2026-12-09 wave): XLEngineSet::setControls dirty-checks all 9 engine-driving fields via sameParams() before recompiling under chainMutex; engines arm lazily per program with armOne = prepare() THEN activate() (order load-bearing — activate() alone leaves CircuitControl::table_ null); prepareAll pre-warms the one-time static kernel tables (~385 ms, 56.13 MB) so a mid-playback first arm cannot stall the audio thread (measured 382.2 ms → 0.0 ms); the per-row feedback soft clip is a deg-4 odd polynomial (dev ≤1.94e-4 vs tanhf, 3.9–6.4× faster) with loop caps and the ±262144 accumulator clamp unchanged; converter event-queue overflow uses saturating counters + one-time DBG.",
+      "statement": "XL engine lifecycle laws (2026-12-09 wave): XLEngineSet::setControls dirty-checks all engine-driving fields via sameParams() before recompiling under chainMutex (the 9 fields of the 2026-12-09 wave + the Alt flag added 2026-12-17 = 10); engines arm lazily per program with armOne = prepare() THEN activate() (order load-bearing — activate() alone leaves CircuitControl::table_ null); prepareAll pre-warms the one-time static kernel tables (~385 ms, 56.13 MB) so a mid-playback first arm cannot stall the audio thread (measured 382.2 ms → 0.0 ms); the per-row feedback soft clip is a deg-4 odd polynomial (dev ≤1.94e-4 vs tanhf, 3.9–6.4× faster) with loop caps and the ±262144 accumulator clamp unchanged; converter event-queue overflow uses saturating counters + one-time DBG.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/xl/concert.hpp#L35-L58",
@@ -64,7 +68,7 @@
         },
         {
           "resource": "repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp",
-          "version": "repo-file-v1:sha256:00e14ae097bd379b30eced926034b221db13be9c162b4a2f090c8cffcc487121"
+          "version": "repo-file-v1:sha256:72312ddaeaa72d82db7be35a03dc33069b6a0dac64037d969940814e9cbc402a"
         }
       ]
     },
@@ -77,7 +81,7 @@
           "version": "repo-file-v1:sha256:90266c18b54df6a4d7fc6e03e8282fb4895088ced1bd7cad014944253de3ff44"
         },
         {
-          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp#L241-L245",
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp#L260-L264",
           "version": "repo-lines-v1:sha256:b59c7d69aa44b72c9ebdbd9fbb7f21daf7a05a5b4c0b651beb51154e63dc0a26:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTM4ZGE3MGNjYTQyNjMzYTJhNTQ5YzQzMGIxN2RhZWJjOGIyZGY5ZDM0YjM3Nzg4NjE3OWQ5OGExYjlmMjYxNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmFhODkyNTZkYWExNTczZWM1NDI1ODBkZmI2ZDkwMTYwNjY1ZWJkYWUyNDdlMTM3NWVkZGJmOGY2Y2ZjN2E4NSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjE0N2JlYjBkNGVjZWI4ODAzMTU3MWFlZDdlNjA1NjJjNDM0YWNkMTk3MTRlZTFkZjk5MDZlM2QyNThkY2E2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2E0MjE0ZTA0Yzc5YjNhNWY2NTNjNjE2OGM1YjVmNzQyMmE0ODI0ZTUyMDUxY2U1MjZlM2FhNGJlMGJhYjhlMiJ9"
         }
       ]
@@ -91,8 +95,8 @@
           "version": "repo-lines-v1:sha256:c74cfc0bba03bd04b59abc274fcd631b46c0c81d7f8882747d767382c0bbef25:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTYwMDkxOGQ5NmM0ZThkNzhlYTk3NmFlNDAzMThlMmZjODIxNTIwODIxZmIxYzIyMjU1NTliNDhjZmQ1Njg5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOTNiMWEwNWI5MzFjNTZiMDJmMDM5N2I0Nzk5MmJkZGVkMjA1ZWU5NTFmOTZiYTZiNjI3Mzc5OTE5NDhkMyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L883-L884",
-          "version": "repo-lines-v1:sha256:d1002c94ea084c13fa3a3f8d8bdd17cdb0101378ef461c2e70fbf5a6f8586cd5:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
+          "resource": "repo://plugin/src/ProcessorState.cpp#L884-L888",
+          "version": "repo-lines-v1:sha256:f07be2915bb0d3de8423122732083f13393b413cac1e29498e0176f990454e38:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
         },
         {
           "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp#L14-L20",
@@ -106,21 +110,21 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp",
-          "version": "repo-file-v1:sha256:00e14ae097bd379b30eced926034b221db13be9c162b4a2f090c8cffcc487121"
+          "version": "repo-file-v1:sha256:72312ddaeaa72d82db7be35a03dc33069b6a0dac64037d969940814e9cbc402a"
         },
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:f21994e38134bd48b305d89e8c56163d5c08e34efd567ac1aa7d9f077798c0af"
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
         }
       ]
     },
     {
       "id": "claim_fd19733f9b4649b0ae635085277e6f9c",
-      "statement": "RetroReverbTest contract: 31 tests (12 added by the 2026-12-09 wave) covering bit-identical state round-trip, corner extremes across all 28 modes, ≥30 s soak, block-size invariance {32…4096}, sample-rate lifecycle, oversampling island ×2/×4/×8, mix square-taper law, live-parameter click guard, XL liveness modes 6–27, and bypass with live tail. decay=0 is the engine's minimum-decay setting, NOT silence — corner tests assert the decay law, never a silence floor; ReverbMixParity needed no threshold shift from the soft-clip change.",
+      "statement": "RetroReverbTest contract: 41 tests (31 from the 2026-12-09 wave; +8 Alt liveness/click tests from the 2026-12-17 Alt feature; + AltRichPlateToggleMidTailIsRampSmoothed; + AltHighDecayDoesNotLimitCycle) covering bit-identical state round-trip, corner extremes across all 28 modes, ≥30 s soak, block-size invariance {32…4096}, sample-rate lifecycle, oversampling island ×2/×4/×8, mix square-taper law, live-parameter click guard, XL liveness modes 6–27, per-Alt intended-direction liveness, the high-decay oscillation guard, and bypass with live tail. decay=0 is the engine's minimum-decay setting, NOT silence — corner tests assert the decay law, never a silence floor; ReverbMixParity needed no threshold shift from the soft-clip change.",
       "evidence": [
         {
           "resource": "repo://test/src/retro_reverb_tests.cpp",
-          "version": "repo-file-v1:sha256:f21994e38134bd48b305d89e8c56163d5c08e34efd567ac1aa7d9f077798c0af"
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
         }
       ]
     },
@@ -163,36 +167,78 @@
           "version": "repo-lines-v1:sha256:37dc3d14e0e40e59f560876595b87c431a508fc7d5770a08306781248c79b3b9:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWMwNWMwZWUyODdiMTFjMjJiOTNkYzFkMGRjZjI0MWQxN2U1MmQxYzhiOWEyNjIyMGFmMjYwZWQwNmE5Zjk1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzZkMjk4NDQzMzM1ZDM3YmQyNDEzN2VjOTYxYjQ3M2FhYjkxZTM5MjU4ZDQxYjg2ZWUxODRiZWZkNDliYjA2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzM2N2JlYWJmNGM5NTczOTUwZDQwM2I0ZTI5OTA4YTU3M2RmNTYyN2NmMGYwZTgwYzA1MjYyZGUxMWUyZTIzZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM3MTRjOGYyOTcyMTcxMTZkZTc1MDUyNmM5MjkzZmUwMGEwOWFiM2MyMmQzNzdhODUyYTVmYmExZmQxZTQ3ZSJ9"
         },
         {
-          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp#L77-L80",
-          "version": "repo-lines-v1:sha256:461e1039edacf45b85cbe3e17eda49a539d5858aec4b5f6257a0b7657634a89e:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUzMzhhNjU2MzEwZjNhZDgwNWQ3NDRmMjljYmNlZjRjZDA0ODg3YTJhMzMyMzk0OGRkZDA2MDkzMTBjNTk1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE5NzJiNWI1ZDA2MGVmODAzYTMxZTIxOWMxZDhmNGQ1Y2FiNmFlOWNiZGZjOTc4YzVkNTg3ZjdkMzcyZjhmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjk3ZTIwNjViM2VjMThkNmE5YTA4YjFmZGJkZjM0OGI1NTk2ZTk0MjUyYzNiNzFmNmJmYzkxNTdjNTMxZmI0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTI0ZjQyMmZmY2RiMGE1MzNhNWZkOTg0ZWYwZjkwZDk3ZTM3NzdjNjgxZWI5NzEyYmFlOWQyMjU5ZTY2ZDJiYiJ9"
+          "resource": "repo://plugin/include/effects/retroreverb/xl/concert48.hpp#L96-L100",
+          "version": "repo-lines-v1:sha256:e86e8752928459dbd9548600d626c3ce5cac8fcb576180878c87b5880b4a25d3:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTUzMzhhNjU2MzEwZjNhZDgwNWQ3NDRmMjljYmNlZjRjZDA0ODg3YTJhMzMyMzk0OGRkZDA2MDkzMTBjNTk1MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzE5NzJiNWI1ZDA2MGVmODAzYTMxZTIxOWMxZDhmNGQ1Y2FiNmFlOWNiZGZjOTc4YzVkNTg3ZjdkMzcyZjhmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjk3ZTIwNjViM2VjMThkNmE5YTA4YjFmZGJkZjM0OGI1NTk2ZTk0MjUyYzNiNzFmNmJmYzkxNTdjNTMxZmI0ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTI0ZjQyMmZmY2RiMGE1MzNhNWZkOTg0ZWYwZjkwZDk3ZTM3NzdjNjgxZWI5NzEyYmFlOWQyMjU5ZTY2ZDJiYiJ9"
         }
       ]
     },
     {
       "id": "claim_ccfc5b9007804bea97e0cdd696f91e65",
-      "statement": "RetroReverbDigestPin (test/src/retro_reverb_digest_pin_tests.cpp, WAVE 1, 00efb308) is the standing bit-identity gate for RetroReverb engine changes: a latency tripwire (FNV-1a-64 over the 28-mode latencySamples() vector == 0x43899d1d0dde10c3, identical at ×1/×2/×4/×8 because latencySamples() returns 0 for every mode — the island is minimum-phase), a 28-mode ×1 render-digest matrix (modes 0≡2 bit-identical — both run network 0), island rows m0×8 + m27×2/×4/×8, and a fresh-instance stability check. Render drive: deterministic LCG band noise (seed 0x1234567 + 0x9E3779B9·ch, amp 0.1, 2 s window), engine-level in-place; no RNG exists in the retroreverb tree, so renders are deterministic across fresh engines.",
+      "statement": "RetroReverbDigestPin (test/src/retro_reverb_digest_pin_tests.cpp; WAVE 1 00efb308, extended by the Alt feature e100f7ab) is the standing bit-identity gate for RetroReverb engine changes: 5 TESTs — a latency tripwire (FNV-1a-64 over the 28-mode latencySamples() vector == 0x43899d1d0dde10c3, identical at ×1/×2/×4/×8 because latencySamples() returns 0 for every mode — the island is minimum-phase), a 28-mode ×1 render-digest matrix (modes 0≡2 bit-identical — both run network 0), island rows m0×8 + m27×2/×4/×8, a fresh-instance stability check, and AltRenderDigests (22 rows, modes 6–27 Alt-on). Render drive: deterministic LCG band noise (seed 0x1234567 + 0x9E3779B9·ch, amp 0.1, 2 s window), engine-level in-place; no RNG exists in the retroreverb tree, so renders are deterministic across fresh engines. Re-record history: v3 (m19 sanctioned default-inversion swap — off row now 0x2f80fa8ea5a20e77, empirically == the old lush Alt row; alt row 0x2c94eb837f14d1e9 even-lush), v4 (m8 Alt hash UNCHANGED 0x6af3d0d5a3ac7ee2 — the decay-0.5 pin is blind to the raw 176–190 dead zone; the oscillation guard is that row's high-decay pin).",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/retroreverb/RetroReverb.h#L126-L132",
-          "version": "repo-lines-v1:sha256:b59b0fbc2cbcb49202a1366892e83568a1b20d9c89c445eee40213ede049e0c8:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTRjNmM4NzRhZGIyZTc5YzVjMzM4YTA5OTE5MjkxZDA1YzNlNmJhYWMxN2MwYTM4MzhlZmQxZDY3MDZjYjI3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTNmYzdjMzYxYjFiYWE4NWIzNDY1MTZlMWNlYTY3ZTNkMDIzYjFmZGQ0ZjlmY2ZjMDVlMmUxOTQyM2UwZjJhMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGExMzIyNzFhNTVhMjE1MTY0Y2JhYmI3ZTc5YzUyZDhkZGM5ZGM3YmY2NGY5NDMzNDlmZmJhNTQzMDUxNjk3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMzYTk5NGVmYTUyZGIwZGM4YTQ4MDc0YjgwNzBiMzFjYzg5ZmZjM2QyNTUwNDEwZDczYjg5N2MyMDgwYzc4OSJ9"
+          "version": "repo-lines-v1:sha256:1c5125e2e745fca711117a759ec7f56d58d3a2a05fc82241fd5ef25f62273930:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDRmZDM4ZmY0Mjc2OGFjOGQxMjZkYzcxODI2ZTNkOWI5ZWZiZTJkZDE2N2E4NTQ5ZTY4ZWZlY2Y5OGE0M2Y1YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmIwY2QwZTA5N2YyNWMxZTcxNDI3NjZhNjMzZTllOThlMDEwYjAwNDhjY2RkMTc4ODExMmJhZmMzZTAwZTdkMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzMwYTBmZDJlZTk3MDk4OWE0MjRhMzI0ZGVhNTU0MTJlNjIyZjc1OGFkODM2OTcwNTU1NWIxMGExZjQ2MjZjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGExMzIyNzFhNTVhMjE1MTY0Y2JhYmI3ZTc5YzUyZDhkZGM5ZGM3YmY2NGY5NDMzNDlmZmJhNTQzMDUxNjk3NSJ9"
         },
         {
-          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L100-L130",
-          "version": "repo-lines-v1:sha256:b77662f46f16bd43feea9bb55d24ef11fa1cc975169b34be7460184e68318d83:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBiYmI5YzYwZjU5NGUyN2M4MjhhMjVkNzgzM2FlNzdiYmNlYWQwZThiZjkxMWEzODBlMTY2ZmNhMDBmN2I2NDYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMxN2YxYzU2MWY1MjQ5NTAxM2U0M2M3YzQyNTVkNzAwYjhlNGEzOTM3ODA3MTIwYjBkZDAyOGJiYTc1MjZiZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImIyOWE5Mjk2NTYwZDc5MGNiM2Q3MjJmYTc2MTdhMDRjMzdiMWY0YzQxNzc4Njk2YTMwNDI1ZmFiYjI0OTVmNmQifQ"
+          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp",
+          "version": "repo-file-v1:sha256:51c31afa24d7d871a98b35c0fd26a5fec7cfdff3f471ff5339b9c4357913b74b"
+        }
+      ]
+    },
+    {
+      "id": "claim_856bb7ad6daf4b418b2aa03d82f5b4ed",
+      "statement": "RetroReverb Alt voicing (2026-12-17; commits e100f7ab + 523bcd86 + f261c4b9 + 0a52c773 + 5be07eac): xl/alt_voicing.hpp 22-row constexpr AltVoicing table (control-side deltas only — decay remap, diffusion floor, cap/wet_gain overrides, mod rate/step/borrow, post-filter shifts, dynamics) applied via a whole-term `if (p.alt)` hard-skip branch in XLEngineSet::setControlsImpl (off = pre-Alt code verbatim for the 21 single-state rows; zero new float ops when off; the WAVE-2 loop_cap_unit_ identity skip intact); m19 is dual_state (off = lush default cap 0.93/remap 127-254/floor 24 — the classic 0.88 default discontinued per owner ruling; on = even-lush cap 0.98/floor 48 — stability cliff measured at cap 1.02, a sustained limit cycle; floor sweep 24–63 stability-identical because the floor rides the feedforward diffusion allpass, not the loop). Carrier retroReverbAlt (0/1 double, lit ≥0.5) across all five surfaces with missing-key→off; UI button disabled on base modes 0–5; presets all Alt=0.00 + capture/restore. Measured: m22 fb-cell push 128 (192 passes-tight = instability onset, 254 violates), m21 wet_gain_alt 0.35 (+40%), no wet re-trims (m19 peak 1.97× median, inside the natural spread — two-trim law held).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/alt_voicing.hpp",
+          "version": "repo-file-v1:sha256:bfee9979834aad9a855238b219f5c992fa8711dd1225810838b674c9a1290592"
         },
         {
-          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L240-L260",
-          "version": "repo-lines-v1:sha256:739c8a5b0b6b5aa7d3e241108a4a3d92c019edda34a0345a6ccea8c839755cbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk0Y2ZjMGZiMjRlMTNhN2YxNmJmYzAwNTY0OTQxZjc3NmFiN2M0Y2Q2YzU5Mjc1NDhjMjIzYjY2YjFhOGE3MTMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJiMWRjOTZlNjllZWI5Njc0MzU5MTMyMmYzZWY3YTE4MDUzMjU1NGJlNzFjOTNjZTI3NDJhMDczY2RkNGNmNTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlM2JmMTUxN2JhMTE0YWJiY2QwZjBiZGE5ZDQxOTQxZGJlNjI0ODhjNGQwMGFkNWFkZGYxMGIxYzVlMWVlNDgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4ZWFhZWVjNjM5ODYxYjczMTEyM2IyYjBkZTYwM2RmMTAzODFlNmIxZjIwOGUzNmJmY2RjNTEyOGY4ZDhlYTgifQ"
+          "resource": "repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp",
+          "version": "repo-file-v1:sha256:72312ddaeaa72d82db7be35a03dc33069b6a0dac64037d969940814e9cbc402a"
         },
         {
-          "resource": "repo://test/src/retro_reverb_digest_pin_tests.cpp#L340-L370",
-          "version": "repo-lines-v1:sha256:1e6b70ae5c0d5a8ba8e1e9e0564bf4d80ed0a24732cb02f03150297f068f3d3b:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkMjI0MGU0MDBkYjdlOWNiZTFhN2U2OGQ2NmFkNDc0YzIzMzFkMjc1YjYxY2QwZDQxMjBmOWFhNGIyNjY3MTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjM5NTcyNjk5YzUxZGQ5NTU1MDg1MDUyYjAzMmEzYmYxNzFiMDY1ODJjMjc1NTczODc3MTljM2FlOWIyNWRlOWYifQ"
+          "resource": "repo://plugin/src/ProcessorChain.cpp",
+          "version": "repo-file-v1:sha256:65c879e52d0a012ac75def9a8964f4df4529c43752950cdd03bc3e6fb20e5cbc"
+        },
+        {
+          "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
+          "version": "repo-file-v1:sha256:c15a52aa069100fc1049e83df29daf1b56d6d95bc389102d4371c4c55f3e3f06"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
+        }
+      ]
+    },
+    {
+      "id": "claim_547bc76732b242a9af9fb0b8ff2f8e9d",
+      "statement": "bounded ≠ musical, now MEASURED (RetroReverb m8, 2026-12-17): the ~500 Hz high-decay limit cycle the owner heard (\"dark hall still oscillates at high decay levels (about 95% and higher)\" — Alt-only) passed every bounded/finite/soak contract; the musical discriminator is the late-tail envelope PLATEAU (min active ≥2%-of-peak windowed RMS / peak: clean decay ≈0.02, limit cycle 0.27–0.65). Permanent guard: AltHighDecayDoesNotLimitCycle — m8 Alt plateau <0.10 at decay 0.90/0.95/1.00; rejected old-row baselines (0.2722@0.95, 0.6470@1.00) recorded in the test comment; non-vacuity proven revert-test-restore. Fix: remap band 127/225 (decay_hi 254→225 — bands capping raw <~230 are clean at both 0.95 and 1.00; the diffusion-floor interaction at raw ≥~230 was the trigger; liveness 1.2406×@0.5 preserved). The decay-0.5 digest pin is blind to this re-curation (the raw 176–190 dead zone renders bit-identically) — the guard is the only high-decay pin for m8 Alt.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/retroreverb/xl/alt_voicing.hpp",
+          "version": "repo-file-v1:sha256:bfee9979834aad9a855238b219f5c992fa8711dd1225810838b674c9a1290592"
+        },
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad11d8dc5d994b08b7b8ff118eebe616",
+      "statement": "RetroReverb m15 (Inverse Room) OFF-state soak instability (PRE-EXISTING, surfaced by the 2026-12-17 Alt-dimension stability extension; backlog task #1): a value-no-op Alt config (decay identity + floor→0 + step→0 — identical values to the off-state) fails the LongSoak bounded-growth contract at the heaviest corner (win1 1.61× running max, 0.26..0.72 beating 30 s) while the shipped m15 Alt row (E3 floor-only: decay identity + floor 24 + step 0) passes; the off-state soak coverage {0,6,13,19,27} missed it. Mechanism hypothesis: mod-LFO×loop beating at decay=1 with Inverse Room's inverted feedback (m15-specific; four other step_add=4 rows pass). The originally approved m15 row (remap + step+4) measured UNSTABLE → E3 fallback per the never-ship-unstable law; any off-state fix touches the frozen render law + pins → own pin protocol required.",
+      "evidence": [
+        {
+          "resource": "repo://test/src/retro_reverb_tests.cpp",
+          "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-17T18:20:23.357Z"
+    "at": "2026-12-18T00:12:50.485Z"
   }
 }
