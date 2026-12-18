@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:ac328b66c6ef150b473b079a1c5f12405b61fda2a628d387228deb97b01def5a",
+  "pageVersion": "sha256:1ff331aff2347c90462c7dcf862f07f7f80227c5a52bf926d3635edede092f84",
   "claims": [
     {
       "id": "claim_ef915532c8c74f28a72419d8d3d53e2c",
@@ -25,12 +25,12 @@
       "statement": "The engine signal path is: preamp drive 1 + 6·level² into an asymmetrical soft clip tanh(u) + 0.22·t²; then a post-preamp split into the gated dry leg and a wet path of pre-emphasis HP (150 Hz) + 3rd-order ~10 kHz anti-imaging LP → modulated fractional delay line spanning exactly 3–10 ms read with Lagrange-3 interpolation → wet-only subtractive-cubic coloration (kColorCubic 0.07) → 2-pole ~10 kHz reconstruction LP; per-channel 10 Hz DC blockers on the output.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L165-L188",
-          "version": "repo-lines-v1:sha256:cf46fa9ad7b4f015b73f0659dde3b7f223bfeeeb21ea9eef60e2aed871761c31:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYxMDRlMWMxOTQ3MjhkNTU0YjUyNDlmZTJkMzM3ZjBkNGNmODMwZTk5ZTA4ZTk3YTIwYTI1ZDc2MWE4ZTExNGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNzAxZGRhOTk0YjFhMzMwNjQyMjFmY2JjY2I1ZjIyMWE0MzQ4N2JkYTIzNGM3MmUxZjA5NWM0MjQ3MmE0OGUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImE1NDUzNThmMWRhZWM2ZDNlMjIzOWJmYTg2NzMyMGY2ZWNkN2Q3YWVmMTdiYThmZjkyMjA3ODA5MTU2YmU0MjEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZkMmQyNjhlMjJjMDhiZGExYjUyMzQ2ZTkxODY1ZjdjN2U3MmU5MjllYmFiYmYyMjFkMjE3OWEyM2ZkZDY0YmQifQ"
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L148-L180",
+          "version": "repo-lines-v1:sha256:1f38cae64fcd4e7dac749d88f94750f64e8a3558a035f5156e25d34cd142773c:eyJzZWxlY3RlZExpbmVDb3VudCI6MzMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM4NjY4YmQ5M2ViZjAwN2FkMTAyYmM0MzRiYWNjMWI3ZmU5NzYzODgyNDEzYzEzYTk3MTgxOTMxNzNjYjhlZDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFjOTk3ZmY0ZjIzZDVmNGM0MzExNDIyZjU4MDg1ODhjMzkyMWVlOWVlYTEyMmE1NWQwNjM2NGIyYzI2YmIwYjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5Zjc2N2IzNWMwYmE1NmIyM2FkYTc5ZWY3YmJjNGRmY2NlZTcyYTRhZGJhMzYwYWQ5YmZkYWFjMjU2ZDFmZWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRmMzk4MmZkNjEwMTczNTk5MjQxZmNhOTNjN2M4NjY2ODNmNThmNTQxZWNlZDFjMjA5ODEwMjE0NTQ3NzE2NGMifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L244-L324",
-          "version": "repo-lines-v1:sha256:b0ee5b6041b70578ab0a12d494225def8ee43b6cecf28c74ab35a1fa12335dab:eyJzZWxlY3RlZExpbmVDb3VudCI6ODEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFiNzkzMWFkY2YzYTFiNTA5YjQ4ZTY1YzQ5MzQzMDFhZTAxYjBjMjBhZjBiOTgxZTliNWEzYzE3ZWMwNjE5MjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4MTJkZjAzYWRmMTUyMWY3MTEzMGIxMGFlOWJjNWRiOWFhMGEzY2NiMmNmMmY0NGMyMThmYjY1OGViNGYzNGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjljYzhjNTkwMWM2MDg4ZWMwMjNiZjdlZGQ5ZGM2MmFkMjMwMDIxMDhhNjUxOTBlYjNhNjZmOGJjYzYwMzA0N2MiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMGIzNmFhNzRhNTliY2Y0YTg4MTg1ODM3ZjY1OGFmYWYzNjQ2ZWZmMmJiMTZjMzkyOGQwZTkzMzVlOTQ1ZDIifQ"
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L240-L316",
+          "version": "repo-lines-v1:sha256:88349b29a2169c687da048d0024081ba76925637a63e1351fbd0164bfe799927:eyJzZWxlY3RlZExpbmVDb3VudCI6NzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmYTY4MjNhNzk0ZjEzMjExZTU2MWRlZGUwZGEyN2M0YTY0NGUzMGVhOTk0NzkyOWVlYWM0YWU0NmE5Mzc3MmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM5NTcxMDdiYjYwNzlkMjI2ZDc5ODNhMDZlNTg2MWIzNmUyMzE5MDFkMmJhMWEzYjk5MTQ1ZTdiOWJmNzcwZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMGIzNmFhNzRhNTliY2Y0YTg4MTg1ODM3ZjY1OGFmYWYzNjQ2ZWZmMmJiMTZjMzkyOGQwZTkzMzVlOTQ1ZDIifQ"
         }
       ]
     },
@@ -39,11 +39,11 @@
       "statement": "The single-intensity-knob law: in Chorus mode the Intensity dial scales the LFO rate (0.5–5 Hz) AND the depth together (rateTarget_ and depthTarget_ both derive from params_.intensity in applyParams).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L176-L177",
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L165-L166",
           "version": "repo-lines-v1:sha256:7b23d92d1fc460d29ae3faa17f7a672e9c6f1b37a541652c18e95d998e31b847:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjNlZjg0ZGU1Mzk4NWJhNzdiZWM2MTA4N2QxZjNiNDgzYzM0YjUwYjA0YzFkMzdhMWFjMWU0NmMxN2M1ZTE5ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTZkYmY3OTk0OWI3YmJkYWQ1NWE4NzE2MzQwNTE4NTRmYTY0OTA0MTQzYTc4YjExNWE1YmIyZjAzODkxMmJlMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjY1OWRlMTU5ZjZmNWYzNmNmMWIzZGZmNzBmOWM4ZTQzYzg1YWFiZTY3MWEwODRmOTM2ZDYyNTFhNDQ0N2YzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjlkOWZjMDU1Nzc0ZGJkZTRhZWM0MTA5MGVmMGRlMDdiMjU1ZmZlZjkwNjJiNjg0MjEzMDBmYjg2NjJhMDc2ZSJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L173-L192",
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L170-L189",
           "version": "repo-lines-v1:sha256:fb0074c4547315675da6249fecb95818d805670cdf14ffda2cd59f9e0dcecc69:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjYTg3ZWU1MWUxM2I5NGQwYTQxMDJhNzMxMzE3YTAwMmEzODUyYmY2ZTE3ODAyYTY0MmEyMjNlZDc3ZTI3ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzgyZjkxMGNhMGQ4MGRjMzgxMzJjNmNhMDNkZDFhNjVkNTE1MTVhYzBlMDA1OWUzNDI3ZjJlNTA4OTMzNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkM2I1MWIwZmIwMDY2ZDNhYWUwZjNiMTQ3NWEzMjU5MzU4NTEzMjkyMmVmNTY2ZDhkN2E5OGYzNzM2NTU5OTAifQ"
         }
       ]
@@ -53,11 +53,11 @@
       "statement": "The mode axis is {Chorus=0, Vibrato=1}, kNumModes 2, append-only save contract; ZERO entry seeds — a live mode edge resets no dynamics (both modes share one signal path, resetModeDynamics is intentionally empty) and only re-aims one-pole-smoothed targets; setParamsFromState pre-syncs the latch so a restored Vibrato state never fires the live edge.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L56-L86",
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L55-L85",
           "version": "repo-lines-v1:sha256:73260e6bcd154715111d6d41e43d462cbf76fadfc82ad8b89357a5bff30e7e11:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3NmVjMjBmMjFkMzBlOWMyNDA0YmMxOGE1ODMwYTQ1MzQ0ZWNiN2MyNjgzZTMzOGVhYzQ3YzZhZWZlNjcwYmYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1ZDg5NmY0YzdmODM1YjliM2IyZTNjYWZhZjAwMzM5MTBlODhhY2QwYzljNTZlOWYxOTk2MmFkMzI1N2MwZDUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwMjExOTY1YWY3MjZhMjgzOGNmMzFjMDRlM2QxZGUwNTlkMWNkYTAzZWYxYmU1MGQ5YTM0YjA0Nzc5MjMzNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUwNjJkM2JkZDc3NDUxMTk5M2MxNjgyN2QyNTRkNmExZGYyNTI1YzVmNmYwZDYxMjVmM2ZlY2UxNDJlNmQxNmMifQ"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L145-L171",
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L142-L168",
           "version": "repo-lines-v1:sha256:ff2f49ac71274b0dc20c0070622fb231289a19f39ee59cac04b16f37c6063ff0:eyJzZWxlY3RlZExpbmVDb3VudCI6MjcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2Nzc4YWZhMmZhYzQ2MGI1MWM2YzIxYzIyYTk4ODU1YzIyZDhjOGExZWU0Yjc1ODcxMmIyNjk1YmIzNTMwNGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ4ZTVjYTQxMGQ1ODA2ZGRmM2EwM2JjZjQxN2FlNWQ2YTEwNDMzMmY0ZjFmMjYyNmY1N2Q1Yjk3MWU1ODU2NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEwMDYxODA1NTEzY2M3MzdiMGJiMTQ0ZTIxZjA2NzEwYzdjYWYwNzMyNzQwMGNiNjAyMGU3YzZiZmJiZWJkMTEifQ"
         }
       ]
@@ -67,26 +67,26 @@
       "statement": "The vibrato dry-mute law: Vibrato mode sets gateTarget_ = 0, hard-gating the dry path with a one-pole ramp of τ 5 ms (kGateTauSec) so mode switches never click.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L189-L189",
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L178-L178",
           "version": "repo-lines-v1:sha256:c30a227d760c2d81ac81c36ccf781fcb53bcf9e86de00c0e005b9ab7ef3a8978:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMwYTIyN2Q3NjBjMmQ4MWFjODFjMzZjY2Y3ODFmY2I1M2JjZjllODZkZTAwYzBlMDA1YjlhYjdlZjNhODk3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzMwYTIyN2Q3NjBjMmQ4MWFjODFjMzZjY2Y3ODFmY2I1M2JjZjllODZkZTAwYzBlMDA1YjlhYjdlZjNhODk3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzYwYzA2ZjNhZDU0N2ZmYjY4MDY3YzhkZGEwMDVlZTk0OWIzOGU0NWVlYjZlNWEzMjI1NjcyYWQxNTFkNjdiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMzA4MmRmOGVmYjcwZWU2NThmN2RkMGQzOWYzZjM1N2NiNjY3NzZiMWE0ODljNzU0NWE5Nzc3ZGUwZjZhOGY3ZiJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L177-L190",
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L174-L187",
           "version": "repo-lines-v1:sha256:6fbb7626546fabb305e930f66a2efbeb86a8a3a729e9fdaa93f843642a2db3d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRhYTg3OTJhYzhkNjZjOGI4MzgyOTNiMjQxYWEwYTE2ZWRjZWViMTg4NDY4OGJhZDdjYTNmMTFmNTMyM2Q5OTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY0OThkZWY0NWI0NWU2MDg5ZmI0NGJjZjIyN2E2YzkyOGRhNDRjNDY4ZWExYWNlNjRlMTgwZDZhNGI2NGEyNDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijg4MzgyZjkxMGNhMGQ4MGRjMzgxMzJjNmNhMDNkZDFhNjVkNTE1MTVhYzBlMDA1OWUzNDI3ZjJlNTA4OTMzNmIifQ"
         }
       ]
     },
     {
       "id": "claim_0eb40f28e46940dca6ff1f483038c8e6",
-      "statement": "stereoSpread defaults to 1 = hard-panned dry-LEFT/wet-RIGHT on a 2-channel buffer, 0 = summed dry+wet on both channels; a 1-channel buffer always renders summed dry+wet (the spread is a stereo-buffer behavior; the class has no setLane and is channel-pair aware via buffer.getNumChannels()).",
+      "statement": "The stereo spread combine is keepWet = 1 - spreadSmooth_ * gateSmooth_ (outL = dryLeg[0] + keepWet*wetLeg[0]; outR = wetLeg[1] + keepWet*dryLeg[1]): the dry-mute law rides through the pan, so where the vibrato gate silences a dry leg its pan slot fills with wet. Chorus (gateSmooth_ snapped to exactly 1.0f) keeps keepWet == 1 - spreadSmooth_ bit-identically (mode-0 digest pin unchanged); in Vibrato the spread is behaviorally inert under this law (intended — the UI greys the knob out there). stereoSpread defaults to 1 = hard-panned dry-LEFT/wet-RIGHT on a 2-channel buffer, 0 = summed dry+wet; a 1-channel buffer always renders summed dry+wet (no setLane; channel-pair aware via buffer.getNumChannels()).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L67-L90",
-          "version": "repo-lines-v1:sha256:cd6c09fab01643634cdc57e0a7d40eef2e89dc172cba9af960b1244b9458a947:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZGQxOWVkOTc3ZTEwMGNiZTQzMGQyNzBkMDc1NTU3ZjhiYTBhOTc3MWRkZDE4ODdiZjAyZmQ4N2FiZmU2MTciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjZGJjMzEzYWQ1YmUyNmM2NWFhOGM5MjEyYjA5MGZmZWRkNmU5NmNiYmQ1OWM0ZjFhOWU5ZjhhYzQ3YzExOGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNhYjhlNTUzMzk2OGJhNmIwNWZiYTJiOTMwZGE4Y2M1MjM4YTUzZjRjNWUzNThlZDc3NWRkOGEzNDk2ZDJlZDMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1ZDVmOTkzOWMwNzc0MmQwMDkxYmE1ZWIxNzhhZGQ2NjViNjc5MWUyY2I2OTc3YmE5NTY5MzU2NTBhMzI5ZWMifQ"
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L84-L90",
+          "version": "repo-lines-v1:sha256:271cea511c988381ad4daf9fd42fc9250be7c8e7ea5ab89dbd009ebac6d776aa:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzNjNWM0Njc2Mzc4ODdkODIyNjc4N2JmZTkwN2ZiODM0OWUzNmU3MDY0MGI0NjMwMzhjNDUxNDRkMzJhNGZlZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWQ3NDIzY2Y2OGY2MTRhZmY4OWEzNTJjNDI1MmYzYjljMDJhN2Q2OGY1NGRiMWYxN2Y5NjZmODNlM2E0NmVjNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmVjYzc2NmVlNmE0NzkyMTU0ZGM3OTU0MGM3ZjgzMGIxY2JlMzM4MDYwMzRiNDAyYTQ1OTUzOTIwOGZmZmFlMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjAxZjZmOWVjMWE0MDliZmY3MjA1OTI5ZDg2YTZjOTI4M2JmZGZjYzViNjhmYWI2OGVmNWQyOGI4OTYxZDRjOSJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L303-L320",
-          "version": "repo-lines-v1:sha256:ca735e38c16da642199b3b44941a7d8073b2f1e5de6d0f10e33bccb96bf7581d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVkMWUzMjJhM2EwOTI0NWQ5MGRjZmY0YjYxZGE1ZWYzOTE5NTY1NDBiOWUyZjMxODRhYzRiY2IyMDRjZmNjOGYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiZTdmMzdjYjZhNjRiYmZlMmRjOTQ0NmU5MzE1YTc1MDQxM2I0NzkxMmRhNzU4NWUwYzM4MTg0OGMzZmZkYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIxMDAxY2U4MDc3NGI4MjEzMzVhZjU2ZWZiNzJhYTUwNmY2Y2FkNjc5MDkxOGEyZjM2YjY0Y2ZmNDYxMDc5NGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFiOTI4ZTU3OTc3YzQ3YjRkYzMxZWM5NDRkMTY1YTQ5NzM3NmNkNTJiNGQyMmRkYmE4ZWU5OWQyNjJkOGQ5MTUifQ"
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L288-L316",
+          "version": "repo-lines-v1:sha256:98ad32529477bf7fe5e91bfb808f31e5f9800d66b89f17e48ca24c7ac8ea3fab:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5NTY0YTBjYWIzMGFhMjRlNzBiZmZiOTFlN2I4MTYzNWFjYWVhYTNiZTUwZDkyMDViYzY4ODA2NzAyY2VlODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMGIzNmFhNzRhNTliY2Y0YTg4MTg1ODM3ZjY1OGFmYWYzNjQ2ZWZmMmJiMTZjMzkyOGQwZTkzMzVlOTQ1ZDIifQ"
         }
       ]
     },
@@ -95,12 +95,12 @@
       "statement": "The LFO is an asymmetrical triangle/sine hybrid — a triangle rising over 0.46 of the cycle mixed 0.55 with a sine — and is phase-continuous: the phase is integrated per sample while the rate is one-pole-smoothed (τ 20 ms), so intensity moves never jump.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L183-L186",
-          "version": "repo-lines-v1:sha256:5878d1661eb2622067cb678d1445188a2217fd4d5543f240880688abf5ca47f4:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk1ZWExNGQxNDlmOGFiNGI0NDRkNDgxYzY5MjVhNTBkNzEyMGNlZmQ1NmRmOWVkZWQzYjk5M2M2ZjI1MGNhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDhkYTEyMmI4MzUwYWExZjFjNTE2M2M1Zjg0YWZhNjJjZjRlNmE1YmUwZDU3M2Y4NzA0MDNkNzgyZmIwNTE0NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmFmNjE2YWJkNjEyMDRhZTAyYmJiYmExZjljMmZhMWZiZjhiYzA0OWMyNzczYjJiMGZiZWI5MDc0ZDhhYzVkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDZlODNhYmRjOWZiNjAxYzU5MmQxNDZlMmFhOWMyZDRjMjk0NmE0MGMxZTk0NzJlM2QwMTdiODYxY2U3OTJkOSJ9"
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L172-L179",
+          "version": "repo-lines-v1:sha256:f2651f44c9dd170d303af1aa7895d1419656b80bbb0900699d2f0c3cbfb3d202:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNTk1ZWExNGQxNDlmOGFiNGI0NDRkNDgxYzY5MjVhNTBkNzEyMGNlZmQ1NmRmOWVkZWQzYjk5M2M2ZjI1MGNhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzExYjQ1NDhkYzkwMjFiMjBkY2JlMzQ1ZDFmZDc1OTFjNmM0NzBhMjcyMjNiOGFjZTA1ZmJhNjExZWZjMWU3NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmFmNjE2YWJkNjEyMDRhZTAyYmJiYmExZjljMmZhMWZiZjhiYzA0OWMyNzczYjJiMGZiZWI5MDc0ZDhhYzVkMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZWZjOGRlNDRhOWMwOGE0NDJmNTBmMDJjYThhMDY0YmY5NTBiYzdkM2ZiMjdmN2U1ODBmZjVkYmY1ZDllMWQ5MiJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L194-L240",
-          "version": "repo-lines-v1:sha256:e0b80ebcb07d717b88da7402ff051d443b5b35f29bf177f8b8bc8dd0257964d1:eyJzZWxlY3RlZExpbmVDb3VudCI6NDcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMzJiOWI1NWQ0ZTU3Y2VkNGM5M2M4NWE3OWU3MWY2ZTFiMjY2NTUwYTJiNmE1OGYzMDkxNjU0Yjc5Yzk3OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNjBkMDA3ZGVjZmNmZTQ3NzhjYTMxMzljN2U0OTc2OGQyOWM5NTE2ZGMzOTk3OTZiYzJmYmEyMjg0N2U4N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzgyZjkxMGNhMGQ4MGRjMzgxMzJjNmNhMDNkZDFhNjVkNTE1MTVhYzBlMDA1OWUzNDI3ZjJlNTA4OTMzNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljYzhjNTkwMWM2MDg4ZWMwMjNiZjdlZGQ5ZGM2MmFkMjMwMDIxMDhhNjUxOTBlYjNhNjZmOGJjYzYwMzA0N2MifQ"
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L191-L235",
+          "version": "repo-lines-v1:sha256:d6380a65594665277fe5ef653f0a7a06f96be0c551243a575232ee8ba2f16392:eyJzZWxlY3RlZExpbmVDb3VudCI6NDUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImViMzJiOWI1NWQ0ZTU3Y2VkNGM5M2M4NWE3OWU3MWY2ZTFiMjY2NTUwYTJiNmE1OGYzMDkxNjU0Yjc5Yzk3OTgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNjBkMDA3ZGVjZmNmZTQ3NzhjYTMxMzljN2U0OTc2OGQyOWM5NTE2ZGMzOTk3OTZiYzJmYmEyMjg0N2U4N2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzgyZjkxMGNhMGQ4MGRjMzgxMzJjNmNhMDNkZDFhNjVkNTE1MTVhYzBlMDA1OWUzNDI3ZjJlNTA4OTMzNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljYzhjNTkwMWM2MDg4ZWMwMjNiZjdlZGQ5ZGM2MmFkMjMwMDIxMDhhNjUxOTBlYjNhNjZmOGJjYzYwMzA0N2MifQ"
         }
       ]
     },
@@ -109,7 +109,7 @@
       "statement": "Sample-rate law: every ms/sample-count/cutoff constant is specified at 48 kHz and scaled by rateScale_ = 48000/sampleRate computed in prepare(); the delay line is sized in prepare() for the full 3–10 ms envelope so the depth law never reallocates; chain oversampling never retimes the engine (Processor.cpp prepares the block at the chain rate).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L100-L113",
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L95-L108",
           "version": "repo-lines-v1:sha256:f0fa7371878287d8d3ca58d35a20a50873d009e72717a216694cf573dd8a2273:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzYTc3NTQzYjJmN2QzM2NlYjJmZDhkOWEzMTAxYjYwNGQ1NDQ3MjcxZjIxNzlkMGFlNzNlM2JmNWQxNmJiNGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY3ZmM3MjcxNTQ4NzFhODdjNDAxYTRkZTk5NTQ5NDU4NzgyODUwNTQyZjgxMGQ2MWFjMjUzNDQ0OThjNjk0M2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ5NmU4OWY2YzVlNmRjOWFiNmI5NzM3N2Y3ODNjZDc2NDYzZDIyYTE2MDQyODY5MjczNWI3ZTRjNTBkYjZhYzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViNzg4ZmM5ZWJiYjE2NjU0ZWYyMDYyNjA3ZmU5N2RjODVlMTVjYzRlNzU5NDY0ZTMxMTM0YTc2MDEwY2IxZTMifQ"
         },
         {
@@ -123,41 +123,11 @@
       ]
     },
     {
-      "id": "claim_c42359d786024d88b4a94f57bef6cab9",
-      "statement": "Peak-LED plumbing: the engine's preamp peak-hold (instant attack, ~300 ms release, −60 dB floor) is stored by the audio thread into ChainBlock's c1ChorusPeakMeterDb atomic right after process(); getMeterLevels surfaces it as the kind-scoped \"peak\" payload field (dBFS −60..0, −121 sentinel = none); MeterStore routes it through blockPeakId; GrMeter renders it via setPeakScale(true), and the studioCompressor strip branch resets the peak scale so a c1Chorus→comp switch cannot strand the bar in the peak domain.",
-      "evidence": [
-        {
-          "resource": "repo://plugin/include/ChainBlock.h#L732-L736",
-          "version": "repo-lines-v1:sha256:cd8d275c2b3d7f8d66a1713c11500bc9b729dab0cfb5c95e6132ed0bb090d77e:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWM5OGZmZWM2NjIwMmU0MDJhNWJiYjFmMWYzYWFkMTQzMjM4NzQ0ZDBkN2RkNGJiNzRhNDFjMGExYzEwODhlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjZkNjkxM2YxODI1MDA2MDc0YTQxYzJlYmMwMjk4MmVjYjM3M2RiNmJkNWU4YjE0OGZjMTM2YzJmN2U5ZmI2YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzZmNmFjMDhmZWIxMzY1ZjM2ZTQzZDU3YjFjNWRmYjE5MDA3MWY1NTMzZmFkNjVhMDg3YTg0MGVkMWU2YzBiMSJ9"
-        },
-        {
-          "resource": "repo://plugin/src/Processor.cpp#L1964-L1971",
-          "version": "repo-lines-v1:sha256:0980fd138324e5b05b1fb32dd02a485e5f370e25c0ffe70400b64deb7d76d3b8:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWM1YWRkYzYzMDQ4MTI1NTE0YTg5ZWU5OTZlODExYTU4OTIyNThiMGE0Yzk0Mzg0MzdiZmQxN2YyNTc2NTc1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3OTQ3YzdiZWNiOWM4YTI3ZmFmYmI3MzM1NDMyZDA4MGYxYTFjNTg1MGVjODFmYjY4NDAyNmZiODc5YzUwZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWU4MDg0NjU2ODA4NDUyYTI5ZjdmOWYxZDFkMmY5NDkzOTM2NmNhZjIxMzk5M2ZmZDZlM2M1MzZlMWJjNWMzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjM1MTFhMmRmMzQ0NzRiNDM2Y2I2ODdmODAyMmYzYWQ4MTI3NWRkNzZmNTRjNGQyYmRhMWMxODgxODk3MmQ4NiJ9"
-        },
-        {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L3487-L3488",
-          "version": "repo-lines-v1:sha256:356024c78835f5bf744092a6d77b2b0b68017e7777cd869f89a841b0dd0f7be3:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMzI1OTQwYTA3ZjEyNTJhOGMzYWI1ZTcyYWM1Y2MwMWJlYTc5ZmY1NzA5ODllMDU1ZDQ1ZjNjYzRkZGUxZWQ1MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGI2YWQ0MDZkNjA5YmVkNjQ0ZTU1YjZiZmRjNGFjZTc2OTNiMGYxOTJiMTEyNDE0MDJiN2U2ZWRiMGY0MzBmYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTdmNDM4NWE3NjEyYmFjZmMwN2ExYWI0OGM5ODE4OWRiMjFjYjFiMmFiZDA2ZDdiZGJlNjdlZjJhOTMyYWYzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDJhMzMxMTgyMWFlNzRhNTAxODE2YTdlNTUzYWY1N2UwN2U4NDYzM2I5MTcxYjRhZDM5MDQwOTliZGM2MjZlMyJ9"
-        },
-        {
-          "resource": "repo://plugin/ui/services/MeterStore.cpp#L47-L104",
-          "version": "repo-lines-v1:sha256:51ce9c53ccd9a2382be6e74a0da0af4f6c3a7ad6e5300da3cf10d17cce8d4591:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3NWRhNDU0OWY0MDE2ZGQzMTg1NDMyMGMxYTYzZDJlNWY0ODlmNTBkNmNhYTQ3ZmI4ZTYxZDEyYTdjYjgzOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MmRlNWEzOTA4ZDYzZDAyN2JmYjhlN2I1Y2E0ODgxMzRjZGRjZDcyMWI3Mzk4NjQ5MDQ5MDk3MjQxMDM0MWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhNzBmMWI0YTFmZmZiY2ZjNjk4ZDFkNmU4ZTUyOTM5N2E2NDYyNjk4ZjVhYTQ4NzQ1MTc0OTUyYTI4YTU2MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiODBkNTNhMGU2MmZiMTYwMjI4YWJmY2JhNjRjODEzOTUxOWRmNGRjYzA4Yjg2NTY2OTE5NjcxOTc1ZjgyZGIifQ"
-        },
-        {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2157-L2185",
-          "version": "repo-lines-v1:sha256:8af0c8ebde072873d9e54c1ccc799383ff1a444066ad57514dbb6cfa1f5e9269:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0MjIwZTk5ODNlM2NlNDdmMTZlZGNlNmZiNjIzMGNjOWYzNzYyOGZjMDcxOGFlMDcyMGFkZmEyZGJiMTY3NzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg4OGJjMjZkYTFiNWRiN2IxY2VhMzA5NTIzNGFkNDM0N2JhNTU1NGQ5NDVjOTI4OWU3YjQ1MDRkZmNlY2JmZGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4MjZiYTcyZWQ1NTM4N2ZkZDQzMjE2MDEwMGU1OTMxZjI5MGVhNDFlZTE4YmMxZWNmMGU4N2U2N2Q5MGFmMGIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI2YjFhNWJjNmUwNGY3YjI2OTI4YWJjOTIxMjIyYTlkMzFhOTI5Zjc0MDE5MGIyNDZmYzJjZmNkY2I3N2Y3MmEifQ"
-        },
-        {
-          "resource": "repo://plugin/ui/widgets/GrMeter.h#L44-L56",
-          "version": "repo-lines-v1:sha256:a90f1d1e0df048c3e53ffd95c41352920264e74391e933c87293d0c9a77c5283:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjcxY2U4M2E0YTI4YmU0NGJlMzg2Mzk1ZDExMTZkZmQzNTM3NGVlNGFlYWVlMDkxZTA5N2UwOThlMzZhY2NiNzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhOWU2NDdhNjZjNWQyYWFmM2RjNGM4NDM0Y2EzMjQ3NmQ4MmMwYjYyMWRiOWI1ZjM1M2I0NzU0YWY1N2U4ZmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlOTI4YmU3YWExYmUwNjE4OWIwYzA0YzdlMmU0YmExZGRlZDM1NTg1MTU5MDcwOTQyZTdkNzU1ZDNiYWQ2MTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdlZjJiZjgzMGU4NzdkNDkyYzJhYmRkZWIxNTM4N2M2MzRjYWNjZjJiMmQzNjk5Y2Y0NmFjNTg5Y2ZkZTRlNDgifQ"
-        }
-      ]
-    },
-    {
       "id": "claim_254747cabedb49a1a399cede5f6790d2",
       "statement": "Five-carrier wiring: c1Chorus* params exist in (1) the ChainItem UI model with missing-key→factory-default parse fallbacks, (2) the ChainBlock audio block with the positional c1ChorusParams() funnel whose order must match C1Chorus::Params, (3) the ProcessorChain rows (block→row sync and row→ValueTree pack), (4) ProcessorState ValueTree save/load with clamping, and (5) the setBlockParam string carrier; insert re-arm rides the LEVEL carrier because there is no c1ChorusMix param.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1500-L1530",
+          "resource": "repo://plugin/include/ChainBlock.h#L1494-L1524",
           "version": "repo-lines-v1:sha256:3f397d464e163f7d820e9960f3c0a0ca734587f55f28d20b1691b522388f240d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmZmZhMWViMzM4ZTRhNWZmYjBmOWZlMzExMWJmOTlmMWJmMGMzZDYwYTk3NTRjN2UwYWNkYWIyZWZlZTRhMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjMDhjYjdiODU0OTI2NGYxNWIyNGMyM2EzOTJiOTQ2YjM0ODM1ZTMyMDg1NGUwYWM1YTA1MzNjNTZjOWMzNmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZGE4YmFmZjUzOWFlYzMzOWY5MmMzOGFhNDkyNWIyNGY2MDFhMGVkODg1YmU2YTlhYmVkYjRhMTZkZjM5ZDQifQ"
         },
         {
@@ -177,38 +147,42 @@
           "version": "repo-lines-v1:sha256:273a35acdb65ac40bcfa6ae959c5390d4b0d8e9b2e81b06e64ed33fe677e7541:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M1ZjJiMTMwMzM2NTA4M2JiNmM4MWQxNjQzNmNlZjZjZDM5ZjliYWQ1ZTZhNmE1MWFhZWJlZmM3ZjMzMTg1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBlNzg1MzM3ZGRiMGVhMjIzODk4Y2IyMzVkMzMyNTZjNGU5MzdiYmFjNThlNWExMjhmNWQ4NTU1ODdmYTBhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjM1YmI0OTFkODE2MDdmNjUxM2NhODkxMjViOGI5ZjY2ZTAwYmZkMGNjYmQ2ZGQ3NTIyYmRjMTU3YzU3ZDg0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGFiODUwMWE4YmM5NGUwNGEyZDkzYWNmNDY4MWRiOWY5YTk3MDU0YWYxM2RhNjg2NDM1YWNmYjlmYzZjNTljNyJ9"
         },
         {
-          "resource": "repo://plugin/ui/model/ChainState.cpp#L404-L413",
-          "version": "repo-lines-v1:sha256:e0d87a4fd8defebbbfc5c92e8e372cfb11298b641b58e8919d0c07c44a6fa696:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjZTBmMjZhNmY2N2RlZGFkYWE3MDY1NjBhOTNkMjVjNzJlOGJjYWU3MTAzNjUwY2VmOTMwNjY4ZWMzNzU0MWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OTg3ZDYzZjJlZWU4NWI2NzUyMzRjMzY1MTY1OTk3Mjk5MGY2NmVhY2EyMDIzMzI3OWVkMzExZDU2ZmQxM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmYzkzNmZkODBiOGJhMTZkNDI0NjkzZTU0YWFjNjkxMjA5ZTQ0ODhmYjZhZGRmZWE4YjY2ODI2OWM0NDM4ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYjcyNzhiZWQxYTYyNmFkMTdiMzBmOTgwN2E0MzM2NzI1NDc1ZTUwYWZhZDZiODA2ZWU2NTRkM2UwY2I2YWYifQ"
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L404-L417",
+          "version": "repo-lines-v1:sha256:ac26e7b2c46ddd42bc52b184f4699af6329758440f568752259f663b19cdcbbd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjZTBmMjZhNmY2N2RlZGFkYWE3MDY1NjBhOTNkMjVjNzJlOGJjYWU3MTAzNjUwY2VmOTMwNjY4ZWMzNzU0MWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OTg3ZDYzZjJlZWU4NWI2NzUyMzRjMzY1MTY1OTk3Mjk5MGY2NmVhY2EyMDIzMzI3OWVkMzExZDU2ZmQxM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmYzkzNmZkODBiOGJhMTZkNDI0NjkzZTU0YWFjNjkxMjA5ZTQ0ODhmYjZhZGRmZWE4YjY2ODI2OWM0NDM4ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYjcyNzhiZWQxYTYyNmFkMTdiMzBmOTgwN2E0MzM2NzI1NDc1ZTUwYWZhZDZiODA2ZWU2NTRkM2UwY2I2YWYifQ"
         },
         {
           "resource": "repo://plugin/ui/model/ChainState.h#L381-L390",
-          "version": "repo-lines-v1:sha256:69a97300e4c063a9ffe0bf5ebbacf9c332f443e337376342338936916d7b22d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1YTM4ODEwYzcxYWFhMjYwM2RmYzNkMjYzODk2NjhjMGJmNzEzZDc0MDI5M2MzZDA1MDFiMTJlNDQ0YWRkMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1ZTczODQzNDRkYzg2NWY4NTdlM2MyYWZiNzY5ODFiMmQyYjdmMGJiOGNhN2RhYTA2OWZkNDQ3NmRlMThhYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4Mjg4MWRkYjBmZWJmM2E3Y2E1YTIwZDc4N2RjZWI4NmQ3MzNiMzU5MzVjMDQzNzg1MTJjYmNlYTEwMzVmZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOWYyMzM3OTMxMzAwNzc2NTY5ZTBhNWZkNzZmNTFmNWZjMDhkZDQxZTNhY2FlMDYyZTAxOWVjNWMyZWY2ZmIifQ"
+          "version": "repo-lines-v1:sha256:9d192ca2cfc485eb9da076d94a10939962f937c75473eec1317dcce792c15926:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1YTM4ODEwYzcxYWFhMjYwM2RmYzNkMjYzODk2NjhjMGJmNzEzZDc0MDI5M2MzZDA1MDFiMTJlNDQ0YWRkMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1ZTczODQzNDRkYzg2NWY4NTdlM2MyYWZiNzY5ODFiMmQyYjdmMGJiOGNhN2RhYTA2OWZkNDQ3NmRlMThhYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4Mjg4MWRkYjBmZWJmM2E3Y2E1YTIwZDc4N2RjZWI4NmQ3MzNiMzU5MzVjMDQzNzg1MTJjYmNlYTEwMzVmZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOWYyMzM3OTMxMzAwNzc2NTY5ZTBhNWZkNzZmNTFmNWZjMDhkZDQxZTNhY2FlMDYyZTAxOWVjNWMyZWY2ZmIifQ"
         }
       ]
     },
     {
       "id": "claim_1e4a2adcc2a04b30a9f4aea726037f62",
-      "statement": "UI surfaces: the gallery tapA is a 5-knob face (Level/Intensity/Vib Depth/Vib Rate on a 0.5–8 Hz scale/Stereo Spread on-off detent); the node strip is a 7-knob single row (Mix/In/Out + the 4 continuous dials) that deliberately excludes Stereo Spread, which rides the tapA header toggle instead (no dual control); the mode line shows the active mode name; the kind carries a unique detuned-ensemble wave-stack glyph shared by tile and node art.",
+      "statement": "UI surfaces (post 61429bf0): the gallery tapA is a 5-knob face (Gain/Intensity/Vib Depth/Vib Rate on a 0.5-8 Hz scale/Stereo Spread on a continuous c1Spread() %-face); the node strip is an 8-knob single row (Mix/In/Out + the 5 continuous dials including Spread — the tapA On/Off toggle hack is removed, kMaxKnobs 8); mode-inactive knobs grey out live on BOTH faces (Chorus dims Vib Depth + Vib Rate; Vibrato dims Intensity + Spread; setEnabled(false) + kDisabledOpacity on the strip via refreshModeLine AND the rebuildStripKnobs tail, 0.35 alpha in the gallery syncKnobs); the Level->Gain rename is display-only (carrier c1ChorusLevel unchanged); the glyph is a de-branded classic chorus-ensemble pedal-panel silhouette (chassis, 4-knob faceplate with depth/rate bracket, mono/stereo switch, LED dot as artwork only, two footswitches) shared by tile and node art.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/AudioIcon.h#L98-L153",
-          "version": "repo-lines-v1:sha256:103044d0439e4a778bc68021177e27b7837839047ce9bbc7a1d3062c2c3e2596:eyJzZWxlY3RlZExpbmVDb3VudCI6NTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMTFjZjk1MDg1MDM2ZDIyNmFiMDk5Yjg2M2RmMjk4OWY0YTNmYjFkYjdhZTZkZjJiZjg5Yzc0NDE3ODUzZDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZmZjUwYTI5NjAzNjNhYjc0YWUyNGJjOWRlY2QzMDY3MGY2MDc2NDg5MzQ0ZjM4MmZhNmNlYmFmMWRiM2RkMDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRjMWRiOTc3MzI3ODM4NzMyZGE1Yjg5YThhZmI4NWZkMjQzMjM2NTM3OGUzOTkxMWQ0YjMwOTQ3ZWVmODRlMzMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI2MTU3MTdjMzUyYTBmN2VmYWM0ODlhOGNhN2JiZWEwODZlYWM4NTk4NDU5MDk5MWYzYmU5ZjQ2MmI1ZjYwMzMifQ"
+          "resource": "repo://plugin/ui/core/AudioIcons.h#L51-L51",
+          "version": "repo-lines-v1:sha256:e0397dfe3fba20d18c2b872114e8bd8f7918e3a4d7004a4c84d4b69fa3f0f67c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTAzOTdkZmUzZmJhMjBkMThjMmI4NzIxMTRlOGJkOGY3OTE4ZTNhNGQ3MDA0YTRjODRkNGI2OWZhM2YwZjY3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTAzOTdkZmUzZmJhMjBkMThjMmI4NzIxMTRlOGJkOGY3OTE4ZTNhNGQ3MDA0YTRjODRkNGI2OWZhM2YwZjY3YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ2ZmRiNDgxNjk0NzI1NjY0YjRhNmViNzEzMmY0MDM3NDRhNzNiOWVlYWE1NDdhZTIzMzhmNDA4ZGFmY2MzOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQ4OTRjMTk1Y2JjZjU2MDZiMGVjNGYyMjU2MTNiZTY1YmExN2YzZmNmODBhNTk0OTQ0NmNhNDNkNDExMDYxMiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L2189-L2205",
+          "version": "repo-lines-v1:sha256:356de2eea1ea5b7edce66cecb1fa7074668c1a011b0560bc9de0d35ebddf0213:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkNGJhNGI0ZDljYWM4YjBiYTE2M2FlZDkyYzc2ZTA5NzAxNjViODU4MmU2MjIzZmM3ZjhhM2M2YzU3NTIwMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZWM2Zjk1MjNjY2Y0MzBlN2ZiNmIyY2E0MDFmODYwZjRmMzU4ZTYwYWQyY2E1NDFjNDZkMDdlZDc4NzY0ZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ODMyZTUzMmM2YTk5YWM4MjNkYmZlYWY1YzZmYzYxMjg3OTFjNjg4NmZhNjJhZDE1NWYzNTVkZWViNmIzZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1ODMyZTUzMmM2YTk5YWM4MjNkYmZlYWY1YzZmYzYxMjg3OTFjNjg4NmZhNjJhZDE1NWYzNTVkZWViNmIzZDQifQ"
         },
         {
           "resource": "repo://plugin/ui/views/gallery/EffectParams.cpp#L401-L424",
-          "version": "repo-lines-v1:sha256:8969801fa95239c195a9cae682c1db0b97a20a7362b5b0d024d4c0b6c28e3713:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5MTZjN2I5MWU1MjhmZjE5MzI3NmQwMmViZjVlYWEyODg0YmYzZGU4M2QxYzI1YWViOGRkYzJjZjMyNDZlYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NWYzMzFiZTk1MzhmMjc2Y2U4YzhlOWQxZjViYzQwMjRkY2IwNGU1MDJhNzg0NjRhNjljMjIwZWMzMDcyMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFiMWI5MDM0ZDg3ZTMyMmRiYWFjMTI3OTE4NmYwNTRkZDQ1ZDYxNTBhZTY2YWI1MDljZmNmOTI4MDJmNTlmMTkifQ"
+          "version": "repo-lines-v1:sha256:a853d85c007233f604b3adf93f6543192476bcdabf224755f56bbaf351de72f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5MTZjN2I5MWU1MjhmZjE5MzI3NmQwMmViZjVlYWEyODg0YmYzZGU4M2QxYzI1YWViOGRkYzJjZjMyNDZlYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjliMmExODVhNzNhMTEwMzdiN2FiMDZkNmI2YTU3MjgwM2E1NzE3OTE2MTUxM2Y1NzBlYzc3ODZjOWZjYWZhYmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3NWYzMzFiZTk1MzhmMjc2Y2U4YzhlOWQxZjViYzQwMjRkY2IwNGU1MDJhNzg0NjRhNjljMjIwZWMzMDcyMzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVhYTU4YWM2NDI5ZWYwZDNmMjNhZWJkMGNhYzcyYWU3YWY5NGRmY2Q3NmJkZTQ0MzNlMTVkNDA0ZmJjMmZiMzQifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L324-L330",
-          "version": "repo-lines-v1:sha256:b9979b2f40285fb9f9f79a5f7af3ff93008534042afdae59e993c2bbc3afa06e:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTFhOTZlZjA2NzYxOTFjYzk1YTU5NjEyNjc1ZmQ2MmZkZWZmYzljMjhlYjg1NDIzZWEwMTEzM2Y0NGU1NDRkZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDVkMjMwZmY0NDVhNDdmMDcxZTUwYzkwOTgxNzhmN2Y3MzhiZmEwNjA4MzZhMjliMWI3NmM2ZDdmMzIxNzgyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzM4Mzc5N2NkZmZiZjExNWNjNzE5MDdlNDg4NjhmZGUyYWI3NDA4Yzg5MTYwMmFkN2U4NzdmMTZmMTk2YjFlZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOThkYzg5OGNlNWExMjU1NTIxYTdkMjA2YWFhNDU0MTE0MGU2MTM3NTU4OTU1YTI1ZTc1ZTIyN2NiOTZjMjVjZCJ9"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2139-L2153",
+          "version": "repo-lines-v1:sha256:92bc9a0f970fdaa0a40b2c8ce33aac5b39f87ad232b8089a9379a50303935d59:eyJzZWxlY3RlZExpbmVDb3VudCI6MTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY5ODcxMmU0NmE2NDBmMmQzNjgwNWExZWJjY2JjZmI1NTVmOGVhNmQ5NjgxNzVmNzU2Y2QxODNhNTBiZDIzOGEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyNWE2Yjk2NGYyMmY1MmM2ZjQwYmVhYjgyODg5MGE5YzUxYWY3ZmE0YjhmYjIzNDRlYzFkMTc4MzdmMTQ4M2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3YTMzNjFkZGQ0YzZlM2U5NjlmZTJkZDlkMjExMzk3YzFkMGE4ODRhMTlkMTNiMDdkNTM2ZWQ3ZDFjOTY5MTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM4MTVhNzFkZWE4M2M0MWUzNzFkMGQ4Y2MzMDIzMjExNDA3NzI1Y2M2NmM3ZTE4ZGM2YmExNmEwMGVhN2JlZTUifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2130-L2155",
-          "version": "repo-lines-v1:sha256:acfb5cea3ad12606548189d72a622ca3e990d5f0a29d5dc0ba20dca995bf49f1:eyJzZWxlY3RlZExpbmVDb3VudCI6MjYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4ZGNlM2Y0MGMxNWYzZDhhNmI4MTdlMzViYTRiMGI5MDJiNDU5MmQ4MWI4ZGU4M2NhMGM5ZmJlMjM2Y2ZiYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUzZDllZTlhY2I5NTJiMmM4Y2MwZWZlYmZiNTg2MTg3ZGM3YTk5YmFhMjFjMzEzM2MwYmFiYzkyNGY0OTBiNjYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkM2JjYmRhNjk2YjQ4YzE5NTFhYWY2ZmI5MWU0MjNhM2Y1ODNkM2YxOWFkYWRjOGQwMjYzODFkMmE5NmEwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImI3NDk1Y2E5NWNlM2JjZDI5ZTIyOGE0ZWQ3MmY0MjE3OWZmNmViMzljZDRjOGY0ZTE3NWYxMmE4NmYzZDQyMjkifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3000-L3022",
+          "version": "repo-lines-v1:sha256:102e96b0ef0a22eba00eb95329d82f0e394cb972e3b65dc901eef0299a8041fb:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3Nzg4Yjc1OWQwOTdhZmY0YjExOTU1MTg5YmFmY2ZmNmI3Y2Y2YmYyYTI5ZjY5MzAzNGJlN2I4YjliYWNjMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjYwMDM2MTYwYjUzM2I0YTliYzAwNWVjODYyMWE0YjJjYTgyZDgzZGYzODU5OGExYjNjMGU2NWIwYmY3N2EyYmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkMjY5NjM5YjYyZDRlNTliNDI4MTMwMDE0NGFmNmFiZDIwYjgxZTc4YmUxMzYyYzQ0MTMyODc0YmM4N2VhMzMifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3012-L3032",
-          "version": "repo-lines-v1:sha256:9092c8f358a3c5149effdacc7735c0527eba66853ac163a10a09e81f8a685db5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3Nzg4Yjc1OWQwOTdhZmY0YjExOTU1MTg5YmFmY2ZmNmI3Y2Y2YmYyYTI5ZjY5MzAzNGJlN2I4YjliYWNjMTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjQ0M2RmOGY3MzM4ZjEwNDkwZGU1NzNlZDdhOGE3ZWRiYjMxYzU2YTk0OGYxOGIwOGM3MTFlMmNhNDQxZjE3NzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdkMjY5NjM5YjYyZDRlNTliNDI4MTMwMDE0NGFmNmFiZDIwYjgxZTc4YmUxMzYyYzQ0MTMyODc0YmM4N2VhMzMifQ"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3404-L3416",
+          "version": "repo-lines-v1:sha256:db598dc1a5984195eff138eb69ca91d99c600d22f43bdedfb5654e674bf1dd8c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI2MjI5NTY5Yzg0MTg2YmRlMzI3YjVkODcyMmU1MmMyZTkyNTMxNTUyZTdiOTFhYzE1ZGI4YWEzMTllOWYyMGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZmYjMzYjdiYjE0ZGNmMzA3YmY5YTkzZWI2ZWQ3NjM1NzkxYzNlMWYzYjc3Y2U4MmYxNmM1M2UxMDliYTNlMzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlkNjJkMWIzZmFjZWEwNjYzNjVlMThiNDFlYWJkOTkyNWZjMGQ3MmVkODEzZDU2ZThjNTA4MGI4MWE4MTEzOTQifQ"
         }
       ]
     },
@@ -239,30 +213,26 @@
           "version": "repo-lines-v1:sha256:0a8a448a858913ab3c8333a548e80cf12ff51b77e8d5d43f82341cdea89a0b0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViMDE5ZjRiZTAxYjMwZTkyODA4YzJkMzJhYTA3NTAzN2Q5NTg1NGJmNmI2NDQzOTdiYWZiMDU1MGI5ZmVlOTYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM1MzVkYmZhYzAxN2RmYzU0NGYzZDhlN2JjZjU3YTQ5NjhmNmNlYjdlNTZmN2QxYjI2ZDk4MGEzYzZiOWU3MzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhZDM3NDNhM2NkMDE5M2Q3ZGFiM2QxNTI0NjFiMGNkNjg2NTNhYTA3OTM0ZGRiZDRiMDNiMDk2NTM0MDA5YzAifQ"
         },
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L294-L322",
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L292-L320",
           "version": "repo-lines-v1:sha256:4ec31a64a8cd6f94b2bd93142100bace5bebaba075df0c88f87f9ae3cf0a641e:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFhMjE1NjlkZTljOTg1MDFlYmNhYjA0NDNmM2Y1NDVjYTM5N2ZjNjk3NWQwMTNkMmEzYzMwMGU5MTBjYWI3YmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlYjQ1OGY4NTNhMzQzOTI2YWMwNjA3MjcxZmU2YTEyMzI2N2MyZTY4NjhlY2Y0MGQwM2ZhMTdmMzgyMGQ0MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMmJmNDgwMjU1M2ZmYmU2ZTNjZDlhOTgxYTdkY2Y0MjM2ODE1NzZlNTNlNzY1MDBjMTgxN2U4MmZlZDMzMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlZTUwOGQ2NTcyYmFmZWFkZWM4ZmIyYTlmYzAzZjY3Njk5ZDk5ZTExOGYzNWY1NDA1N2E2YzM4MTA5NTMyNGIifQ"
         },
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L944-L1001",
-          "version": "repo-lines-v1:sha256:fab09b3050bc9ec9a8d17e0e7d10b9a3937f00176edc4eb764cfe94f69d7de86:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwMTcyMTAwNmQ1MTVjZWRkZGZhZmQ4MTMyNDU5NzU2ZTE5YTA2MGUxMTliYTc3NjM5MzFjYWVhNzZhM2YzYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3YjEzYmExMWQxMjc4YjA3Y2RkNjhkMTU5ZThjOGNiYjNlMmI0MTJlYTcyMmQ4N2EyMTIzMmM5YTIwN2VmODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhNjNjNzUyNWZmZmU4ZGQ1YTNhZDZiZGFlYWVjMTk0YmNhZjg4ZjI2MjRiMmUxODRmZmE5MzcyZTNjNDc1NWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1NTY4ZjJiMzVlMzA3NzhlOGQ3NzA2NTJkN2E0MjIxNTliOGRhZWE2OTgwNzExMWQzNzY5OTkyYWIzMDQ1NTUifQ"
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L1025-L1082",
+          "version": "repo-lines-v1:sha256:6fe86a402f2d966dcf19d68c574256ac5845655aa4d01960af3cee127df1b31c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwMTcyMTAwNmQ1MTVjZWRkZGZhZmQ4MTMyNDU5NzU2ZTE5YTA2MGUxMTliYTc3NjM5MzFjYWVhNzZhM2YzYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk3YjEzYmExMWQxMjc4YjA3Y2RkNjhkMTU5ZThjOGNiYjNlMmI0MTJlYTcyMmQ4N2EyMTIzMmM5YTIwN2VmODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhNjNjNzUyNWZmZmU4ZGQ1YTNhZDZiZGFlYWVjMTk0YmNhZjg4ZjI2MjRiMmUxODRmZmE5MzcyZTNjNDc1NWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM1NTY4ZjJiMzVlMzA3NzhlOGQ3NzA2NTJkN2E0MjIxNTliOGRhZWE2OTgwNzExMWQzNzY5OTkyYWIzMDQ1NTUifQ"
         }
       ]
     },
     {
       "id": "claim_ec2c0b2f08164919a395c0ee30cfe617",
-      "statement": "Test battery: 16 tests in c1_chorus_tests.cpp plus 2 CPU tests in c1_chorus_ceiling_tests.cpp (BENCHMARK tier) plus 2 carrier round-trip tests in effect_ui_scale_tests.cpp; the digest pins are mode0-house-default 0xa21a69059a378731 and mode1-vibrato 0x3ad7f9bb2233f82a (FNV-1a-64 over the interleaved L/R render, first pinned 2026-12-17), with a compile-time static_assert tying the digest table size to kNumModes.",
+      "statement": "Test battery: 16 tests in c1_chorus_tests.cpp (PeakLedTriggerLaw removed with the meter; SpreadToggleLevelParity added by 5fc8a22b) plus 2 CPU tests in c1_chorus_ceiling_tests.cpp (BENCHMARK tier) plus 2 carrier round-trip tests in effect_ui_scale_tests.cpp; the digest pins are mode0-house-default 0xa21a69059a378731 (unchanged since first pin, through the meter removal) and mode1-vibrato 0x565f78003e196243 (sanctioned re-baseline in 5fc8a22b — the old 0x3ad7f9bb2233f82a hashed the defective silent-left vibrato render), FNV-1a-64 over the interleaved L/R render, with a compile-time static_assert tying the digest table size to kNumModes.",
       "evidence": [
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L1061-L1076",
-          "version": "repo-lines-v1:sha256:484ec1679465c79be0a56c5d613f9e205573989cdf900bbfbe7687d16afc0519:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYzU4ZTFjYjY1ZWUwZWU0Y2JkZDQzYjIxMzkxMTZkNzUyMTRlMmNhZjMwZWUyMjBkMzAwYzE5YTRhYWUzNjciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyZjQ3NDJmZGZlZGJiZmQ1MDcxNzYxZjYyZmIyN2EzZWJmOWVhZDZjYjFlZDZiY2YyNGUwOWNlMTAwNzg0MGMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZkNjYxNDg3ZjlmNzJhNzA1YmMxMjlmMWE1MTQwNDRkNDRlYjllNWU1ZWNlMjExMjIxY2M1NWVlOWMyOTE0YzEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjBiYzNhYmYxNGZjZjlmYjNlOWEzODMxZjM0ZDUyZGE5MTExZjllNThkMDZlOWUwNDU1MDk4ZDg1YzY0ZjUwNDAifQ"
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L1149-L1194",
+          "version": "repo-lines-v1:sha256:1f4af10d5752c5895599a13295a7c332faea48a82d16d5ff77250cd7ba06e8d6:eyJzZWxlY3RlZExpbmVDb3VudCI6NDYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgyNDA4NjExOTE2YWRkZTdlYmNlYmUxM2QwNTljMDlmMTE0M2VlYjA1ZTgxNjFhNWJhNTdjYzYyN2Y1OGJmMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4NGI3OTMxMTg4YWMwYTkwODdhM2M3MmU2NTQ0YmVkN2IyOWQwNzAxNmJlOGMyYTU5YzEzZDlkYTI2YWZiN2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE4ZTc1OGIyNThlZTIyYjVjNWZmOTUyOTBkYzUxOTU2ZTkxNWQxNzIwYTA3NDBkZDRmNjE4NDJhMTM0MmQzYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoxLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQxMGIzNmFhNzRhNTliY2Y0YTg4MTg1ODM3ZjY1OGFmYWYzNjQ2ZWZmMmJiMTZjMzkyOGQwZTkzMzVlOTQ1ZDIifQ"
         },
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L486-L486",
-          "version": "repo-lines-v1:sha256:a59d483b7359853a36707dfdd98d62d894ab9b4d9b7100ede25bb497368dd3f5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU5ZDQ4M2I3MzU5ODUzYTM2NzA3ZGZkZDk4ZDYyZDg5NGFiOWI0ZDliNzEwMGVkZTI1YmI0OTczNjhkZDNmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTU5ZDQ4M2I3MzU5ODUzYTM2NzA3ZGZkZDk4ZDYyZDg5NGFiOWI0ZDliNzEwMGVkZTI1YmI0OTczNjhkZDNmNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmQ1YzFiNWJiYTQ3M2FlNWVmNDE3ODQ5ZGY5YzE3OGFmYjExNmVjNGRmMDY0YzVkYmIyNWVhOWFlM2I5MTBiMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmE1NDM1ZGIzMDYxYmE4MWM3ODBjYWRmMmY3OTFjYTBiNGNhNTcwYjJjMWQ1MGNjNTcxYzAxMWMwZGRkNjNhOSJ9"
-        },
-        {
-          "resource": "repo://test/src/effect_ui_scale_tests.cpp#L1556-L1610",
-          "version": "repo-lines-v1:sha256:51be2920b1c06313b71d9f998a8bcf21bd7a75b9fe5d4c605b8d9a588d3a8ce5:eyJzZWxlY3RlZExpbmVDb3VudCI6NTUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUyMjY3MjJmOTU4Yzg4NjU5ZDQxYmM5MDFiNWYzN2ZhMmFlNTNiOThhNTQ2Y2EzNmU0NmRhOGI4NDhkY2IzMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU3ZmY0NjlhNTVkY2MzYjI0NzAwMmE0YTFjM2U1MWRlOGM3ODcyNTlmYmI2M2ZjN2E3OWE5MjZkOTAzZGIxNzciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFkZTQ4NjE3M2E3YWU5NzEyN2JiZTYwMjRlNzc2MTA1MmQ3Yjg5MDYwYmM3Y2JiNjE4NTNjMWNjNzg5NTlhNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjYzYTk4NTNhYjg2MWQ2NjEzMDk3ZjhlNmFjODliYjZiNGY4Njc0NjFhM2M0NmE5YmVhNzcxOGZiN2MzNzVhOGEifQ"
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L952-L1023",
+          "version": "repo-lines-v1:sha256:f68c6792b295b57d2597b4859b79352df1a947c22fed6da75823d67a40bf7ace:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYTg2ODYyYTdhZTY5MDljZjZhOGM5YmYxNjUyN2NiODJkNzljMmVmZjVjODU3ZjQ4MmI0NzBmOGU0NTJkYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNGE0MzVhNTgxNmUzOWRiZmU1Yzk2OWNiNzhlYmYxODc2YjhiMjUzMjdlMmFiZTIzNDQ4YThmNTcxNGUwNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzODQ1NzRjZTA0NjNkNjRhYTNhNTc4ZWJlMWQ0ODkyNTJkMGNiMDJiMDU1NmE2YzIwYjZkOWUwNmNmMjIyYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYTBkYjMzZmI3MDQ0YTdkM2U4MmU3OWVlZTJkMTI3YjVhZDJiODRkZGE4ZjVjN2ViZTgyMGI4MDg5Y2NjMTUifQ"
         }
       ]
     },
@@ -271,15 +241,15 @@
       "statement": "Verification coverage: 24 corner extremes (4 global + 5 params × 2 extremes × 2 modes) stay finite; block-size invariance over 32..4096; the sample-rate lifecycle 44.1k/48k/96k/192k plus the vibrato rate-invariance probe; knob-liveness curve probes run 21 positions through the real setBlockParam carrier at factory defaults measuring BOTH channels with mode armed first (vibDepth/vibRate inert in Chorus mode by design).",
       "evidence": [
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L347-L368",
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L345-L366",
           "version": "repo-lines-v1:sha256:175db0cc88df725d0fbdb11004d97060bd418f0ec207807620053bc2ce6e60ce:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIzODVlMTFmMzVmMDQ3M2M5YjU3ZjJlODlhM2Y1N2FhOGZjNjMzYWMzZjI3NDM3Nzc3YmU4OTAwYTI4NmMxM2MiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ2NDE0ZWFlMzY2MWQ0ZjI1ZWQ3MTdlODAxMjFlZDljZDU3ODM5NzdhYjdkNzY5NWVhNzk1NWMyNzg0NGIwOTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImYwYmJlMWE3YzM2ZjAyZTRkMmY2YzQ3ZmVhZjNlYjUyZmFjNmUwYjFkN2MzYzMyMjQzZDNhZDg1YTJhOTJhMDMifQ"
         },
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L544-L587",
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L542-L585",
           "version": "repo-lines-v1:sha256:d2ecc0124c17a4fa778af1c5d9f3db7df1bd24ae25ba6ee7a1834fed48785a8b:eyJzZWxlY3RlZExpbmVDb3VudCI6NDQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE1ZmVmNzkyOTc3NzAwMmM0ZDg2YjA4OGJhZTY0NTMzYTNmMDkzOWYzMDZkZmMzOTMwMmNjNjY3ZDA5ZTkwMTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZjNzFkNTFhYWIwZmQ2NDQ5Njk2ZjVmZGUxYzU0MDBkOGIyYzZjMDkwNzhjOWQxNzI2NDc0YWM3ZmUwYmViZmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImJhMmJmNDgwMjU1M2ZmYmU2ZTNjZDlhOTgxYTdkY2Y0MjM2ODE1NzZlNTNlNzY1MDBjMTgxN2U4MmZlZDMzMGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZmNDljZGEwZTU1ZWM3ZmZlN2M2NDIxMTI1N2VkY2I0MzFiYzM3MmRjMTAxNjg0NGRmYjMyNTMwODY4MDg4OGIifQ"
         },
         {
-          "resource": "repo://test/src/c1_chorus_tests.cpp#L634-L730",
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L632-L728",
           "version": "repo-lines-v1:sha256:03d1c8af9670a7ef5ab74006790c9137cdedcb008643e3ef3ac2fbb66c7bd482:eyJzZWxlY3RlZExpbmVDb3VudCI6OTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY0NmM4YzcxMGM2ODdhNzE1NWVjYWYyYjUzZDZjZDRiMGM0ZjkxZmJiMDNhNWI4MTYyMTM3MTlkMmM4YmUyMTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU3NDNjMDU1MDQ4YzM4OGY2OWIxOTI1NGYxMzc5YTFkMjVkNDFiYWJkNWE3MjYwZmUyNzlhYzhiYjgyZDg3M2IiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1MDA5M2YyNzA5NzQ0NjA0NDcyZjc4OTlkYjRmZjA4ZmJlYzhjZWIxMDAxZjI3NTg1ZTU2MTg3OTY2YWUxNjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVmOTYyNWZjY2ViMzgwNTRjMzRmZDQ2YTU0NjA0M2E2NDAzMTU4MTlmMDQ4YTI0M2ZiOTJmNTBmZjAxN2NmYzUifQ"
         }
       ]
@@ -313,14 +283,60 @@
       "statement": "Documented product-law deviation: the reference CE-1 unit uses SEPARATE intensity/rate controls, but this repo deliberately ships the task-specified single-intensity-knob law; likewise the vibrato dry-mute is the repo's task law, not the reference unit's behavior — the deviation rationale is recorded in the a5310494 commit body and on this page.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L173-L192",
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L170-L189",
           "version": "repo-lines-v1:sha256:fb0074c4547315675da6249fecb95818d805670cdf14ffda2cd59f9e0dcecc69:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRjYTg3ZWU1MWUxM2I5NGQwYTQxMDJhNzMxMzE3YTAwMmEzODUyYmY2ZTE3ODAyYTY0MmEyMjNlZDc3ZTI3ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MzgyZjkxMGNhMGQ4MGRjMzgxMzJjNmNhMDNkZDFhNjVkNTE1MTVhYzBlMDA1OWUzNDI3ZjJlNTA4OTMzNmIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImFkM2I1MWIwZmIwMDY2ZDNhYWUwZjNiMTQ3NWEzMjU5MzU4NTEzMjkyMmVmNTY2ZDhkN2E5OGYzNzM2NTU5OTAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_bbaeb32ad57a4120b8d79c88eb8748f0",
+      "statement": "The vibrato spread dead-ear defect and fix (5fc8a22b): toggling stereo spread ON in Vibrato mode used to collapse the volume — the old combine outL = dryLeg[0] + (1-spread)*wetLeg[0] left L exactly silent (RMS 0.000) while R carried the wet (0.455) at spread=1, because the vibrato dry-mute zeroes the dry leg while the combine still routed it into L's pan slot. The keepWet scaling fixes it (wet fills the gated slot); the rejected wet-substitution alternative double-counts (+6 dB at vibrato spread=0) and fails the parity law. Regression SpreadToggleLevelParity pins the no-silent-ear inequality min(rmsL,rmsR) > 0.1*max in both modes at both spread ends plus per-ear spread-toggle RMS parity (Vibrato exact 1.0; Chorus measured comb-sum deltas L=1.14782 / R=1.27713).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L288-L306",
+          "version": "repo-lines-v1:sha256:01578deafe0d05644225d109f70ccf5d10780c21aa46a79b36acd1f13bcdec11:eyJzZWxlY3RlZExpbmVDb3VudCI6MTksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQzYTViNDRiYzIwYzVjMmQwNTE0MDg5MWUxMzJlMWI5OGU3ZWJkN2VhZGIxMTNjMzk2ZGU2ZThjOTMzMTRkODUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc5NTY0YTBjYWIzMGFhMjRlNzBiZmZiOTFlN2I4MTYzNWFjYWVhYTNiZTUwZDkyMDViYzY4ODA2NzAyY2VlODMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5YjQ2N2ExMDAyNjU1ODA1YThkZDNiMDg2ZjczMjdiNGE1Y2YxNzE3ZWYzODhkZTBkOTg2MzRhZGU3YTdkYjEifQ"
+        },
+        {
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L952-L1023",
+          "version": "repo-lines-v1:sha256:f68c6792b295b57d2597b4859b79352df1a947c22fed6da75823d67a40bf7ace:eyJzZWxlY3RlZExpbmVDb3VudCI6NzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMwYTg2ODYyYTdhZTY5MDljZjZhOGM5YmYxNjUyN2NiODJkNzljMmVmZjVjODU3ZjQ4MmI0NzBmOGU0NTJkYzgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZhNGE0MzVhNTgxNmUzOWRiZmU1Yzk2OWNiNzhlYmYxODc2YjhiMjUzMjdlMmFiZTIzNDQ4YThmNTcxNGUwNzAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIzODQ1NzRjZTA0NjNkNjRhYTNhNTc4ZWJlMWQ0ODkyNTJkMGNiMDJiMDU1NmE2YzIwYjZkOWUwNmNmMjIyYTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVlYTBkYjMzZmI3MDQ0YTdkM2U4MmU3OWVlZTJkMTI3YjVhZDJiODRkZGE4ZjVjN2ViZTgyMGI4MDg5Y2NjMTUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7ded52945c424f2f98e5434e39109e15",
+      "statement": "StereoSpread is a CONTINUOUS 0..1 carrier end-to-end (61429bf0): the engine already smoothed it dip-free (spreadSmooth_, tau 30 ms) with no engine change; ChainState::parse no longer quantizes the stored fraction (jlimit 0..1, default 1.0); the strip and gallery faces are scales::c1Spread() (identity 0..1 storage, % readout, the fraction01 sibling convention); the factory preset spread rows 1/1/0 are valid continuous values as-is.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L2189-L2205",
+          "version": "repo-lines-v1:sha256:356de2eea1ea5b7edce66cecb1fa7074668c1a011b0560bc9de0d35ebddf0213:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkNGJhNGI0ZDljYWM4YjBiYTE2M2FlZDkyYzc2ZTA5NzAxNjViODU4MmU2MjIzZmM3ZjhhM2M2YzU3NTIwMDIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgwZWM2Zjk1MjNjY2Y0MzBlN2ZiNmIyY2E0MDFmODYwZjRmMzU4ZTYwYWQyY2E1NDFjNDZkMDdlZDc4NzY0ZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU1ODMyZTUzMmM2YTk5YWM4MjNkYmZlYWY1YzZmYzYxMjg3OTFjNjg4NmZhNjJhZDE1NWYzNTVkZWViNmIzZDQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU1ODMyZTUzMmM2YTk5YWM4MjNkYmZlYWY1YzZmYzYxMjg3OTFjNjg4NmZhNjJhZDE1NWYzNTVkZWViNmIzZDQifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L407-L417",
+          "version": "repo-lines-v1:sha256:9c2b5eabb6181c94569315caacb442b6fdda1a919177d05227e34625f4f8a8e1:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmVhODVkZDJmZjk5YTU1OTcxZmMwMjRlZjlmNWU1Mjc5NDBlZWUwOGQ0OGE1ZTQ4MzhiN2IyY2EzM2Y2NGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OTg3ZDYzZjJlZWU4NWI2NzUyMzRjMzY1MTY1OTk3Mjk5MGY2NmVhY2EyMDIzMzI3OWVkMzExZDU2ZmQxM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwNzI3NWM0YjJjMTYzOTliZTYzNTE3ZDFiMGYyYTRlNzE4MWMwMmFiNTY2NDE3NTY2ZDc2MWE0N2Y5NDlhNTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYjcyNzhiZWQxYTYyNmFkMTdiMzBmOTgwN2E0MzM2NzI1NDc1ZTUwYWZhZDZiODA2ZWU2NTRkM2UwY2I2YWYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3019-L3020",
+          "version": "repo-lines-v1:sha256:e23b0a5367d325853b906980849ed58d82fbb9eccb1e6e4b222bf4f52a20dadb:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmI3YmNhZTMzNmNkODY0MTg0NGMxNTlmNmE4ZDExMmU1MjAzZDkxMTQ4ODlkODljNDM2MmFlNWMxOTVjOTljYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTY5OTA0NTMzOWVhNGYzMzA3YzA5ODIwMTk1MGQ5ZWFjNGYzMjUxYTFjNjM1NjcyNTI1MzZjOGFjOTYxZTIxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzQ2Yjg5NzAxMTljODZlMTU0NjJlNTE2Zjg5YjlmN2VjZjA4NmY1NWYwMjY0ZjRkYWJjMmZjYmZkNmE0MzAxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWMzZTJjMGIxNDFlYWM2NzRiZmM5OWQ4YWQ1MzVlM2RkMWY3ZTcxODAwYjdkMGI0MjQ3NTQ0YTVhZjU2MTk2OCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_59b2df8c61e844d49a89c678c00d313a",
+      "statement": "The C-1 block carries NO meter (0b514c17, user ruling 2026-12-17): the engine peak-hold, the c1ChorusPeakMeterDb ChainBlock atomic, the kind-scoped 'peak' payload publish in getMeterLevels, the MeterLevels peak field, MeterStore::blockPeakId and the GrMeter peak-scale parameterization were all removed (GrMeter restored to its pre-a5310494 state). The meter never fed the render, so the digest pins were verified unchanged by the removal; the pedal-panel icon's LED dot is artwork only.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L1963-L1966",
+          "version": "repo-lines-v1:sha256:23508b6a99e8e5044175e72a5359387fb64e81882fcc548fbce4751786190977:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWM1YWRkYzYzMDQ4MTI1NTE0YTg5ZWU5OTZlODExYTU4OTIyNThiMGE0Yzk0Mzg0MzdiZmQxN2YyNTc2NTc1NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjRkNTAwZTQ0Nzc3NWMwNzM3ZWQyODdhOTEyNTA1YjZmZTc4MDU3NjdhNWY5ZTZlM2Y2ZmQxOGZjMmE0ZDlhZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWU4MDg0NjU2ODA4NDUyYTI5ZjdmOWYxZDFkMmY5NDkzOTM2NmNhZjIxMzk5M2ZmZDZlM2M1MzZlMWJjNWMzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjM1MTFhMmRmMzQ0NzRiNDM2Y2I2ODdmODAyMmYzYWQ4MTI3NWRkNzZmNTRjNGQyYmRhMWMxODgxODk3MmQ4NiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/AudioIcons.h#L51-L51",
+          "version": "repo-lines-v1:sha256:e0397dfe3fba20d18c2b872114e8bd8f7918e3a4d7004a4c84d4b69fa3f0f67c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTAzOTdkZmUzZmJhMjBkMThjMmI4NzIxMTRlOGJkOGY3OTE4ZTNhNGQ3MDA0YTRjODRkNGI2OWZhM2YwZjY3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTAzOTdkZmUzZmJhMjBkMThjMmI4NzIxMTRlOGJkOGY3OTE4ZTNhNGQ3MDA0YTRjODRkNGI2OWZhM2YwZjY3YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGQ2ZmRiNDgxNjk0NzI1NjY0YjRhNmViNzEzMmY0MDM3NDRhNzNiOWVlYWE1NDdhZTIzMzhmNDA4ZGFmY2MzOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTQ4OTRjMTk1Y2JjZjU2MDZiMGVjNGYyMjU2MTNiZTY1YmExN2YzZmNmODBhNTk0OTQ0NmNhNDNkNDExMDYxMiJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-18T02:39:37.444Z"
+    "at": "2026-12-18T04:49:35.592Z"
   }
 }

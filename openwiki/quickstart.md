@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
+generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T02:39:37.444Z
+    at: 2026-12-18T04:49:35.592Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -81,7 +81,7 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   effects-invariants. **C-1 Chorus questions start at c1-chorus** (the
 classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, the
 single-intensity-knob law, vibrato dry-mute, hard dry-left/wet-right
-spread, peak-LED meter; its kind-registry entry lives on effects-map, its
+spread, continuous Spread knob; its kind-registry entry lives on effects-map, its
 carrier rows + backward-compat defaults and the factory Default/
 Classic/Ensemble rows on presets-persistence). **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==

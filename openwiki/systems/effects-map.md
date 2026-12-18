@@ -4,15 +4,13 @@ title: "Effects systems map"
 description: "The 33 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
+generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T02:39:37.444Z
+    at: 2026-12-18T04:49:35.592Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
-  - id: openwiki-source-4a07dd0559df5487af8b9403
-    resource: repo://plugin/include/effects/autowah/AutoWah.h
   - id: openwiki-source-f3cd32295afbe764312069d6
     resource: repo://plugin/include/effects/c1chorus/C1Chorus.h
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
@@ -23,8 +21,6 @@ sources:
     resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
-  - id: openwiki-source-cbd3907558c215ba32042d82
-    resource: repo://plugin/include/effects/phaser/Phaser.h
   - id: openwiki-source-cae28cd39989113d05981d35
     resource: repo://plugin/include/effects/springreverb/SpringReverb.h
   - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
@@ -33,8 +29,6 @@ sources:
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
-  - id: openwiki-source-c303298e5a4754b23930cd1c
-    resource: repo://plugin/include/effects/vibrato/Vibrato.h
   - id: openwiki-source-19f8a1586a6047af686d90f9
     resource: repo://plugin/src/effects/c1chorus/C1Chorus.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
@@ -96,9 +90,9 @@ implementation in `plugin/src/effects/vibrato/Vibrato.cpp`; `phaser/` —
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
 engine (`block->tremolo.process(buffer)`). Every kind — new ones
 included — needs an explicit `else if (block->effectKind == …)` branch
-BEFORE that fallback; `C1Chorus` rides at `Processor.cpp:1964` (its
-`prepare` arm at `:899`, and its process arm also stores the peak-meter
-atomic at `:1971`), `AutoWah` rides at `Processor.cpp:1944` (its `prepare`
+BEFORE that fallback; `C1Chorus` rides at `Processor.cpp:1963` (its
+`prepare` arm at `:899` — the peak-meter store that used to ride its
+process arm was removed with the meter in `0b514c17`), `AutoWah` rides at `Processor.cpp:1944` (its `prepare`
 arm at `:896`), `Phaser` rides at `Processor.cpp:1942` (its `prepare` arm
 `:895`), `Vibrato` rides at `Processor.cpp:1940` (its `prepare` at `:894`),
 `AmpTremolo` at `:1997` (prepare `:869`). A new
@@ -136,7 +130,7 @@ bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy 
 | StudioChorus | `chorus/` core | [studio-chorus](studio-chorus.md) |
 | JuneChorus | `junechorus/` | [june-chorus](june-chorus.md) |
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
-| C1Chorus | `c1chorus/` (dedicated classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread, peak-LED meter) | [c1-chorus](c1-chorus.md) |
+| C1Chorus | `c1chorus/` (dedicated classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread) | [c1-chorus](c1-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
 | Vibrato | `vibrato/` (dedicated pitch vibrato — Classic/Tape/Modern/Random family menu, capped feedback) | [vibrato](vibrato.md) |
 | Phaser | `phaser/` (dedicated 4-mode allpass-chain phaser — Classic/Deep/Modern/Drift, bipolar feedback, wet-only, latency 0) | [phaser](phaser.md) |

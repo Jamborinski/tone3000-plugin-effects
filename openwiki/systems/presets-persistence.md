@@ -4,10 +4,10 @@ title: "Presets & persistence"
 description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser, autowah and c1Chorus branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
+generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T02:39:37.444Z
+    at: 2026-12-18T04:49:35.592Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -31,8 +31,6 @@ sources:
     resource: repo://plugin/ui/model/ChainState.cpp
   - id: openwiki-source-44f6dfbbe93c22f4f01d2fc3
     resource: repo://plugin/ui/model/ChainState.h
-  - id: openwiki-source-2140fee2b55ba5c94b5ab012
-    resource: repo://plugin/ui/services/MeterStore.cpp
   - id: openwiki-source-91b4ff9757dfba3f149ba6d5
     resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
@@ -425,8 +423,10 @@ C-1 Chorus joins the per-kind preset layer with the kind itself (the
 bbdChorus pattern) and carries its own save-contract wave:
 
 - **Carrier rows:** six `c1Chorus*` ChainItem fields — Level/Intensity/
-  VibDepth/VibRate default 0.5, StereoSpread default 1.0 (a 0/1 detent on
-  parse), Mode default 0 — at `plugin/ui/model/ChainState.h:381-390`; the
+  VibDepth/VibRate default 0.5, StereoSpread default 1.0 (a CONTINUOUS
+  clamped 0..1 fraction on parse — the 0/1 detent quantization was removed
+  with the continuous-knob wave, `61429bf0`), Mode default 0 — at
+  `plugin/ui/model/ChainState.h:385-390`; the
   block Mix rides the standard `params.mix` rail, NOT a c1 key (the
   bbdChorus pattern — the engine has no mix param). The save contract runs
   all five carriers: ChainBlock fields + the positional `c1ChorusParams()`
@@ -455,24 +455,24 @@ carries ALL params incl. the block mix (0.5) with `c1ChorusMode` FIRST
   first; mix/In/Out are NEVER captured (block-level).
 - **Visibility:** c1Chorus carries its OWN reveal branch in the FIRST chain
   (the bbdChorus pattern — the shared second-chain list never sees it):
-  the branch reveals the four preset buttons itself and repoints the shared
-  GR-bar widget at the block's Peak-LED store id in dBFS peak scale
-  (`NodeView.cpp:2130-2180`; the MeterLevels `peak` payload field is the
-  −121-sentinel dBFS −60..0 twin of the `gr` field,
-  `ChainState.h:803-805`). The Stereo Spread toggle rides the tapA header
-  slot, so the preset bar's `layoutStripKnobs` shift must sit clear of it
-  (pinned by the testbed overlap assertion).
+  the branch reveals the four preset buttons itself (`NodeView.cpp:2130-2180`).
+  There is NO GR-bar/`peak`-payload repoint — the peak meter was removed
+  (`0b514c17`) — and NO header-slot clearance concern: the Spread toggle was
+  replaced by the 8th strip knob (`61429bf0`), so the preset bar's
+  `layoutStripKnobs` path carries no toggle to sit clear of (pinned by the
+  rewritten testbed assertion).
 - **User persistence:** saved user presets land in `c1ChorusPresets.json`
   automatically (`t3k::presets::Store`); per-kind presets carry NO
   save-contract obligations (missing keys are simply never applied).
 - **Law tests:** `test/src/c1_chorus_tests.cpp` duplicates the rows
-  verbatim (`kC1FactoryRows`, `:310-322`) — `FactoryDefaultRowMatchesFreshInsert`
-  (`:944`) asserts Default == the fresh insert and
-  `CharacterRowsPairwiseDistinct` (`:1001`) the audition-regime distinctness;
+  verbatim (`kC1FactoryRows`, `:308-322`) — `FactoryDefaultRowMatchesFreshInsert`
+  (`:1025`) asserts Default == the fresh insert and
+  `CharacterRowsPairwiseDistinct` (`:1082`) the audition-regime distinctness;
   `test/src/chain_load_param_restore_tests.cpp:615-628` restores all six
   carriers; UiTestbed pins `C1ChorusStripShowsPresetBar`
-  (`plugin/ui/testbed/SelfTests.cpp:6085` — the reveal + Spread-toggle
-  clearance). Engine/system detail: [c1-chorus](c1-chorus.md).
+  (`plugin/ui/testbed/SelfTests.cpp:6085` — the reveal + the 8-knob-grid /
+  no-toggle pins, rewritten with the continuous Spread knob `61429bf0`).
+  Engine/system detail: [c1-chorus](c1-chorus.md).
 
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
@@ -499,7 +499,9 @@ locate by test name): oceanReverb `:5837`, ampTremolo `:5924`, juneChorus
 has no clearance assertion), phaser `:6108` (added in the phaser wave),
 tapeEcho `:6143`, bbdDelay `:6196`, autowah `AutoWahStripShowsPresetBar`
 (added with the kind, 2026-12-15), c1Chorus `C1ChorusStripShowsPresetBar`
-(added with the kind, 2026-12-17 — reveal + Spread-toggle clearance) —
+(added with the kind, 2026-12-17 — reveal + Spread-toggle clearance; pin
+rewritten 2026-12-17 with the continuous Spread knob `61429bf0`: the
+8-knob grid, no toggle) —
 TEN pins, each proven to FAIL
 pre-fix. The autowah strip ALSO carries the direction CycleToggle, pinned
 by a second selftest (help/a11y/identity writes + the cycle-vs-Presets
