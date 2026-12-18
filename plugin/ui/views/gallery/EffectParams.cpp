@@ -743,13 +743,13 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
   if (k == "fetCompressor")
     return {
         // FET feedback compressor (see FetCompressor.h). All
-        // fourteen knobs are stored 0..1; the engine quantises the detents
-        // (ratio / attack / release) and derives real units internally.
-        // Order maps to tile slots A,B,C,D,E,sig,mod,F,G on the 6-col full
-        // face (numParams_ = 9 wires the first nine params; Sag/Sat are
-        // strip-only):
-        //   row 1: Mix Ratio Thr Atk Rel Mid
-        //   row 2: In  Pres  SC HP SC LP Body Out
+        // fifteen knobs are stored 0..1; the engine quantises the detents
+        // (ratio / attack / release / detect) and derives real units
+        // internally. Order maps to tile slots A,B,C,D,E,sig,mod,F,G,H on
+        // the 7-col full face (numParams_ = 10 wires the first ten params;
+        // Sag/Sat are strip-only):
+        //   row 1: Mix Ratio Thr Atk Rel Mid Detect
+        //   row 2: In  Pres  SC HP SC LP Body [empty] Out
         // Sag + Sat ride the node strip only. A ratio change re-bases B
         // (Threshold) to the button's internal value; the user's fine-tune
         // persists until the next ratio change.
@@ -771,6 +771,11 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::fetScHp},
         {&scales::fetScLp(), "fetScLp", "SC LP", b.fetScLp,
          help::Key::fetScLp},
+        // Detect: the 5-detent detector-topology knob (the engine's
+        // detectModeName order; the scale snaps writes to k/4, exactly the
+        // engine's detectIndexFromNorm quantiser).
+        {&scales::fetDetect(), "fetDetect", "Detect", b.fetDetect,
+         help::Key::fetDetect},
         {&scales::fetSag(), "fetSag", "Sag", b.fetSag,
          help::Key::fetSag},
         {&scales::fetSat(), "fetSat", "Sat", b.fetSat,

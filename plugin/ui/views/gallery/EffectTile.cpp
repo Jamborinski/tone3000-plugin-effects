@@ -305,7 +305,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                     : (block.effectKind == "reverb"
                        ? ((size <= gallery::kStereoTileSize) ? 5 : 7) // 2026-10-17 PLT face v2: 7 base params (A,B,C,D,E,H,F incl. LoCut; Space off the face, engine-pinned) + 2 sig slots (Air/Early, bound via reverbSigParam)
                        : ((block.effectKind == "fetCompressor")
-                          ? (size <= gallery::kStereoTileSize ? 5 : 9) // compact: Ratio/Thresh/Attack/Release/Body; full 6-col face wires the first nine (Sag/Sat ride the node strip only)
+                          ? (size <= gallery::kStereoTileSize ? 5 : 10) // compact: Ratio/Thresh/Attack/Release/Body; full 7-col face wires the first ten (Sag/Sat ride the node strip only)
                           : ((block.effectKind == "studioCompressor")
                              ? (size <= gallery::kStereoTileSize ? 3 : 9) // full 6-col face: Thr/Ratio/Atk/Makeup/Rel row 1, LoGain/Knee/HiGain/Drive row 2 (the 224px tile has 9 effect cells; SC HP + the 4 remaining EQ knobs ride the node strip)
                              : ((block.effectKind == "studioDelay" ||
@@ -1101,15 +1101,104 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   }
 
   if (block_.effectKind == "fetCompressor") {
-    // FET feedback compressor (see FetCompressor.h). No mode combo -- the
-    // GR meter takes the whole y=44 header band (full tiles only): the
-    // engine's gain reduction, shipped as the block payload's "gr" through
-    // the MeterStore poll (ProcessorChain's getMeterLevels ->
-    // MeterStore::blockGrId).
+    // FET feedback compressor (see FetCompressor.h). Three-axis contract: the
+    // mode combo drives fetMode (the CIRCUIT axis -- INDEPENDENT of the Detect
+    // knob and the preset button: a mode pick pushes NO params), the preset
+    // button (the typeCycle_ precedent, full tiles only) loads the six factory
+    // Preset11 rows, and Detect rides the face as the 10th param knob (the
+    // paramsFor entry). The GR meter rides the y=44 header band left of the
+    // mode combo.
+    for (int m = 0; m < FetCompressor::kNumCircuitModes; ++m)
+      modeCombo_.addItem(juce::String(FetCompressor::circuitModeName(m)), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, block_.fetMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "fetMode", (double)m);
+        this->block_.fetMode = m;
+      }
+    };
+    modeCombo_.setHelpText(help::text(help::Key::fetMode));
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(!compact_);
+    // Preset push: RATIO FIRST (a ratio detent change re-bases the threshold),
+    // THRESHOLD SECOND (so the preset's threshold survives the re-base), then
+    // the rest -- the same order as the node strip's preset menu, mirrored
+    // into the local copy like studioCompressor's pushPreset.
+    auto pushPreset = [this](int p) {
+      const auto pr = FetCompressor::presetForMode(p);
+      this->services().chain.setBlockParam(blockId(), "fetPreset", (double)p);
+      this->services().chain.setBlockParam(blockId(), "fetRatio", pr.ratio);
+      this->services().chain.setBlockParam(blockId(), "fetThreshold", pr.threshold);
+      this->services().chain.setBlockParam(blockId(), "fetAttack", pr.attack);
+      this->services().chain.setBlockParam(blockId(), "fetRelease", pr.release);
+      this->services().chain.setBlockParam(blockId(), "fetSag", pr.sag);
+      this->services().chain.setBlockParam(blockId(), "fetScHp", pr.scHp);
+      this->services().chain.setBlockParam(blockId(), "fetScLp", pr.scLp);
+      this->services().chain.setBlockParam(blockId(), "fetBody", pr.body);
+      this->services().chain.setBlockParam(blockId(), "fetMid", pr.mid);
+      this->services().chain.setBlockParam(blockId(), "fetPresence", pr.presence);
+      this->services().chain.setBlockParam(blockId(), "fetSat", pr.sat);
+      this->block_.fetPreset = p;
+      this->block_.fetRatio = pr.ratio;
+      this->block_.fetThreshold = pr.threshold;
+      this->block_.fetAttack = pr.attack;
+      this->block_.fetRelease = pr.release;
+      this->block_.fetSag = pr.sag;
+      this->block_.fetScHp = pr.scHp;
+      this->block_.fetScLp = pr.scLp;
+      this->block_.fetBody = pr.body;
+      this->block_.fetMid = pr.mid;
+      this->block_.fetPresence = pr.presence;
+      this->block_.fetSat = pr.sat;
+    };
+    typeCycle_.setButtonText(juce::String(FetCompressor::presetName(
+        juce::jlimit(0, FetCompressor::kNumPresets - 1, block_.fetPreset))));
+    typeCycle_.setHelpText(help::text(help::Key::fetPreset) + " -- click to choose");
+    typeCycle_.onClick = [this, pushPreset] {
+      juce::PopupMenu menu;
+      const int cur = juce::jlimit(0, FetCompressor::kNumPresets - 1,
+                                   this->block_.fetPreset);
+      for (int p = 0; p < FetCompressor::kNumPresets; ++p)
+        menu.addItem(p + 1,
+                     juce::String(FetCompressor::presetName(p)) +
+                         juce::String(juce::CharPointer_UTF8(" \u2014 ")) +
+                         FetCompressor::presetBlurb(p),
+                     true, p == cur);
+      menu.showMenuAsync(
+          juce::PopupMenu::Options().withTargetComponent(typeCycle_),
+          [this, pushPreset](int choice) {
+            if (choice > 0) {
+              pushPreset(choice - 1);
+              typeCycle_.setButtonText(juce::String(
+                  FetCompressor::presetName(choice - 1)));
+            }
+          });
+    };
+    typeCycle_.setVisible(!compact_);
+    addAndMakeVisible(typeCycle_);
     grMeter_ = std::make_unique<GrMeter>(this->services().meters,
                                          MeterStore::blockGrId(block_.blockId));
     addAndMakeVisible(*grMeter_);
     grMeter_->setVisible(!compact_);
+    if (compact_) {
+      // Compact tile: the circuit mode cycles at the icon slot (the fet icon
+      // is excluded in compact -- see the header paint condition); the preset
+      // button is full-tile only.
+      modeCycle_.setButtonText(juce::String(FetCompressor::circuitModeName(
+          juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, block_.fetMode))));
+      modeCycle_.setHelpText(help::text(help::Key::fetMode) +
+                             " -- click to switch to the next mode");
+      modeCycle_.onClick = [this] {
+        const int nm = (this->block_.fetMode + 1) % FetCompressor::kNumCircuitModes;
+        this->services().chain.setBlockParam(blockId(), "fetMode", (double)nm);
+        this->block_.fetMode = nm;
+        modeCycle_.setButtonText(juce::String(FetCompressor::circuitModeName(nm)));
+      };
+      addAndMakeVisible(modeCycle_);
+    }
   }
 
   if (block_.effectKind == "studioreverb") {
@@ -1680,6 +1769,19 @@ void EffectTile::setBlock(const ChainItem& block) {
     if (compact_)
       modeCycle_.setButtonText(juce::String("Ocean: ") + OceanReverb::modeName(juce::jlimit(
           0, OceanReverb::kNumModes - 1, block_.oceanReverbMode)));
+  }
+  if (block_.effectKind == "fetCompressor") {
+    // Resync the mode combo/cycler + the preset button from the block (the
+    // node strip can change either axis under the tile; the oceanReverb
+    // pattern).
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, block_.fetMode) + 1,
+        juce::dontSendNotification);
+    typeCycle_.setButtonText(juce::String(FetCompressor::presetName(
+        juce::jlimit(0, FetCompressor::kNumPresets - 1, block_.fetPreset))));
+    if (compact_)
+      modeCycle_.setButtonText(juce::String(FetCompressor::circuitModeName(
+          juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, block_.fetMode))));
   }
   if (block_.effectKind == "studioreverb") {
     spaceToggle_.setToggleState(std::round(block_.studioReverbSpace) == 2.0,
@@ -2688,10 +2790,14 @@ void EffectTile::resized() {
     if (grMeter_ != nullptr)
       grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
   } else if (block_.effectKind == "fetCompressor" && !compact_) {
-    // FET has no mode selector, so the y=44 band is free: the GR meter
-    // takes the full width.
+    // Three-axis face: the circuit-mode combo takes the y=44 band's right slot
+    // (the studioCompressor split) and the GR meter shrinks to its left; the
+    // preset button rides the y=4 header band right of the icon (the tile's
+    // free band -- the title shifts past it, see the titleX0 fet branch).
+    modeCombo_.setBounds(W - 14 - 120, 44, 120, 26);
     if (grMeter_ != nullptr)
-      grMeter_->setBounds(4, 44, W - 8, 26);
+      grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
+    typeCycle_.setBounds(66, 4, 44, 20);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
@@ -2811,6 +2917,8 @@ void EffectTile::resized() {
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (studioDelay has no icon art in audioIconFor): the uniMod/compressor-compact cycler pattern
   if (block_.effectKind == "oceanReverb" && compact_)
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (the ocean icon is hidden in compact -- the cycler takes the slot, the reverb-compact pattern)
+  if (block_.effectKind == "fetCompressor" && compact_)
+    modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (the fet icon is hidden in compact -- the mode cycler takes the slot, the ocean-reverb pattern; the preset button is full-tile only)
   if (block_.effectKind == "reverb" && compact_) {
     modeCycle_.setBounds(28, 4, 34, 20);  // the icon slot (reverb has no Sync): the mode cycler (34px, the comp/delay width so the title clears)
     typeCycle_.setBounds(66, 4, 34, 20); // the per-mode TYPE cycler (3-char id), right of it
@@ -2911,7 +3019,7 @@ void EffectTile::resized() {
   const bool convFull = conv && !compact_;
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
-                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 6 : (cabFullTile ? 5
+                            : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
                              : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : 3))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
@@ -2992,15 +3100,16 @@ void EffectTile::resized() {
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // PreDiff
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // TankDiff
   } else if (fetCompressorFull) {
-    // 6-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Mid
-    // (sigKnob_ carries ps[5]=Mid via wireEffectKnobs; Body is ps[4]=knobE_,
-    // placed in row 2 below).
+    // 7-col FET face: row 1 = Mix | Ratio | Thresh | Atk | Rel | Mid |
+    // Detect (sigKnob_ carries ps[5]=Mid via wireEffectKnobs; knobH_ carries
+    // ps[9]=Detect; Body is ps[4]=knobE_, placed in row 2 below).
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thresh
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rel
-    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Mid
+    sigKnob_.setBounds(x, row1Y, colW, knobH); x += colW;  // Mid
+    knobH_.setBounds(x, row1Y, colW, knobH);               // Detect
   } else if (springReverbFull) {
     // 8-col spring face: row 1 = Mix | Size | Resonance | Damp | Couple |
     // Spread | Pitch | Width (A/B/C/D/E + sig + H); row 2 = In | Coils |
@@ -3276,18 +3385,17 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row2Y, colW, knobH); x += colW;  // Dry (wet level)
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;  // Width
   } else if (fetCompressorFull) {
-    // Row 2 = In | Pres | SC HP | SC LP | Body | Out (In/Out placed by the
-    // surrounding code; Sag/Sat ride the node strip only). The effect has
-    // 14 knobs (11 params + Mix/In/Out -- "fourteen knobs" per
-    // EffectParams.cpp); the full face carries 12 widgets (row 1's 6 +
-    // row 2's 6). Body is knobE_ (ps[4] via wireEffectKnobs); it used to
-    // be left unplaced here, stranding it at the ctor default over the
-    // header -- knobH_ was the unplaced spare (numParams_ = 9 leaves H/I
-    // unbound for this kind).
+    // Row 2 = In | Pres | SC HP | SC LP | Body | [empty] | Out (In/Out placed
+    // by the surrounding code; the empty slot keeps Out on the grid's last
+    // column -- the bbdDelayFull pattern; Sag/Sat ride the node strip only).
+    // The effect has 15 knobs (12 params + Mix/In/Out); the full face carries
+    // 13 widgets (row 1's 7 + row 2's 6). Body is knobE_ (ps[4] via
+    // wireEffectKnobs); Detect is knobH_ (ps[9], row 1's last column).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Pres
     knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC HP
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // SC LP
     knobE_.setBounds(x, row2Y, colW, knobH); x += colW;    // Body
+    x += colW;  // empty slot keeps Out on the last column
   } else if (oceanReverbFull) {
     // Row 2 = In | ModRate | ModDepth | Spread | Bloom | Out (Out placed after).
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // ModRate
@@ -3400,10 +3508,12 @@ void EffectTile::paint(juce::Graphics& g) {
   // PUNCH is off (the toggle is hidden then). The compact reverb likewise puts
   // its mode cycler in the icon slot. Two-tone pedal artwork resolves per
   // mode; kinds without artwork (wave) fall back to nothing here. The compact
-  // ocean likewise hides its icon -- the mode cycler takes the slot.
+  // ocean likewise hides its icon -- the mode cycler takes the slot (and so
+  // does the compact fet's circuit-mode cycler).
   if (!delay && !(reverb && compact_) && !convolution
       && !(compressor && block_.compMbc)
-      && !(block_.effectKind == "oceanReverb" && compact_)) {
+      && !(block_.effectKind == "oceanReverb" && compact_)
+      && !(block_.effectKind == "fetCompressor" && compact_)) {
     const float gs = 20.0f;
     const float iconX = 28.0f;
     const float iconY = 4.0f;
@@ -3415,9 +3525,12 @@ void EffectTile::paint(juce::Graphics& g) {
 
   // Effect name: top-centred, between the power (left) and remove (right) icons.
   // Tight tiles: smaller font, starts after the header buttons (mode/PCH), and
-  // the compressor is abbreviated to fit. The studioDelay and ocean compacts'
-  // mode cyclers take the icon slot (28..62), so their titles start right of
-  // it (66 = the cycler's end + the delay-compact 4px gap).
+  // the compressor is abbreviated to fit. The studioDelay, ocean and fet
+  // compacts' mode cyclers take the icon slot (28..62), so their titles start
+  // right of it (66 = the cycler's end + the delay-compact 4px gap). The full
+  // fet tile's preset button takes the header's 66..110 slot, so its title
+  // starts past it (114 = the button's end + the same 4px gap; "FET Compressor"
+  // ellipsises in the 86-px band -- the golden-shot reviewer's call).
   const int chrome = theme::kIconBoxSize;
   const int titleX0 =
       compact_ ? (compressor ? 100 : (delay ? 100 : (reverb ? 106
@@ -3425,10 +3538,16 @@ void EffectTile::paint(juce::Graphics& g) {
                                                                 : (block_.effectKind ==
                                                                                 "studioDelay" ||
                                                                             block_.effectKind ==
-                                                                                "oceanReverb"
+                                                                                "oceanReverb" ||
+                                                                            block_.effectKind ==
+                                                                                "fetCompressor"
                                                                        ? 66
                                                                        : 50)))))
-                : (convolution ? 30 : (28 + 36 + 6));
+                : (convolution
+                       ? 30
+                       : (block_.effectKind == "fetCompressor"
+                              ? 114
+                              : (28 + 36 + 6)));
   juce::Font font(compact_ ? 13.0f : 16.0f, juce::Font::bold);
   // The full-face title map lives in tileTitleForKind() (EffectTile.h); only
   // the compact overrides stay here -- the 160-px face names its titles.

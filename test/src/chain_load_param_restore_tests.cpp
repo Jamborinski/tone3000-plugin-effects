@@ -643,6 +643,24 @@ const DefaultPin kDefaultPins[] = {
     // 1.0f)) and the ChainState parse fallback (BlockParams::mix = 1).
     {EffectKind::AmpTremolo, "ampTremolo", "mix", 1.0,
      [](const t3k::ui::ChainItem& it) { return it.params.mix; }},
+    // FET Compressor three-axis contract: the circuit mode, the DETECT knob
+    // and the factory-preset label default to 0 (Classic / Linked / Studio)
+    // across every mirror (the ChainBlock row, the ProcessorState load
+    // fallback, the ChainState parse fallback;
+    // fet_compressor_effect_tests.cpp PresetReseedContract pins preset 0 ==
+    // the Params defaults).
+    {EffectKind::FetCompressor, "fetCompressor", "fetMode", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.fetMode);
+     }},
+    {EffectKind::FetCompressor, "fetCompressor", "fetDetect", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return it.fetDetect;
+     }},
+    {EffectKind::FetCompressor, "fetCompressor", "fetPreset", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.fetPreset);
+     }},
 };
 
 // The row value for one param key off a live processor's chain state.

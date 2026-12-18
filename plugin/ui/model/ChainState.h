@@ -595,6 +595,12 @@ struct ChainItem {
   double fetMid = 0.5;
   double fetPresence = 0.5;
   double fetSat = 0.5;
+  double fetDetect = 0.0;  // 0..1, 5 detents: the DETECT knob (Linked/Dual/
+                           // Reversed/Mid/Side; snaps to k/4 via scales::fetDetect)
+  int fetMode = 0;      // 0..7 circuit mode (FetCompressor::circuitModeName order:
+                        // 0 Classic .. 7 Smooth; the save contract never renumbers)
+  int fetPreset = 0;    // 0..5 factory preset (FetCompressor::presetName; the
+                        // UI pushes the Preset11 values separately)
 
   // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
 

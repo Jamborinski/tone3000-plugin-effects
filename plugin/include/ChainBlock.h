@@ -1823,11 +1823,33 @@ struct ChainBlock {
   double fetMid = 0.5;             // 0..1 -> -8..+8 dB peaking bell @850 Hz Q0.85 (0.5 = 0 dB)
   double fetPresence = 0.5;        // 0..1 -> -8..+8 dB high shelf @3.2 kHz (0.5 = 0 dB)
   double fetSat = 0.5;             // 0..1 -> -12..+12 dB saturation drive (0.5 = normal)
+  double fetDetect = 0.0;          // 0..1, 5 detents: the DETECT knob (Linked/Dual/Reversed/Mid/Side; snaps to k/4 via scales::fetDetect)
+  // The three-axis contract: fetMode is the CIRCUIT axis (FetCompressor::
+  // circuitModeName order: 0 Classic .. 7 Smooth; pushed to the engine via
+  // setCircuitMode at every contact site), fetDetect the DETECT knob (rides
+  // fetCompressorParams()), fetPreset the factory-preset label
+  // (FetCompressor::presetName; the UI pushes the Preset11 values
+  // separately). All three are INDEPENDENT of the eleven knobs above.
+  // Save contract: the numbers are never renumbered.
+  int fetMode = 0;
+  int fetPreset = 0;
   /** Mirror the FET Compressor block's controls into the engine in one call.
       ORDER MUST MATCH the FetCompressor::Params aggregate (positional). */
   FetCompressor::Params fetCompressorParams() const {
-    return {fetRatio, fetThreshold, fetAttack, fetRelease, fetSag, fetScHp,
-            fetScLp, fetBody, fetMid, fetPresence, fetSat};
+    FetCompressor::Params p{fetRatio, fetThreshold, fetAttack, fetRelease, fetSag,
+                            fetScHp, fetScLp, fetBody, fetMid, fetPresence, fetSat};
+    // The DETECT axis rides the builder (NOT the positional aggregate --
+    // Params' hidden tail keeps its NSDMI for scBand/scBandGain).
+    p.detect = fetDetect;
+    return p;
+  }
+  /** Push the whole FET block state (params + circuit mode) into the engine.
+      Every engine-contact site calls THIS -- setCircuitMode is a no-op when
+      the mode is unchanged, so the knob drags never re-seed. (Non-const: the
+      engine's setters mutate.) */
+  void pushFetCompressor() {
+    fetCompressor.setParams(fetCompressorParams());
+    fetCompressor.setCircuitMode(fetMode);
   }
   // Reverb (EffectKind::Reverb): 8-knob digital comb bank (see Reverb.h).
   // reverbDry — a DRY-path gain on the reverb block (ALL modes):

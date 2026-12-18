@@ -41,6 +41,7 @@
 #include "StudioDelay.h"
 #include "UniMod.h"
 #include "C1Chorus.h"
+#include "FetCompressor.h"
 #include "model/ChainState.h"
 
 namespace {
@@ -777,7 +778,7 @@ TEST(ChainRoundTrip, OceanFactoryPresetSeedsApplyAndRender) {
   }
 }
 
-// FET Compressor's nine 0..1 knobs must round-trip through the UI scale
+// FET Compressor's twelve 0..1 knobs must round-trip through the UI scale
 // unchanged. (ui-wiring NEW-KNOB GATE: every new knob joins the ChainRoundTrip
 // sweep.) This drives the KNOB'S OWN scale on both sides -- the storage-pair
 // contract: a scale that displays human units (Hz/dB/detent names) but stores
@@ -806,6 +807,7 @@ TEST(ChainRoundTrip, FetCompressorKnobsWrittenViaUiScaleSurviveResync) {
       {"fetSag", scales::fetSag()},
       {"fetScHp", scales::fetScHp()},
       {"fetScLp", scales::fetScLp()},
+      {"fetDetect", scales::fetDetect()},  // 5-detent face (snaps to k/4)
   };
   for (const auto& knob : knobs)
     for (double pos : {0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0}) {
@@ -859,6 +861,180 @@ TEST(ChainRoundTrip, FetCompressorRatioChangeRebasesThreshold) {
   EXPECT_TRUE(near(thr(), 5.0 / 9.0)) << "All must park at -18 dB";
   ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.0));
   EXPECT_TRUE(near(thr(), 5.0 / 9.0)) << "1:1 (bypass) must park at -18 dB";
+  // A SAME-DETENT ratio write must NOT re-base: the UI fires onChange on
+  // every drag move even when the snapped detent is unchanged, and
+  // re-basing there silently reset the user's fine-tune while nudging the
+  // Ratio knob within one detent (the documented contract: the fine-tune
+  // persists until the NEXT ratio change).
+  ASSERT_TRUE(proc.setBlockParam(id, "fetThreshold", 0.3));  // the fine-tune
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.0));      // same detent (1:1) rewrite
+  EXPECT_TRUE(near(thr(), 0.3)) << "a same-detent ratio write must not re-base";
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.04));     // intra-detent wobble (snaps to 0)
+  EXPECT_TRUE(near(thr(), 0.3)) << "an intra-detent wobble must not re-base";
+  // A genuine detent change still re-bases (1:1 -> 4:1 parks at 4/9).
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.2));
+  EXPECT_TRUE(near(thr(), 4.0 / 9.0)) << "a detent CHANGE must still re-base";
+}
+
+// The two-axis contract's push order: the UI loads a preset by writing
+// fetPreset, then pushing RATIO FIRST (the fetRatio branch re-bases the
+// threshold on a detent change), THRESHOLD SECOND (so the preset's threshold
+// survives the re-base), then the remaining nine. Pump (preset 4) is the
+// discriminator: its threshold 3/9 (-30 dB) sits BELOW its 4:1 baseline 4/9
+// -- the reversed order would land the baseline instead.
+TEST(ChainRoundTrip, FetCompressorPresetPushOrderingIsRebaseSafe) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::FetCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  auto param = [&](const char* key) {
+    return paramFromState(proc.getChainState(-1), key);
+  };
+  // Every preset lands its eleven values EXACTLY through the UI push order
+  // (the node strip's openTypeMenu fet branch / the tile's pushPreset).
+  for (int p = 0; p < FetCompressor::kNumPresets; ++p) {
+    const auto pr = FetCompressor::presetForMode(p);
+    ASSERT_TRUE(proc.setBlockParam(id, "fetPreset", (double)p)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", pr.ratio)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetThreshold", pr.threshold)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetAttack", pr.attack)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetRelease", pr.release)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetSag", pr.sag)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetScHp", pr.scHp)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetScLp", pr.scLp)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetBody", pr.body)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetMid", pr.mid)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetPresence", pr.presence)) << p;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetSat", pr.sat)) << p;
+    EXPECT_TRUE(near(param("fetPreset"), (double)p)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetRatio"), pr.ratio)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetThreshold"), pr.threshold))
+        << "preset " << p << " -- the ratio re-base clobbered the threshold";
+    EXPECT_TRUE(near(param("fetAttack"), pr.attack)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetRelease"), pr.release)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetSag"), pr.sag)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetScHp"), pr.scHp)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetScLp"), pr.scLp)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetBody"), pr.body)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetMid"), pr.mid)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetPresence"), pr.presence)) << "preset " << p;
+    EXPECT_TRUE(near(param("fetSat"), pr.sat)) << "preset " << p;
+  }
+  // The hazard the order exists for, pinned: a threshold written BEFORE a
+  // detent-changing ratio write gets clobbered by the re-base (the loop
+  // ended on AllFET, ratio 1.0; 0.4 = 8:1 re-bases to 5/9).
+  ASSERT_TRUE(proc.setBlockParam(id, "fetThreshold", 3.0 / 9.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "fetRatio", 0.4));
+  EXPECT_TRUE(near(param("fetThreshold"), 5.0 / 9.0))
+      << "the reversed order must land the 8:1 baseline (why the push is "
+         "ratio-first)";
+}
+
+// The two-axis contract's key survival: fetMode/fetPreset round-trip as the
+// ints the UI reads (the oceanReverbMode template), clamp into range, and
+// parse-default to 0 (Linked / Studio) for a save from before the axes
+// existed.
+TEST(ChainRoundTrip, FetModePresetSurviveChainStateParseResync) {
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, 48000, 512);
+  proc.prepareToPlay(48000, 512);
+  const auto id = proc.addEffectBlock(EffectKind::FetCompressor, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // A fresh block sits at the save-contract defaults (Classic / Linked /
+  // Studio).
+  {
+    const auto st0 = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b0 = st0.findBlock(id);
+    ASSERT_NE(b0, nullptr);
+    EXPECT_EQ(b0->fetMode, 0);
+    EXPECT_EQ(b0->fetPreset, 0);
+    EXPECT_NEAR(b0->fetDetect, 0.0, 1e-12);
+  }
+  // Circuit-mode + preset menu picks: every value round-trips as the int the
+  // menus write, and the axes stay independent (a preset pick keeps the mode).
+  for (int m = 0; m < FetCompressor::kNumCircuitModes; ++m) {
+    ASSERT_TRUE(proc.setBlockParam(id, "fetMode", (double)m)) << m;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->fetMode, m) << "circuit mode " << m;
+  }
+  // The DETECT knob: every detent (k/4) round-trips exactly.
+  for (int i = 0; i < FetCompressor::kNumDetect; ++i) {
+    const double det = i / 4.0;
+    ASSERT_TRUE(proc.setBlockParam(id, "fetDetect", det)) << i;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_NEAR(b->fetDetect, det, 1e-12) << "detect detent " << i;
+  }
+  for (int p = 0; p < FetCompressor::kNumPresets; ++p) {
+    ASSERT_TRUE(proc.setBlockParam(id, "fetPreset", (double)p)) << p;
+    const auto st = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = st.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->fetPreset, p) << "preset " << p;
+    EXPECT_EQ(b->fetMode, FetCompressor::kNumCircuitModes - 1)
+        << "the axes are independent: the preset pick kept the mode";
+    EXPECT_NEAR(b->fetDetect, 1.0, 1e-12)
+        << "the axes are independent: the preset pick kept the Detect knob";
+  }
+  // Display-name pins: the save contract never renumbers the engine order.
+  EXPECT_STREQ(FetCompressor::circuitModeName(0), "Classic");
+  EXPECT_STREQ(FetCompressor::circuitModeName(7), "Smooth");
+  EXPECT_STREQ(FetCompressor::detectModeName(0), "Linked");
+  EXPECT_STREQ(FetCompressor::detectModeName(1), "Dual");
+  EXPECT_STREQ(FetCompressor::detectModeName(2), "Reversed");
+  EXPECT_STREQ(FetCompressor::detectModeName(3), "Mid");
+  EXPECT_STREQ(FetCompressor::detectModeName(4), "Side");
+  EXPECT_STREQ(FetCompressor::presetName(0), "Studio");
+  EXPECT_STREQ(FetCompressor::presetName(1), "Vocal");
+  EXPECT_STREQ(FetCompressor::presetName(2), "Fat Bass");
+  EXPECT_STREQ(FetCompressor::presetName(3), "SnareSnap");
+  EXPECT_STREQ(FetCompressor::presetName(4), "Pump");
+  EXPECT_STREQ(FetCompressor::presetName(5), "AllFET");
+  // Out-of-range clamps (ProcessorChain's fetMode/fetDetect/fetPreset branches).
+  ASSERT_TRUE(proc.setBlockParam(id, "fetMode", 99.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "fetDetect", 1.5));
+  ASSERT_TRUE(proc.setBlockParam(id, "fetPreset", 9.0));
+  {
+    const auto stHi = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stHi.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->fetMode, FetCompressor::kNumCircuitModes - 1);
+    EXPECT_NEAR(b->fetDetect, 1.0, 1e-12);
+    EXPECT_EQ(b->fetPreset, FetCompressor::kNumPresets - 1);
+  }
+  ASSERT_TRUE(proc.setBlockParam(id, "fetMode", -3.0));
+  ASSERT_TRUE(proc.setBlockParam(id, "fetDetect", -0.5));
+  ASSERT_TRUE(proc.setBlockParam(id, "fetPreset", -2.0));
+  {
+    const auto stLo = t3k::ui::ChainState::parse(proc.getChainState(-1));
+    const auto* b = stLo.findBlock(id);
+    ASSERT_NE(b, nullptr);
+    EXPECT_EQ(b->fetMode, 0);
+    EXPECT_NEAR(b->fetDetect, 0.0, 1e-12);
+    EXPECT_EQ(b->fetPreset, 0);
+  }
+  // Parse-default path: a chain JSON with no fetMode/fetPreset keys lands at
+  // 0 (a save from before the axes existed keeps rendering Linked / Studio).
+  auto* itemObj = new juce::DynamicObject();
+  itemObj->setProperty("kind", "effect");
+  itemObj->setProperty("effectKind", "fetCompressor");
+  itemObj->setProperty("params", juce::var(new juce::DynamicObject()));
+  auto* chainArr = new juce::Array<juce::var>();
+  chainArr->add(juce::var(itemObj));
+  auto* root = new juce::DynamicObject();
+  root->setProperty("chain", juce::var(*chainArr));
+  const auto parsed = t3k::ui::ChainState::parse(juce::var(root));
+  ASSERT_EQ(parsed.chain.size(), 1);
+  EXPECT_EQ(parsed.chain[0].fetMode, 0)
+      << "ChainState parse default drifted from the save-contract mode 0";
+  EXPECT_NEAR(parsed.chain[0].fetDetect, 0.0, 1e-12)
+      << "ChainState parse default drifted from the save-contract Detect 0";
+  EXPECT_EQ(parsed.chain[0].fetPreset, 0)
+      << "ChainState parse default drifted from the save-contract preset 0";
 }
 
 // The style knob must show all FIVE names as it turns (user m02654: only

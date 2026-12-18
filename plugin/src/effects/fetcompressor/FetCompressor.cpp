@@ -22,6 +22,101 @@ double scBandGainDbFromNorm(double n) {
 }  // namespace
 
 //==============================================================================
+// The two-axis contract: preset table + detect-mode names
+//==============================================================================
+const char* FetCompressor::presetName(int preset) {
+  static const char* const kNames[kNumPresets] = {
+      "Studio", "Vocal", "Fat Bass", "SnareSnap", "Pump", "AllFET"};
+  return kNames[static_cast<size_t>(juce::jlimit(0, kNumPresets - 1, preset))];
+}
+
+const char* FetCompressor::presetBlurb(int preset) {
+  static const char* const kBlurbs[kNumPresets] = {
+      "The classic FET glue -- smooth 4:1 squash, transparent tone",
+      "Forward and smooth -- 8:1 with lifted presence and a touch of drive",
+      "Slow and fat -- long attack and release with a low-shelf boost",
+      "Snap -- fastest attack, 20:1 clamp, mid bump, quick recovery",
+      "The breathing pump -- slow attack, fastest release, deep threshold",
+      "All button -- flat response plus the FET saturator in full voice"};
+  return kBlurbs[static_cast<size_t>(juce::jlimit(0, kNumPresets - 1, preset))];
+}
+
+// The detect-mode names in the ENGINE's mode order (the process() detect
+// switch is authoritative): Linked = L+R one detector, Dual = per-channel,
+// Reversed = cross-driven, Mid = 0.5(L+R), Side = 0.8660254(L-R).
+const char* FetCompressor::detectModeName(int mode) {
+  static const char* const kNames[kNumDetect] = {
+      "Linked", "Dual", "Reversed", "Mid", "Side"};
+  return kNames[static_cast<size_t>(juce::jlimit(0, kNumDetect - 1, mode))];
+}
+
+// The circuit-mode names (the fetMode axis; engine-truth, APPEND-ONLY order).
+const char* FetCompressor::circuitModeName(int mode) {
+  static const char* const kNames[kNumCircuitModes] = {
+      "Classic", "Feed", "RMS", "Hard", "Auto", "Pre-Sat", "Clean", "Smooth"};
+  return kNames[static_cast<size_t>(juce::jlimit(0, kNumCircuitModes - 1, mode))];
+}
+
+const char* FetCompressor::circuitModeBlurb(int mode) {
+  static const char* const kBlurbs[kNumCircuitModes] = {
+      // Classic:
+      "the shipped circuit -- feedback detector, 6 dB soft knee, FET saturation stage",
+      // Feed:
+      "feedforward detection -- the detector reads the input only: program-independent and cleaner",
+      // RMS:
+      "RMS detection -- an averaged envelope: thicker and more program-dependent (opto-like)",
+      // Hard:
+      "hard knee -- zero knee width: GR = over x (1 - 1/R) above the threshold",
+      // Auto:
+      "program-dependent release -- deeper gain reduction stretches the release up to 6x",
+      // Pre-Sat:
+      "saturation BEFORE the gain cell -- the detector hears the saturated signal",
+      // Clean:
+      "transparent hi-fi -- feedforward detection, soft knee, no saturation (Sat is inert here)",
+      // Smooth:
+      "gentle glue -- feedforward + program-dependent release, no saturation: never colors, never pumps"};
+  return kBlurbs[static_cast<size_t>(juce::jlimit(0, kNumCircuitModes - 1, mode))];
+}
+
+void FetCompressor::setCircuitMode(int mode) {
+  const int m = juce::jlimit(0, kNumCircuitModes - 1, mode);
+  if (m == circuitMode_)
+    return;
+  circuitMode_ = m;
+  // The detector semantics differ between circuits (feedback vs feedforward,
+  // peak vs RMS envelope, pre- vs post-gain saturation): re-seed both
+  // detectors on EVERY mode change (the bypass/All re-entry edge) so the new
+  // mode's law never starts on the old mode's frozen envelope. The 2 ms
+  // applied-gain glide in process() absorbs the level step; the envelope at
+  // its silence floor reads -140 dBFS in the GR law, so the attack ramps the
+  // gain in instead of stamping a transient.
+  detA_.reseed();
+  detB_.reseed();
+}
+
+// PINNED preset table (ratio/threshold/attack/release/sag/scHp/scLp/body/mid/
+// presence/sat). Detent-legal by construction: every ratio is k/5, every
+// attack/release is k/6. Preset 0 (Studio) == the Params defaults; the
+// threshold of each classic-ratio row equals that ratio's re-base baseline
+// (4:1 -> 4/9 = -24 dB, 8:1 -> 5/9 = -18 dB, 20:1 -> 7/9 = -6 dB) EXCEPT
+// Pump, which deliberately sits below its 4:1 baseline (3/9 = -30 dB) --
+// the deeper threshold is the pumping character, and the row is the
+// push-order discriminator in the tests (threshold pushed AFTER ratio, or
+// the re-base would clobber it to 4/9). AllFET parks at the 5/9 All baseline.
+FetCompressor::Preset11 FetCompressor::presetForMode(int preset) {
+  static const Preset11 kTable[kNumPresets] = {
+      //  ratio   threshold  attack    release   sag    scHp   scLp  body  mid    pres   sat
+      {0.2, 4.0 / 9.0, 4.0 / 6.0, 3.0 / 6.0, 0.00, 0.393, 1.0, 0.5, 0.5, 0.50, 0.50},  // Studio
+      {0.4, 5.0 / 9.0, 3.0 / 6.0, 3.0 / 6.0, 0.00, 0.55,  1.0, 0.5, 0.5, 0.60, 0.60},  // Vocal
+      {0.4, 5.0 / 9.0, 6.0 / 6.0, 5.0 / 6.0, 0.00, 0.60,  1.0, 0.7, 0.5, 0.50, 0.50},  // Fat Bass
+      {0.8, 7.0 / 9.0, 0.0,       1.0 / 6.0, 0.00, 0.393, 1.0, 0.5, 0.7, 0.50, 0.68},  // SnareSnap
+      {0.2, 3.0 / 9.0, 6.0 / 6.0, 0.0,       0.25, 0.393, 1.0, 0.5, 0.5, 0.50, 0.60},  // Pump
+      {1.0, 5.0 / 9.0, 4.0 / 6.0, 3.0 / 6.0, 0.00, 0.393, 1.0, 0.5, 0.5, 0.50, 0.75},  // AllFET
+  };
+  return kTable[static_cast<size_t>(juce::jlimit(0, kNumPresets - 1, preset))];
+}
+
+//==============================================================================
 // Biquad (RBJ cookbook)
 //==============================================================================
 void FetCompressor::Biquad::setLowPass(double sr, double hz) noexcept {
@@ -142,6 +237,14 @@ void FetCompressor::reset() {
   // fresh init must not ramp the threshold from a stale value.
   thrSmoothDb_ = thrDb_;
   grMeterDb_ = 0.0f;
+  // Re-seed the applied gain and the saturation crossfade at their idle /
+  // target values (fresh-detector GR = 1 on the first sample, so seeding
+  // unity carries no startup transient; the crossfade starts at the
+  // current mode's path).
+  grSmoothL_ = grSmoothR_ = 1.0f;
+  satMix_ = bypassMode_ ? 0.0f : 1.0f;
+  preSatMix_ = (circuitMode_ == kCircuitPreSat) ? 1.0f : 0.0f;
+  lastGrDb_ = 0.0f;
 }
 
 void FetCompressor::updateBiquads(Detector& d) const {
@@ -154,6 +257,10 @@ void FetCompressor::updateBiquads(Detector& d) const {
 }
 
 void FetCompressor::setParams(const Params& p) {
+  // Mode-class edge detection (audit: frozen-detector re-entry): captured
+  // BEFORE the mode members are recomputed below.
+  const bool wasBypass = bypassMode_;
+  const bool wasAll = allMode_;
   params_ = p;
   // Clamp every stored param to 0..1 (the round-trip gate's clamp range).
   params_.ratio = juce::jlimit(kMinParam, kMaxParam, p.ratio);
@@ -184,6 +291,31 @@ void FetCompressor::setParams(const Params& p) {
                                   ? 0.0
                                   : thresholdDbFromNorm(params_.threshold));
 
+  // Mode-entry re-seed (frozen-detector fix): during bypass/All the
+  // detector envelope froze at its last (possibly hot) value and
+  // thrSmoothDb_ kept ramping toward the 0 dB bypass threshold, so
+  // re-entering a compressing detent stamped a spurious GR (decaying over
+  // the release) onto whatever the frozen state held. On entry into a
+  // COMPRESSING detent: fresh detector memory, the applied threshold at
+  // its target, and the smoothed applied gain at unity -- re-entry starts
+  // clean and the attack ramps the GR in (env at the silence floor reads
+  // -140 dBFS in the GR law, so there is no spike).
+  if (!allMode_ && !bypassMode_ && (wasBypass || wasAll)) {
+    detA_.reseed();
+    detB_.reseed();
+    thrSmoothDb_ = thrDb_;
+    grSmoothL_ = grSmoothR_ = 1.0f;
+  }
+  // Fresh-engine seed: before the first process() there is no prior audio
+  // to protect, so setParams SEEDS the saturation crossfade at its target
+  // (a ramp would stamp a transient on the opening samples -- e.g. the
+  // bypass-identity test measures sample-exact unity).
+  if (!started_) {
+    satMix_ = bypassMode_ ? 0.0f : 1.0f;
+    preSatMix_ = (circuitMode_ == kCircuitPreSat) ? 1.0f : 0.0f;
+    grSmoothL_ = grSmoothR_ = 1.0f;
+  }
+
   sagMs_ = kMaxSagMs * params_.sag;
   scHpHz_ = scHpHzFromNorm(params_.scHp);
   scLpHz_ = scLpHzFromNorm(params_.scLp);
@@ -209,8 +341,13 @@ void FetCompressor::setParams(const Params& p) {
                 : static_cast<float>(1.0 - std::exp(-invSr / (sagMs_ * 0.001)));
   // Applied-threshold smoothing (~8 ms one-pole): the threshold knob is a
   // continuous face, so process() ramps thrSmoothDb_ toward thrDb_ per
-  // sample. Ratio/attack/release are detent-quantised (no smoothing).
+  // sample. Ratio/attack/release are detent-quantised; their one-sample
+  // gain steps are absorbed by the applied-gain one-pole below instead.
   thrCoef_ = static_cast<float>(1.0 - std::exp(-invSr / kThrSmoothSec));
+  // Detent-step suppression (~2 ms one-pole, faster than every release
+  // coefficient so real dynamics pass through): the applied gain AND the
+  // saturation-path crossfade share this coefficient (see process()).
+  gainSmoothCoef_ = static_cast<float>(1.0 - std::exp(-invSr / kGainSmoothSec));
 
   updateBiquads(detA_);
   updateBiquads(detB_);
@@ -232,9 +369,15 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
     grMeterDb_ = 0.0f;
     return 1.0f;
   }
-  // (a) FEEDBACK DETECTION -- the detector reads the already-compressed
-  // signal (the previous sample's applied GR; one-sample delay, causal).
-  float x = drive * d.grPrev;
+  // (a) DETECTION TAP. Classic/RMS/Hard/Auto/Pre-Sat are FEEDBACK: the
+  // detector reads the already-compressed signal (the previous sample's
+  // applied GR; one-sample delay, causal). Feed/Clean/Smooth are
+  // FEEDFORWARD: the detector reads the INPUT level only (grPrev excluded
+  // from detection) -- program-independent, the cleaner law.
+  const bool feedforward = circuitMode_ == kCircuitFeed ||
+                           circuitMode_ == kCircuitClean ||
+                           circuitMode_ == kCircuitSmooth;
+  float x = feedforward ? drive : drive * d.grPrev;
 
   // Sag (Loose): one-pole delay of the detector's internal reading.
   if (sagCoef_ > 0.0f) {
@@ -245,18 +388,48 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
   // Side-chain EQ (detection path only -- the main path never sees it).
   const float eq = d.hp.process(d.lp.process(d.band.process(x)));
 
-  // Rectify + one-pole attack/release envelope.
-  const float mag = std::fabsf(eq);
-  const float coef = (mag > d.env) ? atkCoef_ : relCoef_;
-  d.env += coef * (mag - d.env);
+  // Auto-mode release stretch: the release coefficient DIVIDES by up to
+  // kAutoRelStretch at full program depth -- deeper GR -> longer release
+  // (a smooth 1/(1 + (stretch-1)*depth) law; the depth reads the PREVIOUS
+  // sample's GR, one sample of lag, causal). The coefficient is ~1/time at
+  // these values, so /6 stretches the release time ~6x at >= 12 dB GR.
+  float relCoefEff = relCoef_;
+  if (circuitMode_ == kCircuitAuto || circuitMode_ == kCircuitSmooth) {
+    const float depth = juce::jmin(1.0f, lastGrDb_ / kAutoRelDepthDb);
+    relCoefEff /= 1.0f + (kAutoRelStretch - 1.0f) * depth;
+  }
 
-  // GR law: the 6 dB quadratic soft knee (softKneeGrDb -- C1, zero GR at
-  // the threshold, the FULL (1 - 1/R) slope above the knee) over the
-  // ratio-tied threshold, read against the PER-SAMPLE-SMOOTHED threshold
-  // (thrSmoothDb_, ramped in process()) so a fast knob turn is zipper-free.
-  // "All" never reaches here: process() skips detection entirely in All mode.
+  // Rectify + one-pole attack/release envelope. RMS mode smooths the
+  // SQUARED signal (the same one-pole coefficient form, attack/release
+  // semantics preserved) and reads sqrt -- the averaged envelope gives the
+  // thicker, program-dependent (opto-like) behaviour.
+  float mag;
+  if (circuitMode_ == kCircuitRms) {
+    const float m2 = eq * eq;
+    const float coef = (m2 > d.envSq) ? atkCoef_ : relCoefEff;
+    d.envSq += coef * (m2 - d.envSq);
+    mag = std::sqrtf(d.envSq);
+  } else {
+    mag = std::fabsf(eq);
+    const float coef = (mag > d.env) ? atkCoef_ : relCoefEff;
+    d.env += coef * (mag - d.env);
+  }
+
+  // GR law over the ratio-tied threshold, read against the PER-SAMPLE-SMOOTHED
+  // threshold (thrSmoothDb_, ramped in process()) so a fast knob turn is
+  // zipper-free. Hard mode: knee width 0 -- GR = over * (1 - 1/R) above the
+  // threshold (softKneeGrDb's k parameterised to zero; Classic keeps k=6
+  // exactly). "All" never reaches here: process() skips detection entirely
+  // in All mode.
   const float envDb = 20.0f * std::log10f(d.env + 1e-7f);
-  const float grDb = softKneeGrDb(envDb - thrSmoothDb_, ratio_);
+  const float overDb = envDb - thrSmoothDb_;
+  float grDb;
+  if (circuitMode_ == kCircuitHard) {
+    const float a = 1.0f - 1.0f / ratio_;
+    grDb = (overDb > 0.0f) ? overDb * a : 0.0f;
+  } else {
+    grDb = softKneeGrDb(overDb, ratio_);
+  }
 
   // (b) PROGRAM-DEPENDENT SWELL -- the deeper the detector, the more extra
   // GR on the held body (up to +3 dB); brief peaks stay at the selected
@@ -267,6 +440,7 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
   const float swellDb = static_cast<float>(kMaxSwellDb) * std::min(1.0f, grDb / 12.0f);
   const float gr = std::pow(10.0f, -(grDb + swellDb) * 0.05f);
   d.grPrev = std::pow(10.0f, -grDb * 0.05f);  // feedback tap: base GR only
+  lastGrDb_ = grDb;  // the Auto/Smooth release law reads this next sample
   // GR meter (StudioCompressor parity): the most recent sample's applied
   // reduction in dB (-60..0, 0 = idle). In Dual/Reversed the last detector
   // to run wins.
@@ -277,6 +451,7 @@ float FetCompressor::detect(Detector& d, float drive) noexcept {
 void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
   if (sampleRate_ <= 0.0)
     return;
+  started_ = true;
 
   const int numSamples = buffer.getNumSamples();
   const int numChannels = buffer.getNumChannels();
@@ -292,6 +467,26 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
     const float L = chL[n];
     const float R = chR ? chR[n] : L;
 
+    // Pre-Sat circuit variation: the soft-clip saturator runs BEFORE the gain
+    // cell -- detection AND gain see the saturated signal, and the output
+    // stage is NOT re-saturated (the satMix stage below stays off in this
+    // mode). Make-up per the existing non-All sat law (kSatMake) folded into
+    // the SAME ~2 ms crossfade as the saturation itself: a bare switch would
+    // stamp the shaper's 0.75/kClipC core-gain step on the output in ONE
+    // sample, so the input path glides dry <-> saturated with the applied-
+    // gain coefficient. Clean/Smooth bypass the output saturation stage
+    // entirely (Sat is inert there); every other circuit keeps the shipped
+    // output-stage law.
+    const bool preSat = (circuitMode_ == kCircuitPreSat);
+    const bool satStageOff =
+        bypassMode_ || preSat || circuitMode_ == kCircuitClean ||
+        circuitMode_ == kCircuitSmooth;
+    preSatMix_ += gainSmoothCoef_ * ((preSat ? 1.0f : 0.0f) - preSatMix_);
+    const float driveL =
+        L + preSatMix_ * (softClip(L * satIn_) * kSatMake - L);
+    const float driveR =
+        R + preSatMix_ * (softClip(R * satIn_) * kSatMake - R);
+
     float grL = 1.0f, grR = 1.0f;
     if (allMode_) {
       // "All" is flat GR by construction: skip detection ENTIRELY (the CPU
@@ -305,42 +500,65 @@ void FetCompressor::process(juce::AudioBuffer<float>& buffer) {
       switch (detectIdx_) {
         case 0:  // Linked: the full L+R sum drives one detector (6 dB hotter
                  // than Mid -- the linked-detector level the FET class uses).
-          grL = grR = detect(detA_, L + R);
+          grL = grR = detect(detA_, driveL + driveR);
           break;
         case 1:  // Dual: per-channel detectors.
-          grL = detect(detA_, L);
-          grR = detect(detB_, R);
+          grL = detect(detA_, driveL);
+          grR = detect(detB_, driveR);
           break;
         case 2:  // Reversed: the detectors cross-drive (L's GR from R, and back).
-          grL = detect(detB_, R);
-          grR = detect(detA_, L);
+          grL = detect(detB_, driveR);
+          grR = detect(detA_, driveL);
           break;
         case 3:  // Mid-Only: 0.5(L+R) (the k3 DFT constant 0.5).
-          grL = grR = detect(detA_, kMidScale * (L + R));
+          grL = grR = detect(detA_, kMidScale * (driveL + driveR));
           break;
         case 4:  // Side-Only: 0.8660254(L-R) (the k3 DFT constant sqrt(3)/2).
-          grL = grR = detect(detA_, kSideScale * (L - R));
+          grL = grR = detect(detA_, kSideScale * (driveL - driveR));
           break;
       }
     }
 
-    float oL = L * grL;
-    float oR = R * grR;
+    // Detent-step suppression: the APPLIED gain one-poles toward the raw
+    // detector gain (kGainSmoothSec ~2 ms -- faster than every release
+    // coefficient, so real compression dynamics pass through; the pole only
+    // absorbs the one-sample step a ratio/attack/release/mode detent change
+    // would otherwise stamp on the output).
+    grSmoothL_ += gainSmoothCoef_ * (grL - grSmoothL_);
+    grSmoothR_ += gainSmoothCoef_ * (grR - grSmoothR_);
+
+    float oL = driveL * grSmoothL_;
+    float oR = driveR * grSmoothR_;
     // Sat: drive the non-compression stage through the BOUNDED shaper
     // (softClip: the 0.75/0.85 linear core into the tanh shoulder, ceiling
     // 1.0). All mode keeps the shaper bare (the distortion is the feature;
     // its ceiling is exactly 1.0); the other modes undo the core gain with
     // kSatMake, so noon is a transparent pass BELOW the knee with a bounded
     // soft top above it (ceiling kSatMake * 1.0).
-    if (bypassMode_) {
-      // 1:1: the compression circuit is off (no GR, no drive, no Sat). The
-      // signal passes through the tone EQ only.
-    } else if (allMode_) {
-      oL = softClip(oL * satIn_);
-      oR = softClip(oR * satIn_);
-    } else {
-      oL = softClip(oL * satIn_) * kSatMake;
-      oR = softClip(oR * satIn_) * kSatMake;
+    // The bypass boundary is a CROSSFADE, not a switch: satMix_ glides
+    // 0 (dry path) <-> 1 (saturated path) with the same step-smoothing
+    // coefficient as the applied gain, so a mode detent change cannot step
+    // the output where the two paths differ (above the clip knee / off-noon
+    // Sat -- below the knee at noon Sat the saturated path IS the exact
+    // identity, so the crossfade is inaudible there by construction). Once
+    // satMix_ converges to 0 the shaper is skipped entirely (bypass stays
+    // cheap). The circuit axis rides the same glide: Pre-Sat moved the
+    // shaper to the INPUT (its make-up glides with presatMake_ below),
+    // Clean/Smooth bypass the output stage entirely (Sat is inert there).
+    // The All-vs-non-All make-up difference (kSatMake, <= +1.08 dB,
+    // only where the shaper engages) is deliberately NOT smoothed: it is
+    // part of the All button's designed character and an order of magnitude
+    // below the GR step the gain glide absorbs on the same detent change.
+    satMix_ += gainSmoothCoef_ * ((satStageOff ? 0.0f : 1.0f) - satMix_);
+    if (satStageOff && satMix_ < 1e-6f)
+      satMix_ = 0.0f;  // snap the converged tail so the off paths skip the shaper
+    if (preSat && preSatMix_ > 1.0f - 1e-6f)
+      preSatMix_ = 1.0f;  // snap the converged Pre-Sat input path
+    if (satMix_ > 0.0f) {
+      const float makeUp = allMode_ ? 1.0f : kSatMake;
+      oL += satMix_ * (softClip(oL * satIn_) * makeUp - oL);
+      if (chR)
+        oR += satMix_ * (softClip(oR * satIn_) * makeUp - oR);
     }
     // Tone: Body -> Mid -> Presence, post-compression.
     oL = shelfL_.hi.process(shelfL_.mid.process(shelfL_.lo.process(oL)));

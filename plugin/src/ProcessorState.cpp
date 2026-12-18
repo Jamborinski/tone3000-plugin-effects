@@ -627,6 +627,11 @@ blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       blockState.setProperty("fetMid", block.fetMid, nullptr);
       blockState.setProperty("fetPresence", block.fetPresence, nullptr);
       blockState.setProperty("fetSat", block.fetSat, nullptr);
+      // The three-axis contract (APPEND-ONLY: appended after the fet knobs so
+      // legacy states keep their key layout; missing keys parse at 0).
+      blockState.setProperty("fetDetect", block.fetDetect, nullptr);
+      blockState.setProperty("fetMode", block.fetMode, nullptr);
+      blockState.setProperty("fetPreset", block.fetPreset, nullptr);
       blockState.setProperty("convGain", block.convGain, nullptr);
       blockState.setProperty("convDry", block.convDry, nullptr);
       blockState.setProperty("convWidth", block.convWidth, nullptr);
@@ -1262,6 +1267,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.fetMid = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetMid", 0.5)));
       block.fetPresence = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetPresence", 0.5)));
       block.fetSat = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetSat", 0.5)));
+      // The three-axis contract: clamped, default 0 (Classic / Linked /
+      // Studio) -- a state saved before the axes existed parses at the
+      // defaults.
+      block.fetDetect = juce::jlimit(FetCompressor::kMinParam, FetCompressor::kMaxParam, static_cast<double>(blockState.getProperty("fetDetect", 0.0)));
+      block.fetMode = juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, static_cast<int>(blockState.getProperty("fetMode", 0)));
+      block.fetPreset = juce::jlimit(0, FetCompressor::kNumPresets - 1, static_cast<int>(blockState.getProperty("fetPreset", 0)));
       block.chorusSpread = juce::jlimit(Chorus::kMinSpread, Chorus::kMaxSpread,
                                         static_cast<double>(
                                             blockState.getProperty("chorusSpread", 1.0)));
@@ -1495,7 +1506,7 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.reverb.setParams(block.reverbParams());
       block.springReverb.setParams(block.springReverbParams());
       block.oceanReverb.setParams(block.oceanReverbParams());
-      block.fetCompressor.setParams(block.fetCompressorParams());
+      block.pushFetCompressor();
       block.wave.setParams({block.waveLevel, block.waveShape, block.waveMode, block.waveBurstRate, block.waveBurstMs});
       {
         const double db = Volume::kMinDb + block.volume * (Volume::kMaxDb - Volume::kMinDb);

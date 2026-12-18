@@ -1176,6 +1176,29 @@ inline const KnobScale& fetRatio() {
   return s;
 }
 
+// Detect: 5 detents -- the detector topology (the engine's detectModeName
+// order: 0 Linked, 1 Dual, 2 Reversed, 3 Mid, 4 Side). The face carries short
+// labels (the 32-px strip face cannot fit "Reversed"); the readout maps
+// 1:1 onto the engine order, and the storage snaps to k/4 -- EXACTLY the
+// quantiser the engine's detectIndexFromNorm reads (lround(n*4)).
+inline const KnobScale& fetDetect() {
+  static const char* const names[5] = {"Lnk", "Dual", "Rev", "Mid", "Side"};
+  static const KnobScale s = [] {
+    const int n = 4;  // 5 detents -> normalised 0, 1/4 .. 1
+    auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+    KnobScale c;
+    c.toDisplay = [idx](double v) { return idx(v); };
+    c.fromDisplay = [n](double d) { return d / n; };
+    c.format = [idx](double v) { return juce::String(names[idx(v)]); };
+    c.editText = c.format;
+    c.steps = n + 1;  // 5 detents
+    c.toStored = [n](double v) { return std::lround(v * n) / static_cast<double>(n); };  // snap to nearest detent
+    c.fromStored = [](double d) { return d; };
+    return c;
+  }();
+  return s;
+}
+
 // Threshold: linear -48..+6 dB face (54 dB span covers every ratio baseline
 // with fine-tune headroom). A ratio change re-bases the stored value to the
 // button's internal threshold (ProcessorChain's "fetRatio" branch); the

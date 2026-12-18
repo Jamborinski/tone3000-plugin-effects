@@ -696,6 +696,16 @@ ChainItem parseItem(const juce::var& v) {
     item.fetMid = num(v["params"], "fetMid", 0.5);
     item.fetPresence = num(v["params"], "fetPresence", 0.5);
     item.fetSat = num(v["params"], "fetSat", 0.5);
+    // The three-axis contract (the oceanReverbMode clamp idiom above): a save
+    // from before the axes existed parses at the defaults (Classic / Linked /
+    // Studio).
+    item.fetDetect = juce::jlimit(0.0, 1.0, num(v["params"], "fetDetect", 0));
+    item.fetMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(FetCompressor::kNumCircuitModes) - 1.0,
+        num(v["params"], "fetMode", 0)));
+    item.fetPreset = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(FetCompressor::kNumPresets) - 1.0,
+        num(v["params"], "fetPreset", 0)));
     // Convolution block controls (params) + loaded IR name (block top level).
     item.convGain = num(v["params"], "convGain", 0.5);
     item.convDry = num(v["params"], "convDry", 0.5);

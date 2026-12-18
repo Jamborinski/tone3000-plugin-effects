@@ -76,8 +76,27 @@ class FetCompressor {
   static constexpr int kNumRatios = 6;
   // --- The 7-position attack / release ladders ---
   static constexpr int kNumAtkRel = 7;
-  // --- The five detection modes ---
+  // --- The five detection modes (the DETECT knob axis; user-visible) ---
   static constexpr int kNumDetect = 5;
+  // --- The six factory presets (INDEPENDENT of both other axes) ---
+  static constexpr int kNumPresets = 6;
+  // --- The eight circuit variations (the CIRCUIT axis; fetMode) ---
+  // APPEND-ONLY contract: new modes append at the END, never renumber.
+  static constexpr int kNumCircuitModes = 8;
+  static constexpr int kCircuitClassic = 0;  // the shipped circuit, bit-identical
+  static constexpr int kCircuitFeed = 1;     // feedforward detection
+  static constexpr int kCircuitRms = 2;      // RMS/averaged detection
+  static constexpr int kCircuitHard = 3;     // hard knee (width 0)
+  static constexpr int kCircuitAuto = 4;     // program-dependent release
+  static constexpr int kCircuitPreSat = 5;   // saturation before the gain cell
+  static constexpr int kCircuitClean = 6;    // transparent hi-fi (sat bypassed)
+  static constexpr int kCircuitSmooth = 7;   // gentle glue (sat bypassed)
+  // Auto-mode release law: at full program depth (>= kAutoRelDepthDb of GR)
+  // the release coefficient divides by kAutoRelStretch, i.e. the release TIME
+  // stretches up to that factor (deeper GR -> longer release; a smooth
+  // 1/(1 + (stretch-1)*depth) law between the two ends).
+  static constexpr float kAutoRelStretch = 6.0f;
+  static constexpr float kAutoRelDepthDb = 12.0f;
 
   // The four classic ratios (kRatios index 0..3). In the 6-position ratio
   // detent space (kNumRatios = 6) index 0 is the 1:1 bypass, the classic
@@ -131,6 +150,16 @@ class FetCompressor {
   // process()): the threshold knob is a continuous -48..+6 dB face, so a
   // fast turn moves the applied threshold instead of stepping the GR.
   static constexpr double kThrSmoothSec = 0.008;
+  // Applied-gain step smoothing (~2 ms one-pole, ramped per sample in
+  // process()): ratio/attack/release are detent-quantised and the applied
+  // gain used to step by up to ~12 dB in ONE sample on a detent change
+  // (an audible click at high over-level). The one-pole on the APPLIED
+  // linear gain spreads the step; it is FASTER than every release
+  // coefficient (fastest release 10 ms), so real compression dynamics pass
+  // through untouched -- only the discontinuity is absorbed. The same
+  // coefficient also drives the saturation-path crossfade across the
+  // bypass boundary (see process()).
+  static constexpr double kGainSmoothSec = 0.002;
   // 7-position attack ladder in ms (pos 5 = 3.0 ms is the factory default).
   static constexpr double kAttackMs[7] = {0.3, 0.5, 0.8, 1.5, 3.0, 5.0, 10.0};
   // 7-position release ladder in ms (pos 4 = 100 ms is the factory default).
@@ -189,16 +218,55 @@ class FetCompressor {
     double mid = 0.5;            // 0..1 -> -8..+8 dB peaking bell @850 Hz Q0.85 (0.5 = 0 dB)
     double presence = 0.5;       // 0..1 -> -8..+8 dB high shelf @3.2 kHz (0.5 = 0 dB)
     double sat = 0.5;           // 0..1 -> -12..+12 dB saturation drive (0.5 = normal)
-    // Hidden (not user-exposed): the chain's positional aggregate stops at
-    // `sat`, so these three keep their NSDMI defaults. Order must stay LAST.
+    // Hidden tail: scBand/scBandGain are not user-exposed (the chain's
+    // positional aggregate stops at `sat`, so they keep their NSDMI
+    // defaults). `detect` IS user-facing now (the DETECT knob): it rides the
+    // builder (ChainBlock::fetCompressorParams assigns p.detect = fetDetect),
+    // never the positional aggregate. Order must stay LAST.
     double scBand = 0.502;      // 0..1 -> 30 Hz..16 kHz peaking band (log)
     double scBandGain = 0.5;    // 0..1 -> -12..+12 dB band gain (0.5 = flat)
-    double detect = 0.0;        // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side
+    double detect = 0.0;        // 0..1, 5 detents: Linked, Dual, Reversed, Mid, Side (the DETECT knob; ChainBlock pushes fetDetect here via the builder)
   };
+
+  // --- The two-axis contract: presets x detect modes ---
+  // The preset axis is INDEPENDENT of the mode axis: picking a preset loads
+  // the eleven user-facing knob values (a Preset11 row) and never touches the
+  // detect mode; picking a mode never touches the knobs. The engine stores no
+  // preset state -- the UI pushes the row's values through the normal params.
+
+  // One preset row: the eleven user-facing Params fields, in the same order
+  // (the hidden tail -- scBand/scBandGain/detect -- keeps its NSDMI defaults,
+  // so a preset row never touches the detect axis).
+  struct Preset11 {
+    double ratio, threshold, attack, release, sag;
+    double scHp, scLp, body, mid, presence, sat;
+  };
+
+  // The pinned row for a preset index (0..kNumPresets-1; out-of-range clamps).
+  // Preset 0 (Studio) IS the Params default -- pinned by PresetReseedContract.
+  static Preset11 presetForMode(int preset);
+  // Display name / one-line character blurb per preset (UI popup + hover).
+  static const char* presetName(int preset);
+  static const char* presetBlurb(int preset);
+  // The detect-mode names, in the ENGINE's mode order (the process() detect
+  // switch is authoritative): 0 Linked, 1 Dual, 2 Reversed, 3 Mid, 4 Side.
+  static const char* detectModeName(int mode);
+  // The circuit-mode names (kCircuit* order -- the fetMode axis): engine-truth
+  // names the mode button / combo show. 0 Classic .. 7 Smooth (append-only).
+  static const char* circuitModeName(int mode);
+  // One-line character description per circuit mode (the node strip's blurb).
+  static const char* circuitModeBlurb(int mode);
 
   void prepare(double sampleRate);
   void reset();
   void setParams(const Params& params);
+  // The circuit axis (fetMode): NOT a Params field -- Params' positional
+  // aggregate stops at `sat`, so the mode rides its own setter. Pushed at
+  // every engine-contact site beside setParams (ChainBlock::pushFetCompressor).
+  // A change re-seeds both detectors (the detector semantics differ between
+  // circuits; the 2 ms applied-gain glide absorbs the level step).
+  void setCircuitMode(int mode);
+  int circuitMode() const { return circuitMode_; }
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
 
@@ -286,6 +354,10 @@ class FetCompressor {
       x1 = x2 = y1 = y2 = 0.0f;
       b0 = b0t; b1 = b1t; b2 = b2t; a1 = a1t; a2 = a2t;
     }
+    // Clears the filter HISTORY only: a mode-entry re-seed drops the stale
+    // SC memory without touching the live coefficients (the per-sample
+    // ramp toward the targets continues uninterrupted).
+    void clearHistory() noexcept { x1 = x2 = y1 = y2 = 0.0f; }
   };
 
   // --- One detector chain: SC EQ -> sag one-pole -> rectify ->
@@ -295,12 +367,23 @@ class FetCompressor {
     Biquad hp, lp, band;
     float sagPrev = 0.0f;  // sag one-pole state
     float env = 0.0f;     // rectified one-pole level (linear)
+    float envSq = 0.0f;   // SQUARED-domain one-pole state (RMS circuit mode only)
     float grPrev = 1.0f;  // the applied GR of the previous sample (feedback)
 
     void reset() noexcept {
       hp.reset(); lp.reset(); band.reset();
-      sagPrev = env = 0.0f;
+      sagPrev = env = envSq = 0.0f;
       grPrev = 1.0f;
+    }
+    // Mode-entry re-seed (bypass/All -> compressing): clears the detector
+    // MEMORY (envelope, sag, feedback tap, SC filter history) while
+    // KEEPING the live biquad coefficients. The envelope starts at its
+    // silence floor, which reads -140 dBFS in the GR law -> zero GR: the
+    // attack ramps the gain in instead of a spike from a frozen value.
+    void reseed() noexcept {
+      sagPrev = env = envSq = 0.0f;
+      grPrev = 1.0f;
+      hp.clearHistory(); lp.clearHistory(); band.clearHistory();
     }
   };
 
@@ -352,6 +435,24 @@ class FetCompressor {
   float thrDb_ = -18.0f;   // target threshold, set in setParams (inert in All mode)
   float thrSmoothDb_ = -18.0f;  // applied threshold: one-pole toward thrDb_ per sample in process()
   float thrCoef_ = 0.0f;   // per-sample threshold-smoothing coefficient (~8 ms)
+  // Detent-step suppression (set in setParams from kGainSmoothSec): the
+  // per-sample one-pole on the APPLIED gain and on the saturation-path
+  // crossfade (both use this one coefficient).
+  float gainSmoothCoef_ = 0.0f;
+  float grSmoothL_ = 1.0f;  // applied linear gain, one-pole smoothed (L)
+  float grSmoothR_ = 1.0f;  // applied linear gain, one-pole smoothed (R)
+  float satMix_ = 1.0f;     // saturation-path crossfade: 0 = dry (bypass path), 1 = saturated
+  // Circuit axis (setCircuitMode): the active circuit variation, kCircuit*.
+  int circuitMode_ = kCircuitClassic;
+  // Auto-mode release law state/law: the last detector's GR in dB (the
+  // program-depth the NEXT sample's stretched release reads -- one sample of
+  // lag, causal); preSatMix_ is the Pre-Sat input-path crossfade (0 = dry
+  // input, 1 = softClip(satIn*x)*kSatMake): glided with the same coefficient
+  // as the applied gain so entering/leaving the mode cannot step the output
+  // (a bare switch would stamp the shaper's core-gain step in ONE sample).
+  float lastGrDb_ = 0.0f;
+  float preSatMix_ = 0.0f;
+  bool started_ = false;    // process() has run: pre-first-process setParams SEEDS state instead of ramping it
   float grMeterDb_ = 0.0f;  // last sample's applied GR in dB (-60..0, 0 = idle)
   int ratioIdx_ = 1;
   int atkIdx_ = 4;

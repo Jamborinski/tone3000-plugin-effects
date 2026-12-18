@@ -401,6 +401,11 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "vibrato") return vi[juce::jlimit(0, Vibrato::kNumModes - 1, m)];
   if (kind == "phaser") return ph[juce::jlimit(0, Phaser::kNumModes - 1, m)];
   if (kind == "autowah") return aw[juce::jlimit(0, AutoWah::kNumModes - 1, m)];
+  // FET Compressor: the eight circuit variations (engine-truth blurbs --
+  // FetCompressor::circuitModeBlurb is the single source).
+  if (kind == "fetCompressor")
+    return juce::String(FetCompressor::circuitModeBlurb(
+        juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, m)));
   return rev[juce::jlimit(0, 5, m)];
 }
 
@@ -2221,14 +2226,25 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.scLatencyToggle().setVisible(true);
     st.addAndMakeVisible(st.scLatencyToggle());
   } else if (k == "fetCompressor") {
-    // FET has no mode axis of its own -- the mode line keeps the generic
-    // fallback label the chain's else would give it. The GR bar joins the
-    // mode line (the studioCompressor pattern): repoint it at THIS block's
-    // store id and reveal it (the default hide above keeps it off every
-    // other face).
-    modeLine = "Tone";
+    // Three-axis contract: the mode line carries the ACTIVE CIRCUIT mode (the
+    // mode button's menu picks it -- modeTable's fetCompressor entry); the
+    // factory presets ride the shared preset bar (the second chain's shared
+    // reveal list -- the node-strip preset-bar pattern; the type-line preset
+    // menu was retired in its favor); the DETECT knob is the strip's 12th
+    // effect knob. The GR bar joins the mode line (the studioCompressor
+    // pattern): repoint it at THIS block's store id and reveal it. The bar
+    // takes the header row unshifted (FET carries no header toggles) and the
+    // GR meter right-aligns past it (no overlap at the design width).
+    modeLine = juce::String(FetCompressor::circuitModeName(
+        juce::jlimit(0, FetCompressor::kNumCircuitModes - 1, b.fetMode)));
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
+    // The type button stays hidden -- fetCompressor is listed in the second
+    // chain's shared preset-bar branch, whose tb state this kind must assert
+    // itself (the final else's tb.setVisible(false) never runs for it; the
+    // ampTremolo precedent). The retired type-line preset menu left no other
+    // reader of fetPreset on the strip.
+    st.typeB().setVisible(false);
   } else if (k == "studioChorus") {
     modeLine = StudioChorus::modeName(b.studioChorusMode);
   } else if (k == "vibrato") {
@@ -2793,7 +2809,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
   } else if (k == "retroreverb" || k == "studioreverb" || k == "rackreverb"
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
-             || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay") {
+             || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay"
+             || k == "fetCompressor") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one carries the Default row (the 2026-12-15
     // default-preset law wave gave it a factory table -- before that its
@@ -2815,7 +2832,12 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // the rackDelay one carries the Default row (the 2026-12-15
     // default-preset law wave's reachability repair -- the row existed but
     // the kind was missing from this list, so the bar never revealed and
-    // Save captured nothing: presetCapture had no rackDelay branch).
+    // Save captured nothing: presetCapture had no rackDelay branch). The
+    // fetCompressor one carries the 6 factory FET presets (the node-strip
+    // preset-bar wave -- the type-line preset menu was retired in its favor;
+    // the rows reuse FetCompressor::presetName/presetForMode, each led by
+    // its fetPreset label; the circuit mode and Detect knob stay off the
+    // preset axis).
     // Factory-224 preset loader: a button right of the mode bar.
     st.presetB().setButtonText("Presets");
     st.presetB().setHelpText("Choose a preset (built-in or user)");
@@ -3101,9 +3123,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // (bbdDelayStripSpecs -- the cabinet m03636 pattern).
     kMaxKnobs = 15;
   } else if (b.isEffect && b.effectKind == "fetCompressor") {
-    // FET Compressor: 3 trio + 11 effect = 14 knobs; the n>=12 / perRow=8
-    // branch in layoutStripKnobs handles the 2-row layout.
-    kMaxKnobs = 14;
+    // FET Compressor: 3 trio + 12 effect = 15 knobs; the n>=12 / perRow=8
+    // branch in layoutStripKnobs handles the 2-row layout (8 + 7, the
+    // bbdDelay 15-knob precedent -- Detect is the 12th effect knob).
+    kMaxKnobs = 15;
   } else if (b.isEffect && b.effectKind == "studioCompressor") {
     // StudioCompressor: 3 trio + 15 effect knobs = 18 in a 2-row strip
     // (row 1: Mix/In/Out/Thr/Ratio/Atk/Makeup/Rel/Knee, row 2:
@@ -4554,6 +4577,16 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                             return scales::ampTremoloStyle().format(
                                 m / (double)(AmpTremolo::kNumStyles - 1));
                           }};
+  // FET Compressor: the eight circuit variations (the engine's
+  // circuitModeName order is authoritative: Classic .. Smooth, append-only).
+  // The preset axis is INDEPENDENT and rides the shared preset bar
+  // (presetFactoryTable's fetCompressor rows) -- this table is the circuit
+  // axis only.
+  if (kind == "fetCompressor")
+    return ModeTableEntry{FetCompressor::kNumCircuitModes, "fetMode",
+                          [](int m) {
+                            return juce::String(FetCompressor::circuitModeName(m));
+                          }};
   return std::nullopt;
 }
 }  // namespace
@@ -5316,6 +5349,29 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"rackDelayModDepth", b.rackDelayModDepth},
         {"rackDelayNoise", b.rackDelayNoise},
         {"rackDelayPingPong", b.rackDelayPingPong},
+    };
+  if (b.effectKind.toStdString() == "fetCompressor")
+    return {
+        // Re-base law: fetRatio FIRST, fetThreshold SECOND -- a ratio detent
+        // change re-bases the threshold (ProcessorChain's fetRatio branch),
+        // so the threshold must land after the ratio or the captured one is
+        // clobbered by the re-base (pinned by
+        // FetCompressorPresetPushOrderingIsRebaseSafe; Pump's 3/9 threshold
+        // is the discriminator). fetMode/fetDetect are NOT captured: the
+        // preset axis is independent of both (PresetReseedContract asserts
+        // the preset never touches detect). The block-level mix/inputGain/
+        // outputGain are never captured for any kind.
+        {"fetRatio", b.fetRatio},
+        {"fetThreshold", b.fetThreshold},
+        {"fetAttack", b.fetAttack},
+        {"fetRelease", b.fetRelease},
+        {"fetSag", b.fetSag},
+        {"fetScHp", b.fetScHp},
+        {"fetScLp", b.fetScLp},
+        {"fetBody", b.fetBody},
+        {"fetMid", b.fetMid},
+        {"fetPresence", b.fetPresence},
+        {"fetSat", b.fetSat},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -6188,6 +6244,47 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     };
     return {std::move(pr)};
   }
+  if (kind == "fetCompressor") {
+    // The 6 factory FET presets, BUILT from the engine's pinned table
+    // (FetCompressor::presetName/presetForMode -- never re-hardcode the
+    // Preset11 values here; the engine is the single source). Each row's
+    // values mirror presetCapture's fetCompressor branch, with the fetPreset
+    // LABEL led: the generic openPresetMenu apply writes row values in
+    // order, so leading with fetPreset is how each factory row's onSelect
+    // also writes setBlockParam(id, "fetPreset", p) -- keeping the persisted
+    // factory identity in sync (the fetPreset branch only records the int
+    // and pushes nothing, so leading with it is order-safe; this matches the
+    // retired type-line menu's push order). Then the 11 control keys in
+    // capture order: fetRatio FIRST + fetThreshold SECOND (the re-base law
+    // -- Pump's 3/9 threshold is the discriminator), then attack..sat.
+    // fetMode/fetDetect stay off the preset axis (the axes are independent).
+    // The blurbs have no home in this table (Preset carries no help field;
+    // openPresetMenu sets the shared "Built-in preset: loads this program's
+    // control settings" help on every factory row) -- they ride the gallery
+    // tile's preset popup only.
+    std::vector<t3k::presets::Preset> out;
+    for (int p = 0; p < FetCompressor::kNumPresets; ++p) {
+      const auto pr = FetCompressor::presetForMode(p);
+      t3k::presets::Preset row;
+      row.name = juce::String(FetCompressor::presetName(p));
+      row.values = {
+          {"fetPreset", (double)p},
+          {"fetRatio", pr.ratio},
+          {"fetThreshold", pr.threshold},
+          {"fetAttack", pr.attack},
+          {"fetRelease", pr.release},
+          {"fetSag", pr.sag},
+          {"fetScHp", pr.scHp},
+          {"fetScLp", pr.scLp},
+          {"fetBody", pr.body},
+          {"fetMid", pr.mid},
+          {"fetPresence", pr.presence},
+          {"fetSat", pr.sat},
+      };
+      out.push_back(std::move(row));
+    }
+    return out;
+  }
   if (kind != "retroreverb") return {};
   std::vector<t3k::presets::Preset> out;
   for (const auto& p : kRetroPresets) {
@@ -6543,6 +6640,10 @@ void NodeView::openTypeMenu() {
                  strip_->modeB().getLocalBounds().getBottomLeft(), 3, 156);
     return;
   }
+  // (The fetCompressor type-line preset menu was retired: the factory
+  // presets ride the shared preset bar -- presetFactoryTable's
+  // fetCompressor rows -- and typeB_ stays hidden for FET, asserted in
+  // refreshModeLine's first-chain fet branch.)
   if (b->effectKind != "reverb") return;
   const int m = juce::jlimit(0, Reverb::kNumModes - 1, b->reverbMode);
   const int n = Reverb::numTypes(m);

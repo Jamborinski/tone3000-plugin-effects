@@ -36,6 +36,7 @@
 #include "effects/amphead/AmpHeadGraphicEq.h"
 #include "effects/amphead/AmpHeadPowerTone.h"
 #include "effects/amphead/AmpHeadToneStack.h"
+#include "effects/fetcompressor/FetCompressor.h"
 #include "services/AudioClip.h"
 #include "services/BrowserState.h"
 #include "services/ChainStore.h"
@@ -6261,6 +6262,188 @@ struct GalleryViewTests : juce::UnitTest {
              "the autowah strip must show the Save button");
       expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
              "the autowah strip must show the Delete button");
+    }
+    {
+      beginTest("the fetCompressor strip reveals the preset bar (FetCompressorStripShowsPresetBar)");
+      // FET Compressor joins the SECOND-chain shared preset-bar reveal list
+      // (NodeView.cpp: ... || k == "rackDelay" || k == "fetCompressor") --
+      // the node-strip preset-bar wave retired the FET type-line preset menu
+      // (the old fet branch + openTypeMenu's fet branch) in the bar's favor.
+      // This pin proves the bar shows for the new kind (it would FAIL
+      // pre-fix: without the reveal-list entry the bar never shows -- the
+      // rackDelay dead-no-op law) and that the retired type line leaves no
+      // visible surface. The six factory rows come from
+      // presetFactoryTable("fetCompressor") (built from
+      // FetCompressor::presetName/presetForMode).
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string fetId =
+          svc.chain.addEffect("fetCompressor", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!fetId.empty(), "fetCompressor addEffect returned no id");
+      if (fetId.empty()) return;
+      auto* node = findNode(live.root());
+      expect(node != nullptr);
+      if (node == nullptr) return;
+      juce::Component* fetCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("FET Comp")) fetCell = ch;
+      expect(fetCell != nullptr, "no FET Comp cell in the node grid");
+      if (fetCell == nullptr) return;
+      drive::click(live.root(), *fetCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      expect(bar.preset != nullptr && bar.preset->isVisible() && bar.preset->getWidth() > 0,
+             "the fetCompressor strip must show the Presets button (the six factory "
+             "rows come from presetFactoryTable(\"fetCompressor\"))");
+      expect(bar.name != nullptr && bar.name->isVisible() && bar.name->getWidth() > 0,
+             "the fetCompressor strip must show the preset-name button");
+      expect(bar.save != nullptr && bar.save->isVisible() && bar.save->getWidth() > 0,
+             "the fetCompressor strip must show the Save button");
+      expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
+             "the fetCompressor strip must show the Delete button");
+      // The mode line keeps the CIRCUIT mode name (the fresh-insert default
+      // is circuit 0, "Classic") and the bar takes the header row unshifted
+      // (FET carries no header toggles): the mode button (nameW wide) and
+      // the Presets button must NOT overlap -- both are NodeStrip children,
+      // so their getBounds() (PARENT-relative; getLocalBounds() is always
+      // (0,0,w,h) and would false-positive) share a coordinate space.
+      auto* modeB = findButtonByHelpPrefix(*node, "Click to open the mode menu");
+      expect(modeB != nullptr && modeB->getButtonText() == "Classic",
+             "the FET mode line must carry the circuit mode name (Classic at "
+             "the fresh-insert default)");
+      if (modeB != nullptr && bar.preset != nullptr) {
+        std::printf("  [fet-strip-geom] strip w=%d modeB=%s presetB=%s\n",
+                    node->getWidth(), modeB->getBounds().toString().toRawUTF8(),
+                    bar.preset->getBounds().toString().toRawUTF8());
+        expect(!modeB->getBounds().intersects(bar.preset->getBounds()),
+               "the preset bar must not overlap the mode button (the header "
+               "row layout: bar at 14+nameW+8, no shift for FET)");
+      }
+      // The retired type-line preset menu leaves no visible surface: its
+      // identity help ("Click to open the preset menu") is gone from the
+      // code, and typeB_ is asserted hidden by the first-chain fet branch
+      // (the shared reveal branch never touches tb -- the ampTremolo
+      // precedent). No visible TextButton may carry the old help anywhere
+      // in the tree.
+      std::function<void(juce::Component&)> noOldTypeLine =
+          [&](juce::Component& c) {
+            for (auto* ch : c.getChildren()) {
+              if (ch == nullptr) continue;
+              if (auto* tb = dynamic_cast<juce::TextButton*>(ch))
+                expect(!(tb->isVisible() &&
+                         tb->getHelpText() == "Click to open the preset menu"),
+                       "the retired FET type-line preset menu must not linger "
+                       "visible");
+              noOldTypeLine(*ch);
+            }
+          };
+      noOldTypeLine(live.root());
+    }
+    {
+      beginTest("the fetCompressor Presets menu carries the six factory rows and a Pump pick lands re-base-safe (FetCompressorFactoryMenu)");
+      // Dead-no-op trap guard: openPresetMenu early-returns on an EMPTY
+      // factory table, so an empty presetFactoryTable("fetCompressor") would
+      // make the Presets button dead (the studioreverb law). This pin opens
+      // the REAL menu -- the PresetMenu Popover lands in the overlay layer,
+      // a descendant of the root -- and asserts the six factory rows, then
+      // picks Pump through a real row click.
+      // Capture-order observable equivalent: presetCapture/presetFactoryTable
+      // are file-local statics in NodeView.cpp with no test seam (the
+      // autowah/phaser "rows duplicated verbatim" pattern), so the row order
+      // is pinned by APPLYING a factory row through the real openPresetMenu
+      // path: the Pump pick writes the fetPreset label first (the persisted
+      // factory identity stays in sync), then the 11 control keys in capture
+      // order. NOTE the re-base law itself (ratio-first vs threshold-first)
+      // is engine-side and pinned by
+      // FetCompressorPresetPushOrderingIsRebaseSafe + FactoryRowsLandInRowOrder
+      // in DspTests -- the testbed mock writes raw params and never re-bases.
+      LiveScenario live(*this, "node-main");
+      if (!live.ok) return;
+      auto& svc = live.root().services();
+      const std::string fetId =
+          svc.chain.addEffect("fetCompressor", ChainSide::left, 2);
+      LiveScenario::pump(300);
+      expect(!fetId.empty());
+      if (fetId.empty()) return;
+      auto* node = findNode(live.root());
+      if (node == nullptr) return;
+      juce::Component* fetCell = nullptr;
+      for (auto* ch : node->getChildren())
+        if (ch != nullptr && ch->getHelpText().contains("FET Comp")) fetCell = ch;
+      if (fetCell == nullptr) return;
+      drive::click(live.root(), *fetCell);
+      LiveScenario::until([node] { return node->stripShown(); }, 4000);
+      const auto bar = collectPresetBarButtons(*node);
+      if (bar.preset == nullptr) return;
+      drive::click(live.root(), *bar.preset);
+      LiveScenario::pump(200);
+      t3k::ui::Popover* menu = nullptr;
+      std::function<void(juce::Component&)> findMenu =
+          [&](juce::Component& c) {
+            if (menu != nullptr) return;
+            for (auto* ch : c.getChildren()) {
+              if (ch == nullptr) continue;
+              if (auto* p = dynamic_cast<t3k::ui::Popover*>(ch))
+                if (p->isOpen()) { menu = p; return; }
+              findMenu(*ch);
+            }
+          };
+      findMenu(live.root());
+      expect(menu != nullptr,
+             "the Presets click must open the PresetMenu popover -- an EMPTY "
+             "presetFactoryTable(\"fetCompressor\") makes openPresetMenu "
+             "early-return (the dead-no-op trap)");
+      if (menu == nullptr) return;
+      // The six factory rows, the engine's preset names (presetName order).
+      for (const char* nm : {"Studio", "Vocal", "Fat Bass", "SnareSnap", "Pump",
+                             "AllFET"}) {
+        bool found = false;
+        for (auto* ch : menu->getChildren())
+          if (auto* row = dynamic_cast<t3k::ui::MenuRow*>(ch))
+            if (row->getButtonText() == nm) found = true;
+        expect(found, juce::String("the factory menu must list ") + nm);
+      }
+      // Pick Pump (preset 4) through the real row click.
+      t3k::ui::MenuRow* pumpRow = nullptr;
+      for (auto* ch : menu->getChildren())
+        if (auto* row = dynamic_cast<t3k::ui::MenuRow*>(ch))
+          if (row->getButtonText() == "Pump") pumpRow = row;
+      expect(pumpRow != nullptr);
+      if (pumpRow == nullptr) return;
+      drive::click(live.root(), *pumpRow);
+      LiveScenario::pump(300);
+      expect(!menu->isOpen(), "picking a factory row closes the menu");
+      // The row's values landed through the generic apply, in the row's key
+      // order: the fetPreset label first (the persisted factory identity
+      // stays in sync), then the 11 controls (compared against the engine's
+      // pinned table -- a re-hardcoded row would diverge here).
+      const auto* blk = svc.chain.state().findBlock(fetId);
+      expect(blk != nullptr);
+      if (blk != nullptr) {
+        const auto pr = FetCompressor::presetForMode(4);
+        expect(blk->fetPreset == 4,
+               "the factory row must sync the fetPreset identity");
+        expect(std::abs(blk->fetRatio - pr.ratio) < 1e-9, "Pump ratio");
+        expect(std::abs(blk->fetThreshold - pr.threshold) < 1e-9, "Pump threshold");
+        expect(std::abs(blk->fetAttack - pr.attack) < 1e-9, "Pump attack");
+        expect(std::abs(blk->fetRelease - pr.release) < 1e-9, "Pump release");
+        expect(std::abs(blk->fetSag - pr.sag) < 1e-9, "Pump sag");
+        expect(std::abs(blk->fetScHp - pr.scHp) < 1e-9, "Pump scHp");
+        expect(std::abs(blk->fetScLp - pr.scLp) < 1e-9, "Pump scLp");
+        expect(std::abs(blk->fetBody - pr.body) < 1e-9, "Pump body");
+        expect(std::abs(blk->fetMid - pr.mid) < 1e-9, "Pump mid");
+        expect(std::abs(blk->fetPresence - pr.presence) < 1e-9, "Pump presence");
+        expect(std::abs(blk->fetSat - pr.sat) < 1e-9, "Pump sat");
+      }
+      // The bar reflects the pick: the name button reads "Pump" and stays
+      // disabled (a factory preset is not a user preset).
+      expect(bar.name != nullptr && bar.name->getButtonText() == "Pump",
+             "the preset-name button must reflect the factory pick");
+      if (bar.name != nullptr)
+        expect(!bar.name->isEnabled(),
+               "a factory preset must leave the name/delete buttons disabled");
     }
     {
       beginTest("the autowah strip exposes the Up/Down direction cycle (help + a11y + identity writes, name-only mode line)");
