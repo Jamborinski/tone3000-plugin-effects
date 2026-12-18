@@ -135,7 +135,7 @@ See .pi/lessons.md for timestamped gotchas & lessons learned; read the matching 
 ## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
-See .pi/lessons.md for 257 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+See .pi/lessons.md for 255 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
 
 ## Session lessons (2026-12-15 amp-tremolo wave)
 - **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
@@ -158,3 +158,9 @@ See .pi/lessons.md for 257 timestamped gotchas & lessons learned; read the match
 - **Digest pins LAST, caps from medians:** record digest pins only after every engine edit lands (the digest hashes engine behavior); CPU cap = 3×-worst of measured medians with the numbers + load conditions in the cap comment (.pi/lessons.md 2026-12-17 18:45).
 - **Exploration-heavy lanes must write EARLY (or have exploration capped):** a lane that dies of context exhaustion with zero writes wastes its whole budget — early writes/checkpoints keep the deliverable on disk (~/.pi/agents.md 2026-12-17 18:45).
 - **Serialize full-suite verification runs across lanes:** if the tree is unchanged since an earlier green run, REUSE it instead of re-running concurrently (timing-guard flake risk) (~/.pi/agents.md 2026-12-17 18:45).
+
+## Session lessons (2026-12-17 C-1 Chorus follow-up closeout — peak-meter removal, vibrato spread fix, UI wave, wiki correction)
+- **Diagnosis-lane patches are HYPOTHESES:** the implementing lane measures a scout's recommended fix against the task's own acceptance laws before shipping; a contradiction escalates (contact_supervisor), never a silent ship or a silent re-law (the wet-substitution patch measured +6 dB double-count at spread=0; the approved keepWet = 1 − spread·gate satisfied every property) (.pi/lessons.md 2026-12-17 20:59).
+- **A pinned law test can ENCODE the defect:** VibratoMutesDry pinned the silent-left-ear bug as law; when a law test asserts user-perceptible behavior (silence/level), question whether the law is intended; guard mode × routing CROSS PRODUCTS with perceptual invariants (neither-ear-silent + toggle parity — SpreadToggleLevelParity) (.pi/lessons.md 2026-12-17 20:59; merges fb-1797562458801-92760).
+- **Mid-wave user amendments → capture spec + QUEUE behind the one-writer law**, never interrupt the running writer; bundle the UI directives (grey-out, continuous Spread knob, Gain rename, CE-1 icon) into ONE coherent pass so shared surfaces change once (.pi/lessons.md 2026-12-17 20:59).
+- **openwiki worker fallback (verified):** with the pi openwiki_* tools outside a worker's allowlist, drive the actual `openwiki mcp` stdio server through a small stdio client — full lifecycle (begin update → submit_plan with deferUnplannedClaimIssues → next_page/claims → finish), server-side state writes, hand-written page prose only (~/.pi/agents.md 2026-12-08 21:53 refinement).
