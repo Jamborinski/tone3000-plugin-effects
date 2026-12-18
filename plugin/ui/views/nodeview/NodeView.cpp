@@ -2154,13 +2154,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.tapD().setVisible(false);
     st.tapE().setVisible(false);
     st.tapeSync().setVisible(false);
-    // The output-peak bar joins the mode line (the studioCompressor GR-bar
-    // pattern): repoint the shared widget at THIS block's peak store id, in
-    // its dBFS peak scale, and reveal it (the default hide above keeps it off
-    // every other face).
-    st.grMeter().setPeakScale(true);
-    st.grMeter().setId(MeterStore::blockPeakId(std::string(b.blockId)));
-    st.grMeter().setVisible(true);
     // Preset bar (the 2026-12 mode wave): c1Chorus carries its OWN branch (the
     // bbdChorus pattern -- the shared reveal branch never sees it), so reveal
     // the four preset buttons here (the Default/Classic/Ensemble factory rows
@@ -2180,9 +2173,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // The GR bar joins the mode line (the gallery tile's GrMeter widget):
     // repoint it at THIS block's store id and reveal it -- the only kind
     // that shows it (the default hide above keeps it off every other face).
-    // (the peak scale is C-1-only: reset it here so a c1Chorus -> comp switch
-    // can't leave the GR bar in the dBFS peak domain)
-    st.grMeter().setPeakScale(false);
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
     // The None/Stan/HQ latency cycle rides the header row beside the mode
@@ -2218,7 +2208,6 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // store id and reveal it (the default hide above keeps it off every
     // other face).
     modeLine = "Tone";
-    st.grMeter().setPeakScale(false);
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
   } else if (k == "studioChorus") {

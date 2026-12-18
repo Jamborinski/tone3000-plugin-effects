@@ -800,9 +800,6 @@ struct MeterLevels {
     // Gain-reduction amount in dB (0 = idle, up to 60), Studio Compressor
     // + FET Compressor blocks; < 0 = the payload carried none.
     float gr = -1.0f;
-    // C-1 Chorus output peak in dBFS (-60..0, 0 = full scale); below -60
-    // = the payload carried none (the gr sentinel law, peak-side domain).
-    float peak = -121.0f;
   };
   std::vector<Block> blocks;
   float cpu = 0;

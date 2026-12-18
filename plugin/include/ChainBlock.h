@@ -730,12 +730,6 @@ struct ChainBlock {
   // field of a block's payload). Inert for every other kind.
   std::atomic<float> fetGrMeterDb{0.0f};
 
-  // C-1 Chorus preamp peak-hold (dB, -60 floor) -- the same plumbing as the
-  // GR atomics above: written by the audio thread right after C1Chorus::
-  // process(), read by the UI via getMeterLevels() (the "peak" field of a
-  // block's payload). Inert for every other kind.
-  std::atomic<float> c1ChorusPeakMeterDb{-60.0f};
-
   // Per-block 6-band EQ: on the wet signal after the model by default
   // (before Out Gain and the mix), or between the input gain and the model
   // when its pre flag is on. Flat by default, in which case processing is

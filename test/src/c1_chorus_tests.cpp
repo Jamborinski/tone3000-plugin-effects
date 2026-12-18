@@ -12,8 +12,6 @@
 //     rate-invariance (rateScale) probe,
 //   - the Vibrato dry-mute law + the stereoSpread pan law (spread=1:
 //     dry LEFT / wet RIGHT hard pan; spread=0: symmetric),
-//   - the peak-LED trigger law (the ChainBlock atomic peak store surfaced
-//     via getMeterLevels "peak"),
 //   - the factory Default row == fresh-insert (verbatim-rows law) + the
 //     character rows pairwise-distinct in the 100%-wet audition regime,
 //   - the FNV-1a-64 golden digest pin over the house-default mode-0 render
@@ -882,61 +880,7 @@ TEST(C1ChorusTest, StereoSpreadLaw) {
 }
 
 // ---------------------------------------------------------------------------
-// (7) The peak-LED trigger law: the ChainBlock atomic peak store (surfaced
-// via getMeterLevels "peak" -- the wiring lane's kind-scoped property, the
-// "gr" precedent) must rise on a hot render and stay low on a quiet one.
-// The assertion is UNIT-AGNOSTIC (linear amplitude or dB both pass: hot is
-// strictly hotter by a wide margin); the property's presence is asserted so
-// a missing wiring hook fails loudly.
-// ---------------------------------------------------------------------------
-namespace {
-bool readBlockMeter(const juce::var& levels, const std::string& blockId,
-                    const char* prop, double& out) {
-  const juce::var blocksVar = levels["blocks"];
-  if (blocksVar.getDynamicObject() == nullptr)
-    return false;
-  // The house indexing law (dual_mono_tests.cpp:339): const char* keys.
-  const juce::var blkVar = blocksVar[blockId.c_str()];
-  if (blkVar.getDynamicObject() == nullptr)
-    return false;
-  const juce::var v = blkVar[prop];
-  if (!v.isInt() && !v.isDouble())
-    return false;
-  out = static_cast<double>(v);
-  return true;
-}
-
-double renderPeakMeter(double inAmp) {
-  TONE3000Processor proc;
-  const auto id = makeProc(proc);
-  EXPECT_FALSE(id.empty());
-  EXPECT_TRUE(proc.setBlockParam(id, "c1ChorusLevel", 1.0));  // hottest face
-  const auto in = makeSine(kFs, 440.0, static_cast<float>(inAmp));
-  pipe(proc, in, in);
-  const auto levels = proc.getMeterLevels();
-  double peakVal = std::numeric_limits<double>::quiet_NaN();
-  EXPECT_TRUE(readBlockMeter(levels, id, "peak", peakVal))
-      << "getMeterLevels exposes no \"peak\" property for the C-1 block "
-      << "(the wiring lane must surface the ChainBlock peak atomic)";
-  return peakVal;
-}
-}  // namespace
-
-TEST(C1ChorusTest, PeakLedTriggerLaw) {
-  const double hot = renderPeakMeter(0.9);
-  const double quiet = renderPeakMeter(0.005);
-  std::cout << "  [c1peak] hot=" << hot << " quiet=" << quiet << std::endl;
-  ASSERT_TRUE(std::isfinite(hot)) << "hot peak meter is not a number";
-  ASSERT_TRUE(std::isfinite(quiet)) << "quiet peak meter is not a number";
-  EXPECT_GT(hot, quiet) << "the peak atomic does not track the input level";
-  // Wide of any unit ambiguity: a linear peak reads ~0.9 vs ~0.005, a dB
-  // peak reads ~0 vs ~-46 -- either way the margin is >> 0.05.
-  EXPECT_GT(hot - quiet, 0.05)
-      << "hot vs quiet peak margin too small (the LED law is dead?)";
-}
-
-// ---------------------------------------------------------------------------
-// (8) The factory Default row == fresh insert (verbatim-rows law): the
+// (7) The factory Default row == fresh insert (verbatim-rows law): the
 // engine NSDMI, the fresh-insert chain row, the ChainState::parse mirror and
 // the kC1FactoryRows Default row must all agree field-for-field on the
 // contract defaults.
@@ -993,7 +937,7 @@ TEST(C1ChorusTest, FactoryDefaultRowMatchesFreshInsert) {
 }
 
 // ---------------------------------------------------------------------------
-// (9) Character rows pairwise-distinct in the 100%-wet audition regime
+// (8) Character rows pairwise-distinct in the 100%-wet audition regime
 // (mix=1.0; the Default row is EXCLUDED -- it is the fresh-insert anchor,
 // pinned above). The rows are the UI lane's SHIPPED table verbatim (see the
 // kC1FactoryRows note).
@@ -1036,7 +980,7 @@ TEST(C1ChorusTest, CharacterRowsPairwiseDistinct) {
 }
 
 // ---------------------------------------------------------------------------
-// (10) The FNV-1a-64 golden digest pin over the house-default renders
+// (9) The FNV-1a-64 golden digest pin over the house-default renders
 // (mode 0 = the contract anchor; mode 1 pinned as the second regression
 // net). The digest harness seeds params BEFORE prepare (house lesson) and
 // digests the (L, R) interleaved float bits over exactly 1 s of the house

@@ -22,8 +22,7 @@
 //
 // Signal flow (per the fixed ticket contract):
 //   1. Input preamp: level drives an asymmetrical tanh-class soft clip
-//      (even-order coloration) + a peak-hold state exposed through the house
-//      meter pattern (the block's "peak" payload field).
+//      (even-order coloration).
 //   2. Post-preamp split: A = dry passthrough (Chorus) / dry MUTED (Vibrato,
 //      smoothed hard gate); B = wet path: pre-emphasis HP + 3rd-order ~10 kHz
 //      anti-imaging LP -> modulated fractional delay line (total delay
@@ -91,10 +90,6 @@ class C1Chorus {
   void process(juce::AudioBuffer<float>& buffer);
   int latencySamples() const { return 0; }
   const Params& params() const { return params_; }
-  /** Preamp peak-hold in dB (drive into the soft clip, -60 floor) — the
-   * block meter atomic's source (Processor.cpp stores this right after
-   * process(); getMeterLevels surfaces it as the "peak" payload field). */
-  float peakMeterDb() const { return peakMeterDb_; }
 
  private:
   void applyParams();
@@ -150,12 +145,6 @@ class C1Chorus {
   float antiLpCoef_ = 0.0f;
   float reconLpCoef_ = 0.0f;
 
-  // Peak-hold meter state (dB, -60 floor). Attack is instant; release is a
-  // one-pole (~300 ms) computed in prepare().
-  float peakHold_ = 0.0f;       // linear peak-hold of the preamp drive
-  float peakRelCoef_ = 1.0f;
-  float peakMeterDb_ = -60.0f;
-
   // --- Constants (48 kHz law — every ms/Hz/sample figure below is the
   // 48 kHz spec; prepare() scales the sample counts by rateScale). ---------
   // The total-delay law: the LFO walk is mapped ONE-SIDED from the 3 ms
@@ -188,6 +177,5 @@ class C1Chorus {
   static constexpr float kLevelTauSec = 0.020f;     // preamp level smoothing
   static constexpr float kGateTauSec = 0.005f;      // vibrato dry-gate ramp ("a few ms")
   static constexpr float kSpreadTauSec = 0.030f;    // stereo spread ramp
-  static constexpr float kPeakRelTauSec = 0.300f;   // peak-hold release
   static constexpr float kLineMarginSamples = 8.0f; // 48 kHz-law interpolation/tap margin
 };

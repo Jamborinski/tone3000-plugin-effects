@@ -904,7 +904,6 @@ MeterLevels MeterLevels::parse(const juce::var& v) {
       b.outLR[0] = b.outLR[1] = b.out;  // a payload without the pair
       pair(prop.value, "outLR", b.outLR);
       b.gr = static_cast<float>(num(prop.value, "gr", -1));
-      b.peak = static_cast<float>(num(prop.value, "peak", -121));
       m.blocks.push_back(std::move(b));
     }
   }

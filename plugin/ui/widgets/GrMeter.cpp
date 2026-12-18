@@ -41,16 +41,7 @@ void GrMeter::sync() {
   // An id the backend never shipped reads the store's -60 floor; the amount
   // domain is >= 0, so that collapses to idle.
   const float raw = meters_.level(id_);
-  float next;
-  if (peakScale_) {
-    // dBFS level (the C-1 peak id): the -60 floor IS silence; map it onto the
-    // 0..kMaxAmountDb amount domain the bar + peak tick already render.
-    next = raw <= MeterStore::kFloorDb
-               ? 0.0f
-               : std::clamp(raw + kMaxAmountDb, 0.0f, kMaxAmountDb);
-  } else {
-    next = raw > MeterStore::kFloorDb ? std::clamp(raw, 0.0f, kMaxAmountDb) : 0.0f;
-  }
+  const float next = raw > MeterStore::kFloorDb ? std::clamp(raw, 0.0f, kMaxAmountDb) : 0.0f;
   if (juce::exactlyEqual(next, amount_) && juce::exactlyEqual(peak_, std::max(next, peak_)))
     return;
   amount_ = next;
@@ -69,7 +60,7 @@ void GrMeter::paint(juce::Graphics& g) {
   const float W = static_cast<float>(getWidth());
   const float H = static_cast<float>(getHeight());
 
-  paint::text(g, peakScale_ ? "PK" : "GR", juce::Rectangle<int>(0, 0, (int)kLabelWidth, (int)H),
+  paint::text(g, "GR", juce::Rectangle<int>(0, 0, (int)kLabelWidth, (int)H),
               juce::Font(9.0f, juce::Font::bold), theme::kMuted,
               juce::Justification::centredLeft);
 

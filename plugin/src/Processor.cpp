@@ -1512,7 +1512,6 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       block->outputMeterDbR.store(-60.0f);
       block->studioCompGrMeterDb.store(0.0f);  // GR idle: no reduction while parked
       block->fetGrMeterDb.store(0.0f);         // (same for the FET Compressor)
-      block->c1ChorusPeakMeterDb.store(-60.0f);  // C-1 peak-hold at the floor while parked
       if (block->spectrum.isEnabled())
         block->spectrum.pushSamples(buffer.getReadPointer(0),
                                     numChannels > 1 ? buffer.getReadPointer(1) : nullptr,
@@ -1963,12 +1962,8 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       }
       else if (block->effectKind == EffectKind::C1Chorus) {
         block->c1Chorus.process(buffer);
-        // Peak-LED exposure (the compressor GR precedent): the engine's
-        // preamp peak-hold (dB, -60 floor) rides the block's meter atomic;
-        // getMeterLevels reads it as the block payload's "peak". No mode
-        // trim -- the 2 modes share one signal path (level-parity by
+        // No mode trim -- the 2 modes share one signal path (level-parity by
         // construction; see ChainBlock.h's C-1 note).
-        block->c1ChorusPeakMeterDb.store(block->c1Chorus.peakMeterDb());
       }
       else if (block->effectKind == EffectKind::RackDelay) {
         block->rackDelay.process(buffer);

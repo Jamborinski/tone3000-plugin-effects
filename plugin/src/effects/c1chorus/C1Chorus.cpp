@@ -71,7 +71,6 @@ void C1Chorus::prepare(double sampleRate) {
   gateCoef_ = 1.0f - std::exp(-1.0f / (kGateTauSec * sr));
   spreadCoef_ = 1.0f - std::exp(-1.0f / (kSpreadTauSec * sr));
   dcCoef_ = 1.0f - std::exp(-2.0f * static_cast<float>(M_PI) * kDcHz / sr);
-  peakRelCoef_ = std::exp(-1.0f / (kPeakRelTauSec * sr));
 
   // Filter coefficients (one-poles; the corners are Hz — rate-exact by
   // construction). The cascade scalings put each CASCADE's -3 dB at the
@@ -115,8 +114,6 @@ void C1Chorus::reset() {
   levelSmooth_ = params_.level;
   gateSmooth_ = gateTarget_;
   spreadSmooth_ = params_.stereoSpread;
-  peakHold_ = 0.0f;
-  peakMeterDb_ = -60.0f;
   // Re-sync the mode latch (the reset path never inherits a previous mode).
   lastMode_ = mode_;
 }
@@ -208,9 +205,9 @@ float C1Chorus::lfoWave(float phase) {
 void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
   if (!prepared_ || sampleRate_ <= 0.0 || buffer.getNumSamples() == 0)
     return;
-  // The per-effect denormals guard (the slow DC-blocker / peak-release /
-  // gate poles settle toward silence after a signal stops; FTZ|DAZ keeps the
-  // denormal tail off the microcode penalty path for direct engine consumers).
+  // The per-effect denormals guard (the slow DC-blocker / gate poles settle
+  // toward silence after a signal stops; FTZ|DAZ keeps the denormal tail off
+  // the microcode penalty path for direct engine consumers).
   c1chorus::ScopedFlushDenormals denormalGuard;
 
   const int numCh = std::min(2, buffer.getNumChannels());
@@ -221,8 +218,6 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
 
   float* ch[2] = {buffer.getWritePointer(0),
                   isStereo ? buffer.getWritePointer(1) : nullptr};
-
-  float driveMax = 0.0f;  // this sample's max |preamp drive| across channels
 
   for (int i = 0; i < numSamples; ++i) {
     // --- Shared control smoothers (once per sample; block-size invariant) --
@@ -252,15 +247,11 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
     // --- Per-channel: preamp -> dry leg (gated) + wet path ----------------
     float dryLeg[2] = {0.0f, 0.0f};
     float wetLeg[2] = {0.0f, 0.0f};
-    driveMax = 0.0f;
     for (int c = 0; c < numCh; ++c) {
       const float x = ch[c][i];
       // 1. The preamp: drive + asymmetrical soft clip (even-order coloration;
       //    bounded, no foldback — t + k*t^2 shifts the transfer off odd-symmetry).
       const float u = x * drive;
-      const float au = std::fabs(u);
-      if (au > driveMax)
-        driveMax = au;
       const float t = std::tanh(u);
       const float pre = t + kPreAsym * t * t;
 
@@ -295,9 +286,6 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
     if (++writePos_ >= lineLen_)
       writePos_ = 0;
 
-    // --- The peak-hold meter (fast attack, slow release; shared across ch) -
-    peakHold_ = std::max(driveMax, peakHold_ * peakRelCoef_);
-
     // --- 4. The spread combine + per-channel DC block -> output ------------
     // spread=1: hard-panned dry-LEFT (ch0) / wet-RIGHT (ch1); spread=0:
     // summed dry+wet on both. A one-channel buffer has no L/R to pan, so it
@@ -316,10 +304,4 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
       ch[0][i] = out - dc_[0];
     }
   }
-
-  // The meter conversion (once per block — the UI polls at frame rate, so a
-  // per-block log10 is ample and keeps the per-sample path branch-free).
-  peakMeterDb_ = (peakHold_ > 1e-7f)
-                     ? std::max(-60.0f, 20.0f * std::log10(peakHold_))
-                     : -60.0f;
 }

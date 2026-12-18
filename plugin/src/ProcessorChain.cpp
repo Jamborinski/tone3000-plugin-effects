@@ -3484,8 +3484,6 @@ juce::var TONE3000Processor::getMeterLevels() const {
           levels->setProperty("gr", block->studioCompGrMeterDb.load());
         else if (block->effectKind == EffectKind::FetCompressor)
           levels->setProperty("gr", block->fetGrMeterDb.load());
-        else if (block->effectKind == EffectKind::C1Chorus)
-          levels->setProperty("peak", block->c1ChorusPeakMeterDb.load());
         blocks->setProperty(juce::String(block->id), juce::var(levels.get()));
       }
     }
