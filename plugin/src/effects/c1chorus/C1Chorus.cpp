@@ -291,7 +291,17 @@ void C1Chorus::process(juce::AudioBuffer<float>& buffer) {
     // summed dry+wet on both. A one-channel buffer has no L/R to pan, so it
     // renders the summed dry+wet (the spread is a stereo-buffer behaviour).
     if (isStereo) {
-      const float keepWet = 1.0f - spreadSmooth_;
+      // The dry-mute law rides through the PAN: the wet's share of the
+      // combine is scaled by the gate, so where the vibrato mute has silenced
+      // a dry leg its pan slot fills with the wet instead of going dead (the
+      // reported spread-toggle volume collapse). Chorus (gateSmooth_ == 1,
+      // exact: snapped at reset and a fixed point of the smoother) keeps
+      // keepWet == 1 - spreadSmooth_ BIT-IDENTICALLY -- the mode-0 digest pin
+      // is the proof. Vibrato (gateSmooth_ == 0): the wet rides every pan
+      // configuration (toggle-inert; the dry is still fully muted at its
+      // source -- the mute law is untouched). SpreadToggleLevelParity pins
+      // both laws.
+      const float keepWet = 1.0f - spreadSmooth_ * gateSmooth_;
       float outL = dryLeg[0] + keepWet * wetLeg[0];
       float outR = wetLeg[1] + keepWet * dryLeg[1];
       dc_[0] += dcCoef_ * (outL - dc_[0]);

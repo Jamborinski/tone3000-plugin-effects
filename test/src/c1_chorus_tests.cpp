@@ -777,10 +777,12 @@ TEST(C1ChorusTest, VibratoRateIsRateInvariant) {
 // ---------------------------------------------------------------------------
 // (6) The Vibrato dry-mute law + the stereoSpread pan law. With mix=1.0 the
 // chain-level dry is off and with spread=1 the engine hard-pans dry LEFT /
-// wet RIGHT -- so the LEFT channel is a pure dry-path measurement:
+// wet RIGHT:
 //   mode 0 (Chorus):   the dry path is alive  -> L carries it.
-//   mode 1 (Vibrato):  the dry-mute law       -> L goes silent, R keeps the
-//                       wet (the vibrato output survives the mute).
+//   mode 1 (Vibrato):  the dry-mute law       -> the DRY leg is silent, and
+//                       its pan slot carries the WET (the dry-mute law rides
+//                       through the pan -- no dead ear when spread is
+//                       toggled; see SpreadToggleLevelParity).
 // ---------------------------------------------------------------------------
 namespace {
 // One render at mix=1.0 + spread=spreadVal; mode as given. raisedDials
@@ -821,27 +823,47 @@ renderPanLaw(int mode, double spreadVal, bool raisedDials = false,
 
 TEST(C1ChorusTest, VibratoMutesDry) {
   const auto [outL0, outR0] = renderPanLaw(0, 1.0);  // Chorus: dry alive on L
-  const auto [outL1, outR1] = renderPanLaw(1, 1.0);  // Vibrato: dry muted
+  // MONO source: the wet now rides the muted dry's pan slot, so L and R are
+  // the SAME wet render -- the ear-parity bound below is only defined over a
+  // mono source (the renderPanLaw mono-law note).
+  const auto [outL1, outR1] =
+      renderPanLaw(1, 1.0, /*raisedDials*/ false, /*monoSource*/ true);
+  const auto in = makeSine(kFs, 440.0, 0.5f);
 
   for (const auto* v : {&outL0, &outR0, &outL1, &outR1})
     for (float s : *v)
       EXPECT_TRUE(std::isfinite(s)) << "non-finite output sample";
 
-  const double dryL0 = rms(outL0), wetL1 = rms(outL1);
+  const double dryL0 = rms(outL0);
+  const double vibL1 = rms(outL1), vibR1 = rms(outR1);
+  const double corrL = correlation(outL1, in);
+  const double corrR = correlation(outR1, in);
+  const double corrDryL = correlation(outL0, in);
   std::cout << "  [c1drymute] rmsL(chorus)=" << dryL0
-            << " rmsL(vibrato)=" << wetL1
-            << " ratio=" << (dryL0 > 0.0 ? wetL1 / dryL0 : -1.0)
-            << " rmsR(vibrato)=" << rms(outR1) << std::endl;
+            << " rmsL(vibrato)=" << vibL1 << " rmsR(vibrato)=" << vibR1
+            << " corrL=" << corrL << " corrR=" << corrR
+            << " corrDryL(chorus)=" << corrDryL << std::endl;
 
   // The dry path is audible on L at spread=1 mode 0 (the pan law's dry side).
   EXPECT_GT(dryL0, 0.05)
       << "dry path not audible on L at spread=1 mode 0 (pan law?)";
-  // ...and the vibrato dry-mute law silences it (numerical residue only).
-  EXPECT_LT(wetL1, 0.05 * dryL0)
-      << "the Vibrato dry-mute law failed: L (the dry side) still carries "
-      << "signal in mode 1";
+  // The dry-mute law: the DRY leg is still silent in mode 1 -- L carries the
+  // WET through the muted slot, not the dry. The wet is uncorrelated with
+  // the input the way Chorus's wet side (R) is, NOT the way Chorus's dry L
+  // is -- and both vibrato ears must share that character (mono source).
+  EXPECT_LE(std::abs(corrL - corrR), 0.05)
+      << "vibrato L and R differ in character at spread=1 -- L may still be "
+         "carrying the dry (the mute's pan slot must carry the wet)";
+  EXPECT_LT(std::abs(corrL), std::abs(corrDryL))
+      << "vibrato L correlates with the input like the DRY does -- the "
+         "dry-mute law failed (dry leg audible on L in mode 1)";
+  // Both ears carry the same wet (mono source): level parity.
+  const double earHi = std::max(vibL1, vibR1), earLo = std::min(vibL1, vibR1);
+  EXPECT_LE(earLo, 1.001 * earHi)
+      << "vibrato ears differ in level at spread=1 (rmsL=" << vibL1
+      << " rmsR=" << vibR1 << ")";
   // The vibrato WET survives the mute on R (the output is not silence).
-  EXPECT_GT(rms(outR1), 0.005) << "vibrato wet missing on R (mute killed all?)";
+  EXPECT_GT(vibR1, 0.005) << "vibrato wet missing on R (mute killed all?)";
   EXPECT_LT(peak(outL1), 1.0f) << "L clips in vibrato";
   EXPECT_LT(peak(outR1), 1.0f) << "R clips in vibrato";
   // The two modes are plainly distinct (the mode axis is live).
@@ -877,6 +899,121 @@ TEST(C1ChorusTest, StereoSpreadLaw) {
   // And the knob itself moves the image.
   EXPECT_GT(maxAbsDiff(outL1, outL0), 1e-3f)
       << "stereoSpread 0 vs 1 renders identically";
+}
+
+// ---------------------------------------------------------------------------
+// (6b) The spread-toggle LEVEL PARITY law -- the regression net for the
+// reported volume collapse: toggling stereo spread in Vibrato used to drop
+// an ear to silence (the dry-mute gate zeroed the dry leg while the pan law
+// left its slot empty -- mode 1 spread=1 L was EXACTLY 0). The fix routes
+// the wet through the muted dry's pan slot. Fixed 440 Hz + pluck-train
+// reference, mix=1.0, MONO source (L == R input -- the parity law's domain,
+// the renderPanLaw mono-law note), per mode at spread=0 and spread=1:
+//   (a) neither ear silent: min(rmsL, rmsR) > 0.1 * max(rmsL, rmsR) in
+//       BOTH modes -- the inequality the defect failed;
+//   (b) per-ear spread-toggle RMS parity: Vibrato exact by construction (the
+//       dry is gated off in every configuration, so every pan setting sums
+//       the SAME wet); Chorus spread=0 SUMS dry+wet per ear (the additive
+//       face law), so its toggle carries the measured comb-sum delta --
+//       pinned from the measured run (house measure-then-pin law).
+// ---------------------------------------------------------------------------
+namespace {
+// The fixed parity reference: a 440 Hz tone plus a deterministic pluck train
+// (an exp-decaying burst every 250 ms, tau = 120 ms, onset cycling
+// 330/440/550 Hz) -- level-rich and fixed; no RNG.
+std::vector<float> makeParityRef(int frames, double fs = kFs) {
+  std::vector<float> x(static_cast<size_t>(frames));
+  constexpr int kPluckEvery = 12000;  // 250 ms at 48 kHz
+  constexpr double kOnsets[3] = {330.0, 440.0, 550.0};
+  for (int i = 0; i < frames; ++i) {
+    const double t = static_cast<double>(i) / fs;
+    float s = 0.3f * static_cast<float>(std::sin(2.0 * kPi * 440.0 * t));
+    const int p = i / kPluckEvery;
+    const double tl = static_cast<double>(i % kPluckEvery) / fs;
+    s += 0.5f * static_cast<float>(std::exp(-tl / 0.12)) *
+         static_cast<float>(std::sin(2.0 * kPi * kOnsets[static_cast<size_t>(p % 3)] * t));
+    x[static_cast<size_t>(i)] = s;
+  }
+  return x;
+}
+}  // namespace
+
+namespace {
+// MEASURED 2026-12-17 (house measure-then-pin) -- the Chorus spread-toggle
+// s0/s1 RMS ratios at the fixed 440 Hz + pluck-train reference: spread=0
+// SUMS dry+wet per ear (the additive face law), so the toggle carries this
+// comb-sum delta. Pinned with headroom for the pluck train's dry/wet phase
+// variation; any silent-ear collapse (ratio ~0) or double-count (2x shape)
+// still fails.
+constexpr double kC1ChorusSpreadToggleChorusPinL = 1.14782;
+constexpr double kC1ChorusSpreadToggleChorusPinR = 1.27713;
+}  // namespace
+
+TEST(C1ChorusTest, SpreadToggleLevelParity) {
+  // Seed the params BEFORE prepareToPlay (the renderPanLaw cold-start law):
+  // every smoother snaps to the seeded row, so all four windows are settled
+  // endpoint laws, not glides.
+  const auto ref = makeParityRef(kFs);
+  auto render = [&ref](int mode, double spread) {
+    TONE3000Processor proc;
+    const auto id = makeProc(proc);
+    EXPECT_FALSE(id.empty());
+    EXPECT_TRUE(proc.setBlockParam(id, "mix", 1.0));
+    EXPECT_TRUE(
+        proc.setBlockParam(id, "c1ChorusMode", static_cast<double>(mode)));
+    EXPECT_TRUE(
+        proc.setBlockParam(id, "c1ChorusStereoSpread", spread));
+    proc.prepareToPlay(kFs, kBlock);
+    return pipe(proc, ref, ref);  // MONO source
+  };
+  const auto [cL0, cR0] = render(0, 0.0);  // Chorus: dry+wet summed per ear
+  const auto [cL1, cR1] = render(0, 1.0);  // Chorus: dry L / wet R hard pan
+  const auto [vL0, vR0] = render(1, 0.0);  // Vibrato: wet only, dry gated
+  const auto [vL1, vR1] = render(1, 1.0);  // Vibrato: wet on BOTH ears
+
+  const double cL0r = rms(cL0), cR0r = rms(cR0);
+  const double cL1r = rms(cL1), cR1r = rms(cR1);
+  const double vL0r = rms(vL0), vR0r = rms(vR0);
+  const double vL1r = rms(vL1), vR1r = rms(vR1);
+  std::cout << "  [c1parity] chorus s0 L/R=" << cL0r << "/" << cR0r
+            << " s1 L/R=" << cL1r << "/" << cR1r << " | vibrato s0 L/R="
+            << vL0r << "/" << vR0r << " s1 L/R=" << vL1r << "/" << vR1r
+            << " | toggle L: chorus=" << (cL0r / cL1r) << " vibrato="
+            << (vL0r / vL1r) << " R: chorus=" << (cR0r / cR1r)
+            << " vibrato=" << (vR0r / vR1r) << std::endl;
+
+  // (a) The regression inequality: NEITHER ear silent in any configuration.
+  auto assertEarAlive = [](double a, double b, const char* what) {
+    const double hi = std::max(a, b), lo = std::min(a, b);
+    EXPECT_GT(lo, 0.1 * hi)
+        << what << ": an ear is silent (min/max rms="
+        << (hi > 0.0 ? lo / hi : -1.0)
+        << ") -- the spread-toggle level-collapse defect";
+  };
+  assertEarAlive(cL0r, cR0r, "chorus spread=0");
+  assertEarAlive(cL1r, cR1r, "chorus spread=1");
+  assertEarAlive(vL0r, vR0r, "vibrato spread=0");
+  assertEarAlive(vL1r, vR1r, "vibrato spread=1");
+
+  // (b) Per-ear spread-toggle RMS parity. Vibrato: EXACT by construction --
+  // with the dry gated off, every pan configuration sums the same wet, so
+  // the toggle moves no level at all (the defect's dead-ear failure mode is
+  // level motion of this shape at ratio 0).
+  EXPECT_NEAR(vL0r / vL1r, 1.0, 1e-3)
+      << "vibrato L level moved across the spread toggle (s0/s1="
+      << (vL0r / vL1r) << ") -- the wet must ride EVERY pan configuration";
+  EXPECT_NEAR(vR0r / vR1r, 1.0, 1e-3)
+      << "vibrato R level moved across the spread toggle (s0/s1="
+      << (vR0r / vR1r) << ") -- the wet must ride EVERY pan configuration";
+  // Chorus: spread=0 SUMS dry+wet per ear (the contract's additive face --
+  // CharacterRowsPairwiseDistinct's headroom note); the toggle carries that
+  // measured comb-sum delta (kC1ChorusSpreadToggleChorusPin{L,R}, measured
+  // 2026-12-17 -- house measure-then-pin).
+  const double chorusToggleL = cL0r / cL1r, chorusToggleR = cR0r / cR1r;
+  EXPECT_NEAR(chorusToggleL, kC1ChorusSpreadToggleChorusPinL, 0.15)
+      << "chorus L spread-toggle ratio drifted off the measured comb-sum pin";
+  EXPECT_NEAR(chorusToggleR, kC1ChorusSpreadToggleChorusPinR, 0.15)
+      << "chorus R spread-toggle ratio drifted off the measured comb-sum pin";
 }
 
 // ---------------------------------------------------------------------------
@@ -1006,11 +1143,14 @@ const C1DigestCase kC1DigestCases[] = {
     // Integration 2026-12-17 (HEAD 7755a1c9 + the three C-1 lanes): the
     // [c1digest] lines of the first pinned run; the engine is untouched
     // since, and the test re-verifies the pins (EXPECT_EQ) on every run.
-    // mode1's rms=0 print is the DRY-MUTE law (the harness's rms is the
-    // L channel only; vibrato gates L to silence) -- the hash covers the
-    // interleaved (L, R), so it pins the vibrato wet on R.
+    // mode0 UNCHANGED by the 2026-12-17 spread fix (Chorus is bit-identical:
+    // gateSmooth_ == 1 collapses keepWet to 1 - spreadSmooth_ exactly).
+    // mode1 RE-PINNED 2026-12-17 (sanctioned, user-reported-defect fix):
+    // 0x3ad7f9bb2233f82a hashed the silent-left vibrato render (the old
+    // dead-ear defect); the new pin carries the wet on BOTH ears (rms=0.208,
+    // was 0 on L) with the dry still fully muted.
     {"mode0-house-default", 0, 0xa21a69059a378731ull},
-    {"mode1-vibrato", 1, 0x3ad7f9bb2233f82aull},
+    {"mode1-vibrato", 1, 0x565f78003e196243ull},
 };
 // PLAIN C array sized by its initializer -- the coverage law: this
 // static_assert is compile-time-REAL only because the array's size comes
