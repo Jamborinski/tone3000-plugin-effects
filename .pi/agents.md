@@ -135,7 +135,7 @@ See .pi/lessons.md for timestamped gotchas & lessons learned; read the matching 
 ## Session lessons (2026-12-11 RackReverb early-cap 0.20 + shrink-law ceiling wave)
 - **Voicing directives that supersede earlier user-requested character must carry a documented veto window in BOTH the code comment and the commit** (pattern: history note, newer directive, "retest after this wave") — applies to ANY preset-table change; e.g. the Rich Chamber 9 / Rich Plate 16 early caps 0.15→0.20.
 
-See .pi/lessons.md for 254 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
+See .pi/lessons.md for 257 timestamped gotchas & lessons learned; read the matching entry before hitting a known trap again.
 
 ## Session lessons (2026-12-15 amp-tremolo wave)
 - **Face-domain law:** knob faces are normalized 0..1; signed/skewed scales map via (n−0.5)·span — liveness sweeps catch dead knobs, endpoint pins catch squashed ranges (.pi/lessons.md 2026-12-15 07:39).
@@ -151,3 +151,10 @@ See .pi/lessons.md for 254 timestamped gotchas & lessons learned; read the match
 - **Campaign/audit evidence primary copy: `~/.pi/agent/campaign-evidence/`** — /tmp is ephemeral (a host reboot wiped a campaign's evidence mid-audit); subagent runs do not survive reboots either (resume → "Async run not found" → re-dispatch fresh) (~/.pi/agents.md 2026-12-17 07:25).
 - **Source-level ABI/call restructuring of force-inlined per-pair law fns is an x86 INLINING TRAP** (measured null ×2, 18.6-22 KB clones) — restructure only across real call boundaries (~/.pi/agents.md 2026-12-17 07:25).
 - **Perf-ruling precedent: sub-target-but-RESOLVED (zero distribution overlap under interleaving) = commit with honest documentation**; the NULL/revert clause reverts only within-noise-or-negative (~/.pi/agents.md 2026-12-17 07:25).
+
+## Session lessons (2026-12-17 C-1 Chorus feature closeout)
+- **Contract-first parallel dispatch:** dispatch writer lanes against a FIXED shared contract; residual cross-lane drift concentrates in shared pinned externals — reconcile those in ONE integration lane; verify each lane's deliverable EXISTS in the tree before marking done (.pi/lessons.md 2026-12-17 18:45).
+- **Integration-lane handoff hygiene:** strip your own INTEGRATOR/placeholder comments before handoff; reviewer checks help copy vs mode law + UI-mirror param-space parity (a {0,1}-quantized mirror of a continuous 0..1 engine param is a drift defect — fast-follow, never silent) (.pi/lessons.md 2026-12-17 18:45).
+- **Digest pins LAST, caps from medians:** record digest pins only after every engine edit lands (the digest hashes engine behavior); CPU cap = 3×-worst of measured medians with the numbers + load conditions in the cap comment (.pi/lessons.md 2026-12-17 18:45).
+- **Exploration-heavy lanes must write EARLY (or have exploration capped):** a lane that dies of context exhaustion with zero writes wastes its whole budget — early writes/checkpoints keep the deliverable on disk (~/.pi/agents.md 2026-12-17 18:45).
+- **Serialize full-suite verification runs across lanes:** if the tree is unchanged since an earlier green run, REUSE it instead of re-running concurrently (timing-guard flake risk) (~/.pi/agents.md 2026-12-17 18:45).
