@@ -1,22 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:719a24efa0f74b978c9b6a00538a8b05b09aa1c676fd3b2e7d58a1accf159ab7",
+  "pageVersion": "sha256:26ed398fc18e73d41184ed1502e49738c7c492a63d549b4f94f0e04b399e2798",
   "claims": [
     {
       "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
-      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 32 EffectKinds (ChainBlock.h:61 — the enum ends …AmpTremolo, Vibrato, Phaser, AutoWah; AutoWah appended 2026-12-15 after Phaser the same day; same-day earlier growth: 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free (own identifiers like SRVERB2 and effect kind names are fine).",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 33 EffectKinds (ChainBlock.h:62 — the enum ends …Vibrato, Phaser, AutoWah, C1Chorus; C1Chorus appended 2026-12-17 after AutoWah; earlier growth: 32 with AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free except the sanctioned measurement-provenance surface (the c1-chorus page and commit bodies).",
       "evidence": [
         {
           "resource": "repo://README.md#L3-L3",
           "version": "repo-lines-v1:sha256:8727fbd6d44e318eaec1b5010ebcbd7b12a03edc9edff912da24617769f0fdbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQyYTMyMWM3YWUzYzRhMjBmODExOTVjMWE1NzQ2ZTNmOTRkNjkzMGQ0MjdmZTQxNzBjMGUzZmRkM2E3ZmU5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlhMzgwMDhiYjk1MThkNTYwYTY2MzA5OWRkMjI1OGU3YzNjNTJhOGU5MTI1YzE3MGM0MDMwZWZjNjVlYmQyZCJ9"
         },
         {
-          "resource": "repo://THIRD-PARTY-NOTICES.md",
-          "version": "repo-file-v1:sha256:66901d03bee599e8fae84f3e52d8aa8b1af71c1340048a87d9cfc812c07d0ed2"
-        },
-        {
-          "resource": "repo://plugin/include/ChainBlock.h#L61-L61",
-          "version": "repo-lines-v1:sha256:c6f5773cda1752e5a65af04cb91886bf3ab19cc2c77e3d09b3a7814a68cbe131:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZmNTc3M2NkYTE3NTJlNWE2NWFmMDRjYjkxODg2YmYzYWIxOWNjMmM3N2UzZDA5YjNhNzgxNGE2OGNiZTEzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZmNTc3M2NkYTE3NTJlNWE2NWFmMDRjYjkxODg2YmYzYWIxOWNjMmM3N2UzZDA5YjNhNzgxNGE2OGNiZTEzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L62-L62",
+          "version": "repo-lines-v1:sha256:88fabee5d9a69db5d2d378c11f4c8520ea2a8a2de1598bf59d9977f65b15becb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         }
       ]
     },
@@ -55,6 +51,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:45:50.909Z"
+    "at": "2026-12-18T02:39:37.444Z"
   }
 }

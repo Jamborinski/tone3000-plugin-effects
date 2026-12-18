@@ -1,18 +1,20 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 32 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 33 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 openwiki_generated: true
-generated: { by: "unknown", at: "2026-12-16T05:45:50.909Z" }
+generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:50.909Z
+    at: 2026-12-18T02:39:37.444Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
   - id: openwiki-source-4a07dd0559df5487af8b9403
     resource: repo://plugin/include/effects/autowah/AutoWah.h
+  - id: openwiki-source-f3cd32295afbe764312069d6
+    resource: repo://plugin/include/effects/c1chorus/C1Chorus.h
   - id: openwiki-source-bf96acd1df7b85a128b0bb8a
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-55cca1862380beb1c0358b46
@@ -33,8 +35,8 @@ sources:
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
   - id: openwiki-source-c303298e5a4754b23930cd1c
     resource: repo://plugin/include/effects/vibrato/Vibrato.h
-  - id: openwiki-source-37c8e9da991dfb3f8831f710
-    resource: repo://plugin/src/effects/autowah/AutoWah.cpp
+  - id: openwiki-source-19f8a1586a6047af686d90f9
+    resource: repo://plugin/src/effects/c1chorus/C1Chorus.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
@@ -57,12 +59,12 @@ sources:
 
 # Effects systems map
 
-The **32 EffectKinds**, their families, engine directories, and wiki
+The **33 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:61`:
+`plugin/include/ChainBlock.h:62`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
@@ -70,14 +72,15 @@ enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
   RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
-  AmpTremolo, Vibrato, Phaser, AutoWah };
+  AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. New kinds are APPENDED AT THE END: `AutoWah` (2026-12-15,
-kind string `"autowah"` in both map directions, `ChainBlock.h:93`/`:127`)
-is the newest tail entry, after `Phaser`. Every kind has an engine
+never reorders. New kinds are APPENDED AT THE END: `C1Chorus` (2026-12-17,
+kind string `"c1Chorus"` in both map directions, `ChainBlock.h:95`/`:130`)
+is the newest tail entry, after `AutoWah` (2026-12-15, kind string
+`"autowah"` at `ChainBlock.h:94`/`:129`). Every kind has an engine
 directory under `plugin/include/effects/` (e.g. `studio_delay/`,
 `bbdchorus/`, `rackdelay/`, `tremolo/`, `overdrive/`, `amptremolo/` —
 header-only; `vibrato/` — `Vibrato.h` + `VDenormals.hpp` with the
@@ -85,30 +88,35 @@ implementation in `plugin/src/effects/vibrato/Vibrato.cpp`; `phaser/` —
 `Phaser.h` + `PhDenormals.hpp` with the implementation in
 `plugin/src/effects/phaser/Phaser.cpp`; `autowah/` — `AutoWah.h` +
 `AWDenormals.hpp` with the implementation in
-`plugin/src/effects/autowah/AutoWah.cpp`).
+`plugin/src/effects/autowah/AutoWah.cpp`; `c1chorus/` — `C1Chorus.h` +
+`C1Denormals.hpp` with the implementation in
+`plugin/src/effects/c1chorus/C1Chorus.cpp`).
 
 **Dispatch law (the fallback trap):** the process dispatch in
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
 engine (`block->tremolo.process(buffer)`). Every kind — new ones
 included — needs an explicit `else if (block->effectKind == …)` branch
-BEFORE that fallback; `AutoWah` rides at `Processor.cpp:1942` (its
-`prepare` arm at `:896`), `Phaser` rides at `Processor.cpp:1939` (its
-`prepare` arm adjacent to Vibrato's), `Vibrato` rides at `Processor.cpp:1937`
-(its `prepare` at `:894`), `AmpTremolo` at `:1981` (prepare `:869`). A new
+BEFORE that fallback; `C1Chorus` rides at `Processor.cpp:1964` (its
+`prepare` arm at `:899`, and its process arm also stores the peak-meter
+atomic at `:1971`), `AutoWah` rides at `Processor.cpp:1944` (its `prepare`
+arm at `:896`), `Phaser` rides at `Processor.cpp:1942` (its `prepare` arm
+`:895`), `Vibrato` rides at `Processor.cpp:1940` (its `prepare` at `:894`),
+`AmpTremolo` at `:1997` (prepare `:869`). A new
 kind without an explicit branch silently renders through Tremolo.
 
 **Add-menu law:** both add menus build from ONE shared table
 (`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
-Reverb, Modulation, Dynamics, Drive, Amp) holding 33 leaves: the 32
+Reverb, Modulation, Dynamics, Drive, Amp) holding 34 leaves: the 33
 EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
 `EffectKind`). A kind missing from every category is not addable; the
 UiTestbed inventory pins assert the counts per category
-(`{2, 5, 7, 10, 3, 4, 2}` at `SelfTests.cpp:1403`, Modulation now 10; the
-palette pin is 33 at `node_model_tests.cpp`, old pins 32/31/30 recorded in
-the in-test comment). Vibrato, Phaser and AutoWah each have dedicated help
-keys (`addEffectVibrato`, `addEffectPhaser`, `addEffectAutoWah` — AutoWah
-is the 10th Modulation leaf, `AddMenuCategories.h:62`, palette p[23]);
-AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet).
+(`{2, 5, 7, 11, 3, 4, 2}` at `SelfTests.cpp:1403`, Modulation now 11; the
+palette pin is 34 at `node_model_tests.cpp` with `c1Chorus` at p[19] right
+after bbdChorus, old pins 33/32/31/30 recorded in
+the in-test comment). Vibrato, Phaser, AutoWah and C1Chorus each have dedicated help
+keys (`addEffectVibrato`, `addEffectPhaser`, `addEffectAutoWah`,
+`addEffectC1Chorus` — C-1 is the 11th Modulation leaf, right after
+bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet).
 
 ## Delay family
 
@@ -128,6 +136,7 @@ AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet).
 | StudioChorus | `chorus/` core | [studio-chorus](studio-chorus.md) |
 | JuneChorus | `junechorus/` | [june-chorus](june-chorus.md) |
 | BbdChorus | `bbdchorus/` | [bbd-chorus](bbd-chorus.md) |
+| C1Chorus | `c1chorus/` (dedicated classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread, peak-LED meter) | [c1-chorus](c1-chorus.md) |
 | UniMod | `unimod/` | [uni-mod](uni-mod.md) |
 | Vibrato | `vibrato/` (dedicated pitch vibrato — Classic/Tape/Modern/Random family menu, capped feedback) | [vibrato](vibrato.md) |
 | Phaser | `phaser/` (dedicated 4-mode allpass-chain phaser — Classic/Deep/Modern/Drift, bipolar feedback, wet-only, latency 0) | [phaser](phaser.md) |

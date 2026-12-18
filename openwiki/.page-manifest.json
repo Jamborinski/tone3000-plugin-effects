@@ -37,11 +37,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/quickstart.md": {
-      "gitHead": "687743f351c3573104ac302b93742c3c6159b1c2",
-      "sourceFingerprint": "sha256:541e34c776d5c833818fbc39ad7b54bf354e3219fe7a440930f0d32db5d62258",
-      "pageVersion": "sha256:719a24efa0f74b978c9b6a00538a8b05b09aa1c676fd3b2e7d58a1accf159ab7",
-      "completedBy": "unknown",
-      "completedRunId": "81abf3d2-cd7c-4e2b-b993-ccf31fdb06f4"
+      "pageVersion": "sha256:26ed398fc18e73d41184ed1502e49738c7c492a63d549b4f94f0e04b399e2798",
+      "completedBy": "pi-worker",
+      "completedRunId": "6cfdadd2-673e-4801-ac73-0d68dfec2ba8",
+      "gitHead": "a5310494d9918a43d9059d1f9f0c288b6c581c60",
+      "sourceFingerprint": "sha256:899b614bbdce4f9a4ad73baa05876cae87cd025f7c17fafce79165485cf44604"
     },
     "/openwiki/systems/amp-tremolo.md": {
       "gitHead": "43975a16597643db06016b4a5cc3ca135a2633ef",
@@ -78,6 +78,13 @@
       "completedBy": "pi",
       "completedRunId": "5848ebd5-96e3-4cfa-997d-bec984bd7aa9"
     },
+    "/openwiki/systems/c1-chorus.md": {
+      "pageVersion": "sha256:ac328b66c6ef150b473b079a1c5f12405b61fda2a628d387228deb97b01def5a",
+      "completedBy": "pi-worker",
+      "completedRunId": "6cfdadd2-673e-4801-ac73-0d68dfec2ba8",
+      "gitHead": "a5310494d9918a43d9059d1f9f0c288b6c581c60",
+      "sourceFingerprint": "sha256:899b614bbdce4f9a4ad73baa05876cae87cd025f7c17fafce79165485cf44604"
+    },
     "/openwiki/systems/cabinet.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
       "sourceFingerprint": "sha256:795640d44548f4dc2982ee177887994e6fa51f7d8323c3a96efcacdd23cc2ec8",
@@ -100,18 +107,18 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/effects-invariants.md": {
+      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
+      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29",
       "pageVersion": "sha256:0795cc6b350e4c7e92743bc4ec815b9552065507769171312c71cc50acdce86f",
       "completedBy": "pi",
-      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a",
-      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
-      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29"
+      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
     },
     "/openwiki/systems/effects-map.md": {
-      "gitHead": "687743f351c3573104ac302b93742c3c6159b1c2",
-      "sourceFingerprint": "sha256:541e34c776d5c833818fbc39ad7b54bf354e3219fe7a440930f0d32db5d62258",
-      "pageVersion": "sha256:718cf900153c50db845135403c92eb0a7ad7ac1c7dcb5f24a283052f598cddae",
-      "completedBy": "unknown",
-      "completedRunId": "81abf3d2-cd7c-4e2b-b993-ccf31fdb06f4"
+      "pageVersion": "sha256:783f63640a89924d1b16a5d98a48b8b95843b753289dd77161c5786932bf98b9",
+      "completedBy": "pi-worker",
+      "completedRunId": "6cfdadd2-673e-4801-ac73-0d68dfec2ba8",
+      "gitHead": "a5310494d9918a43d9059d1f9f0c288b6c581c60",
+      "sourceFingerprint": "sha256:899b614bbdce4f9a4ad73baa05876cae87cd025f7c17fafce79165485cf44604"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "5f3a28c46a0a0a1c1103c3cacfbff084d074b024",
@@ -149,11 +156,11 @@
       "completedRunId": "5848ebd5-96e3-4cfa-997d-bec984bd7aa9"
     },
     "/openwiki/systems/presets-persistence.md": {
-      "gitHead": "687743f351c3573104ac302b93742c3c6159b1c2",
-      "sourceFingerprint": "sha256:541e34c776d5c833818fbc39ad7b54bf354e3219fe7a440930f0d32db5d62258",
-      "pageVersion": "sha256:62ed8629a37eb0c964d40ad8dae3cd4a5234d50c69fb8cc3039f790d856dabb0",
-      "completedBy": "unknown",
-      "completedRunId": "81abf3d2-cd7c-4e2b-b993-ccf31fdb06f4"
+      "pageVersion": "sha256:7b62963271eb59311e77875d12cbd4436a3258dec3d941d2e66ceeeb045a21ad",
+      "completedBy": "pi-worker",
+      "completedRunId": "6cfdadd2-673e-4801-ac73-0d68dfec2ba8",
+      "gitHead": "a5310494d9918a43d9059d1f9f0c288b6c581c60",
+      "sourceFingerprint": "sha256:899b614bbdce4f9a4ad73baa05876cae87cd025f7c17fafce79165485cf44604"
     },
     "/openwiki/systems/rack-delay.md": {
       "gitHead": "e88b6ab093be828138327677ab41d9238470de03",
@@ -170,11 +177,11 @@
       "completedRunId": "a956909d-f72f-4369-9263-f14f31f1ada6"
     },
     "/openwiki/systems/reverb-families.md": {
+      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
+      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29",
       "pageVersion": "sha256:db6829da24923485df472261bbe542593b31028d0c2f35c1dd506429bfb5afb6",
       "completedBy": "pi",
-      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a",
-      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
-      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29"
+      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
     },
     "/openwiki/systems/spring-reverb.md": {
       "gitHead": "20b2139a52443761c438d3a1acca5e45280b929b",

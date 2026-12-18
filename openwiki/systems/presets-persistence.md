@@ -1,13 +1,13 @@
 ---
 type: "Reference"
 title: "Presets & persistence"
-description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser and autowah branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
+description: "How TONE 3000 stores state, ships factory presets, and keeps old preset files loadable: the dual-key rename fallback, the mode-wave save-contract params (rackDelay/tapeEcho/bbdChorus), the per-kind UI preset system (PresetStore), the ampTremolo, uniMod, vibrato, phaser, autowah and c1Chorus branches, THE DEFAULT-ROW LAW (2026-12-15: every selector kind's first 'Default' row == exact fresh-insert NSDMI), the preset-bar reveal law, and the parked brand-metadata state."
 tags: [presets, persistence, save-contract, nodeview, factory-presets]
 openwiki_generated: true
-generated: { by: "unknown", at: "2026-12-16T05:45:50.909Z" }
+generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:50.909Z
+    at: 2026-12-18T02:39:37.444Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -29,6 +29,10 @@ sources:
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-20c83d572d97ba03f654862b
     resource: repo://plugin/ui/model/ChainState.cpp
+  - id: openwiki-source-44f6dfbbe93c22f4f01d2fc3
+    resource: repo://plugin/ui/model/ChainState.h
+  - id: openwiki-source-2140fee2b55ba5c94b5ab012
+    resource: repo://plugin/ui/services/MeterStore.cpp
   - id: openwiki-source-91b4ff9757dfba3f149ba6d5
     resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
@@ -41,6 +45,10 @@ sources:
     resource: repo://test/src/amptremolo_tests.cpp
   - id: openwiki-source-37f583635eda0eb65c024f6e
     resource: repo://test/src/autowah_tests.cpp
+  - id: openwiki-source-21f3e62c2571beacc2a9b026
+    resource: repo://test/src/c1_chorus_tests.cpp
+  - id: openwiki-source-34942db957942a87aa1908e9
+    resource: repo://test/src/chain_load_param_restore_tests.cpp
   - id: openwiki-source-09037f2fb6effc007cf36946
     resource: repo://test/src/factory_preset_tests.cpp
   - id: openwiki-source-9ba8f568287a9cb8a62e409d
@@ -195,11 +203,12 @@ stay intact underneath for the re-enable decision.
 "Default" whose values byte-exactly equal the fresh-insert ChainBlock
 NSDMI** — one click returns the block to its exact fresh state. Applying
 presets never writes to the store (only save/rename/delete do); the row is
-a pure launcher entry like any other. Verified inventory: **16 selector-
+a pure launcher entry like any other. Verified inventory: **17 selector-
 carrying kinds, all Default-backed, zero naming exceptions** — rackreverb,
 studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay,
 juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb,
-studioChorus, autowah (the autowah Default row carries the post-ruling
+studioChorus, autowah, c1Chorus (c1Chorus joined 2026-12-17 with the kind
+itself; the autowah Default row carries the post-ruling
 fresh-insert face: autowahMode = 2 Quack, the 2026-12-15 audition ruling —
 the row stayed byte-exact to the NSDMI when the default moved).
 
@@ -410,12 +419,67 @@ file-static-table convention) and apply through real `setBlockParam` at
 100% wet; UiTestbed pins `AutoWahStripShowsPresetBar` + the direction-cycle
 selftest. Engine/system detail: [autowah](autowah.md).
 
+## Per-kind UI presets — the c1Chorus branch (2026-12-17)
+
+C-1 Chorus joins the per-kind preset layer with the kind itself (the
+bbdChorus pattern) and carries its own save-contract wave:
+
+- **Carrier rows:** six `c1Chorus*` ChainItem fields — Level/Intensity/
+  VibDepth/VibRate default 0.5, StereoSpread default 1.0 (a 0/1 detent on
+  parse), Mode default 0 — at `plugin/ui/model/ChainState.h:381-390`; the
+  block Mix rides the standard `params.mix` rail, NOT a c1 key (the
+  bbdChorus pattern — the engine has no mix param). The save contract runs
+  all five carriers: ChainBlock fields + the positional `c1ChorusParams()`
+  packer (`ChainBlock.h:1500-1530`, mode appended LAST matching
+  `C1Chorus::Params`) → ProcessorState save (`ProcessorState.cpp:490-495`)
+  / load with jlimit clamps + factory fallbacks (`:1121-1127`, mode
+  clamped to `kNumModes-1`) → ProcessorChain rows (`:2078-2084`,
+  `:2530-2535`, `:3064-3069`) → ChainItem parse. **Backward compat:** old
+  files missing any c1 key take the factory-default fallbacks in
+  `parseItem` (`ChainState.cpp:404-413`) and the ProcessorState load
+  defaults — a pre-C-1 project loads with the exact fresh-insert face.
+  Insert re-arm rides the LEVEL carrier (`ProcessorChain.cpp:542-548` —
+  there is no `c1ChorusMix` param to re-arm).
+- **Factory table** (`presetFactoryTable` — anchors move with kind
+  additions, locate by symbol; branch at `NodeView.cpp:6016`): three rows —
+  `kC1ChorusPresets` (`:6029-6033`): **Default** (the byte-exact
+  fresh-insert NSDMI: level 0.5, mode 0, intensity 0.5, vibDepth 0.5,
+  vibRate 0.5, stereoSpread 1), **Classic** (the subtle ensemble: intensity
+  0.25, vibDepth 0.3, vibRate 0.4, spread ON), **Ensemble** (the wide wash:
+  intensity 0.85, vibDepth 0.6, vibRate 0.55, spread OFF) — every row
+carries ALL params incl. the block mix (0.5) with `c1ChorusMode` FIRST
+  (the bbdChorus rule); no mode ever moves a knob, so the captured dials
+  ARE what runs.
+- **Capture** (`presetCapture`, `NodeView.cpp:4932`; c1 keys `:5151-5164`):
+  the same 6 kind params in the `c1ChorusParams()` packer order — mode
+  first; mix/In/Out are NEVER captured (block-level).
+- **Visibility:** c1Chorus carries its OWN reveal branch in the FIRST chain
+  (the bbdChorus pattern — the shared second-chain list never sees it):
+  the branch reveals the four preset buttons itself and repoints the shared
+  GR-bar widget at the block's Peak-LED store id in dBFS peak scale
+  (`NodeView.cpp:2130-2180`; the MeterLevels `peak` payload field is the
+  −121-sentinel dBFS −60..0 twin of the `gr` field,
+  `ChainState.h:803-805`). The Stereo Spread toggle rides the tapA header
+  slot, so the preset bar's `layoutStripKnobs` shift must sit clear of it
+  (pinned by the testbed overlap assertion).
+- **User persistence:** saved user presets land in `c1ChorusPresets.json`
+  automatically (`t3k::presets::Store`); per-kind presets carry NO
+  save-contract obligations (missing keys are simply never applied).
+- **Law tests:** `test/src/c1_chorus_tests.cpp` duplicates the rows
+  verbatim (`kC1FactoryRows`, `:310-322`) — `FactoryDefaultRowMatchesFreshInsert`
+  (`:944`) asserts Default == the fresh insert and
+  `CharacterRowsPairwiseDistinct` (`:1001`) the audition-regime distinctness;
+  `test/src/chain_load_param_restore_tests.cpp:615-628` restores all six
+  carriers; UiTestbed pins `C1ChorusStripShowsPresetBar`
+  (`plugin/ui/testbed/SelfTests.cpp:6085` — the reveal + Spread-toggle
+  clearance). Engine/system detail: [c1-chorus](c1-chorus.md).
+
 ## The preset-bar reveal law + sibling repairs (2026-12-15)
 
 `refreshModeLine` (`NodeView.cpp` — anchors move with kind additions,
 locate by symbol) runs TWO if-chains over the kind: the first holds the
 per-kind mode-line/knob branches (juneChorus, bbdChorus, vibrato, uniMod,
-tapeEcho, bbdDelay), the second holds the reverb-family-style list that
+tapeEcho, bbdDelay, c1Chorus), the second holds the reverb-family-style list that
 reveals the preset bar — the list as shipped: retroreverb, studioreverb,
 rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod,
 vibrato, phaser, rackDelay, **autowah** (phaser + rackDelay joined in the
@@ -434,7 +498,9 @@ locate by test name): oceanReverb `:5837`, ampTremolo `:5924`, juneChorus
 `:5985`, bbdChorus `:6031`, vibrato `:6074` (the no-header-toggles kind
 has no clearance assertion), phaser `:6108` (added in the phaser wave),
 tapeEcho `:6143`, bbdDelay `:6196`, autowah `AutoWahStripShowsPresetBar`
-(added with the kind, 2026-12-15) — NINE pins, each proven to FAIL
+(added with the kind, 2026-12-15), c1Chorus `C1ChorusStripShowsPresetBar`
+(added with the kind, 2026-12-17 — reveal + Spread-toggle clearance) —
+TEN pins, each proven to FAIL
 pre-fix. The autowah strip ALSO carries the direction CycleToggle, pinned
 by a second selftest (help/a11y/identity writes + the cycle-vs-Presets
 overlap regression).

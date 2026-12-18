@@ -2,10 +2,10 @@
 type: "Reference"
 title: "Quickstart"
 openwiki_generated: true
-generated: { by: "unknown", at: "2026-12-16T05:45:50.909Z" }
+generated: { by: "pi-worker", at: "2026-12-18T02:39:37.444Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-16T05:45:50.909Z
+    at: 2026-12-18T02:39:37.444Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -19,8 +19,6 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-  - id: openwiki-source-d4bd04f9a0c0694509e3ef11
-    resource: repo://THIRD-PARTY-NOTICES.md
 ---
 
 # Quickstart
@@ -31,10 +29,10 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**32 EffectKinds**,
-`plugin/include/ChainBlock.h:61` — AutoWah appended 2026-12-15, after
-Phaser the same day; earlier same-day growth: 31 with Phaser, 28 with
-AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native
+alongside a built-in effects suite (**33 EffectKinds**,
+`plugin/include/ChainBlock.h:62` — C1Chorus appended 2026-12-17, after
+AutoWah the day before; earlier growth: 32 with AutoWah, 31 with Phaser,
+28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native
 JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
@@ -80,7 +78,12 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   wet, CycleToggle direction with the preset-bar shift); its kind-registry
   entry lives on effects-map, its Default+5 preset table on
   presets-persistence, and the mode-wave contract it rides on
-  effects-invariants. **Preset-selector questions** — including the
+  effects-invariants. **C-1 Chorus questions start at c1-chorus** (the
+classic 512-stage BBD chorus ensemble — Chorus/Vibrato modes, the
+single-intensity-knob law, vibrato dry-mute, hard dry-left/wet-right
+spread, peak-LED meter; its kind-registry entry lives on effects-map, its
+carrier rows + backward-compat defaults and the factory Default/
+Classic/Ensemble rows on presets-persistence). **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==
   exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
   rackDelay/studioreverb reachability repairs, and the rackReverb vint

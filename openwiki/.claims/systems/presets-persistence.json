@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:62ed8629a37eb0c964d40ad8dae3cd4a5234d50c69fb8cc3039f790d856dabb0",
+  "pageVersion": "sha256:7b62963271eb59311e77875d12cbd4436a3258dec3d941d2e66ceeeb045a21ad",
   "claims": [
     {
       "id": "claim_378df33e39884564bfff7be53f163b62",
@@ -21,19 +21,19 @@
       "statement": "Dual-key persistence fallback law for param renames (ProcessorState.cpp:1121-1125; write side :566): getProperty(\"fetSag\", getProperty(\"fetTimeWarp\", 0.0)) then clamp to FetCompressor::kMinParam..kMaxParam — write the new key, read new-then-old with the same range so old preset files still load; the lfoWave rename followed the same pattern via the legacy/v2 store mapping (lfoWaveV2FromStore/lfoWaveLegacyFromStore, :703-704 and :1143-1144). Any param rename must ship with its dual-key read, not a silent break of user presets.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1233-L1237",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1253-L1257",
           "version": "repo-lines-v1:sha256:a0cb07632462e422acafc9c7733d874ab7ffabbf9c53c0cc032d6057319a3e3f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWUwMDdiNjE2NjVmOWI5MGZmYjk5MjFmYTBhYjYwMmQxNzk2YWE3MDViYWZkYzhkNTY5OTljNjJiNTBlZDIyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZmIxYWMzOTgwOGNjMGNmNTAzMzU2OGUyOWE1NjI3YmE4YTBiNjM0ZDYyMzEwMTQ2ZDQ2NDlkYTVjYzg1OGIxMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjVhNTIwYTVhYmM0NmNkMTlkNTMxOTI0ZmRlOGZmOTMwNmEwMWZmNzEwNjQ0NjczYWFiNGM5ZGFmYzE2MzM1OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjYzOGM2MDJkODRjNGIyMjA4YzUwNjFkZjkxMmU4ZDliYzBlNjFiNzFlMTAwMTc1YTk0OGQyNzcxMjhlNDFiYiJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1255-L1256",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1275-L1276",
           "version": "repo-lines-v1:sha256:20dbbd320bc10e00e499fd4e2cfb35fac5c953f9c17e27c9f48f55f4faac0e19:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmI5Y2IyMTczODg2ODdhNTlhOGYyNTk4NDYwMmE1MDI2M2M1OTYxYTFkMWRkYzRiNjI4MDczOWMzNWMwN2JmNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGM3ZTdjM2YyZjMwOGZmZWVmNDQxYTRkZDc0NDhiNGQ1M2UxMDYxNWRmNjIxZThlYTY3MDBmMmJmODBiNjI0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGI3MjhkY2U5NDkyOGVkNDdhNjQxN2RjMWNjODc4ODEzOGZiNWMxNTFmZDUyYWVkY2QwMTg4NjAwZDYwODRiNyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L614-L614",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L623-L623",
           "version": "repo-lines-v1:sha256:6483ecdd5827a9bca83b12f8588d068efc48adc0f443b2e083b72b6d1bcc35e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjQ4M2VjZGQ1ODI3YTliY2E4M2IxMmY4NTg4ZDA2OGVmYzQ4YWRjMGY0NDNiMmUwODNiNzJiNmQxYmNjMzVlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGEyY2IzYWRjMzZmMDdmYzE1MjIyNDczY2UxMjA2MDczNzcxNTU4OWUzM2MyZDA0MGJmNDc5M2E3M2Y5MDgwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjE0NTkxZTQxOTMzZTU1ZDhiNGQyOTI3NjJjZjkzMTBlZTMxNDBhYWNkOGQxNzM3Zjg4NTg5MjI0NGQyOWY0MCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L751-L752",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L760-L761",
           "version": "repo-lines-v1:sha256:6363306e50eaf1a38e2be44afd58435ed8efa6801447726e43d1c541945468ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjU4OWJkZTEyOTgzYjAwYjJjNDQ1YmI1OGNiNTJkMjYwMzQ1ZDEyNzRkMmM0ZjY4ZmVlZTY4YTVhNGM3YjE0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODI1ZTI5ZjczOWJmNjIzMzdlMDRmNzkzZjE3MTg5MTg1YzE3M2E1NGNkZDNhMmZiYWZiN2YwZTYyNjczNmFiOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTY5ZDhjMmRlMTVhZmVmZTA0MzRjYjExMTVjZTgzYjU0ZjkwNzdlN2E5ZDgyNGNjYjlmMTRlYTM3MGI4ZmEzMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDllOTYwNWZmMDEwNmQxMjlmYmI5ZDY2MjU3MmU5MTkzYzY0NGYxMWM0NmMyZmFlNmEzNTIxNzE1ZjI2ZWQ5MyJ9"
         }
       ]
@@ -48,7 +48,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:17cde21e115832b3e8869e9ec06236a5063ca8c0c1f8f3cb446dcedb379f1c88"
+          "version": "repo-file-v1:sha256:562b8db4cb0a0c18b34e9197b53ede3ff6fdf54ece2170272fa498f2569f3fbb"
         },
         {
           "resource": "repo://resources/factory-presets/Dual%20Orange%20Merge.t3kpreset",
@@ -65,19 +65,19 @@
       "statement": "The Rack Delay mode wave appends rackDelayMode (int 0..8, append-only save contract; the display-only Crunch-to-Grit rename leaves index 8 and the kCrunch identifier unchanged) and rackDelayPingPong (0/1) to the five persistence carriers with jlimit clamps on every load path and 0 defaults everywhere: ChainBlock.h:1238/1245/:1257, ProcessorState.cpp:469-470/:1053-1054, ProcessorChain.cpp:2018/:2421/:2910/:3569/:3595/:4395-4406, ChainState.cpp:390-392.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1532-L1551",
+          "resource": "repo://plugin/include/ChainBlock.h#L1574-L1593",
           "version": "repo-lines-v1:sha256:2b89f8472658b94d38c0bd22921fe4a8e902b6c7cb2f3748d83819559c291355:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkYjVlY2E0OGY2NGU1M2RiMGMwOTU1MDhhNmM3MzFlMWNhYWU4YmY5ZWFkMzRhN2RkODU2YmI2ODQxNGM5ZmMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIxNmVkZDlhMjJlMjQ5OWVkZWM5ZGY1MmFlOTlmNTc3ZjRkNDIyZDczYjhlYmFkZTZmMWU5OTUxZTBlZTZhNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjEzOGRlMzExZWY5Y2UwYTczZGY3OWVhMTZiYTUwYjRjN2ZlZWRhNTAxMGI5NDhjNzRhZjA1MDc0YjA2N2JjNzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImViMjY1ODE3MjY0MGRlYThlZTcwNzJmZmIxMTJkZmM0ZDJjNzEwM2JmMjg1MWU3ZDc0MzNjMWE4ZjJiYWI5NjMifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4757-L4768",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4820-L4831",
           "version": "repo-lines-v1:sha256:e9d9f53b84483cb351f23bdf0790039305b96f76eb7eae74503e6a3ce7b89aa6:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdhY2UzNWM4YTE2NDE4YzAxYmJjOTIwYzhkYzFhNWYzNjg3MDg1YzAzOGQwYjgyNjcxY2IwMzI4M2E5M2E3ZWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZDcxOGIwZGM3YjUyYmYyYThlY2NlMWJiYjY4NWY4MjA4ZGZkMTM2ZmNhZmJkNWQ5ZWQ4MjQ2NDcwMWQ4MGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImEwMmVhMzM5MWI0ZTk2Zjg1MTk3ZTU3MjJmZDM1OGU3YTY2ODA1YzM4Y2E5ZDc3NGJhMmI1OTFkMzg3MTgwYWQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3ZTk2OTM3NGFhMDY4YWQ4YTdkNmJkYmRmNTI0MGJlMTgxMGU1ZTU4ZTY2YmQ5NmI5ZjJiYTgxZGRmMWEzNTYifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1154-L1155",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1174-L1175",
           "version": "repo-lines-v1:sha256:7db9b28420d9cc4f66a6d424d9923f9cba6a77ecf934e4fbdd19eafdbda65e5b:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWRiYzdiYWZmY2Q0YjA5MmZmODg2NmVkNzhjNDIxOWMwMzdjNDQ0ODU2OTRkNWU3NzY4MzFiMWJlYTBmMmFhZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjk3MTFjZDMwYzQ5NTNlZTQ0YzFkODU3MmJhNDIzNjhhNDRiMTVmNjljODBlNDJmMjI5YjUzZDQ0N2VhMzUxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGY4OGYxM2NkMjk1NjdhZDIwNjRlOWZlOWJhZDcyMmVlMzNhZTVkNTJjNmNlOTcxOTk4MDZmNmUyZDg5MjQxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDYzZDBiNjJhZDY4YTdiZDZmMjllMGM3ODRmYzg0MjVkZDUwODYwZDIwYTljMzE4OTg3ODRhNDUxMjkxODQ4ZCJ9"
         },
         {
-          "resource": "repo://plugin/ui/model/ChainState.cpp#L443-L445",
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L453-L455",
           "version": "repo-lines-v1:sha256:3d1b1e2dc2d5fd75f73308b23c6a902858723afd75a8c88e8541e365cd3f7344:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTQ2NmQ4MDgwYjYwMTdjZTExNTNkZTlhOTkwNjQzMzZiMDg5ZDUwNDEwNzMxZDIyYzYwNjg3NTVlMjA4MzFjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzA3YzcyYmUxODliNDlkMTAwNWM5OGVjOWU2NzYzOTgwYjk4OTg5M2IwYzJlNDkwYWM1Y2RhYmQ3NGI4MDExZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDI5N2I5MjhhMjc0ZWVhZWFmMmIxMjY0YzhiN2NlNTkxYjYyOGU2MjEyMjQ1NWU1ZGEyZjUzNjVlYzNlZjFhMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDhhZWFkODllMjNmMTY5MzRiMDcyMTIzMzhjODllMmUwMTIyMWM4OTNiZjBmM2MxMzQ4ODRhZTg4MTAyZDg5OCJ9"
         }
       ]
@@ -87,7 +87,7 @@
       "statement": "Rack Delay per-mode entry fidelity seeds (vintage for Standard/Tape/BBD/Grit, hi-fi for Smooth/Drift/Doubler/FET/Opto) fire only on live mode-change edges via the lastMode_ latch; the restore funnel RackDelay::setParamsFromState pre-syncs lastMode_ before setParams so saved-state loads never fire an entry preset, and the ProcessorChain rackDelayMode setter mirrors fidelity fields only on live into-mode transitions.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4767-L4768",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4830-L4831",
           "version": "repo-lines-v1:sha256:bcbc96977b73334a21fa597fc0a607257996ef7ed67d8e4d01a5d1129887e082:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTk4ZTYxNzI5ZjlkYzkxNTVhN2JlY2MwMjYxODg0OGJjYjk1MTBjOWY4OTk1M2M1YmU1ZWFkODRjZGE3MDNhMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTdkNzE4YjBkYzdiNTJiZjJhOGVjY2UxYmJiNjg1ZjgyMDhkZmQxMzZmY2FmYmQ1ZDllZDgyNDY0NzAxZDgwYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmNjNzNhNDAzMGIyMDI3M2M1MWZmZTlkMjdhMzhmMjUzZmQ0NWQwNzk0NTZlZDE5ZmJjZGRmOThkNWY3ZGUwYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDdlOTY5Mzc0YWEwNjhhZDhhN2Q2YmRiZGY1MjQwYmUxODEwZTVlNThlNjZiZDk2YjlmMmJhODFkZGYxYTM1NiJ9"
         },
         {
@@ -105,7 +105,7 @@
       "statement": "Rack Delay per-mode level parity is wrapper-side: ChainBlock holds a smoothed rackDelayModeTrimGain driven by kRackDelayModeTrimDb over the clamped mode index, so engine renders stay digest-pinned while the chain trims per-mode level.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1596-L1611",
+          "resource": "repo://plugin/include/ChainBlock.h#L1638-L1653",
           "version": "repo-lines-v1:sha256:2d446d1fd54e214e089050693eddab6fa6463d4ec60c6c5c6593f2f45decca8d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5Yzg0NDJlNjEyZmI2Y2Q1MTFkMWM3OTY3OTc2NTJjYmRjZjAzZDJjMDBkYTIyMzE2MjY1MjRhNjNmOTU2MmQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhYWNhM2M4M2QyNjRiNzczNTkwNWE0ZWM0YjI4ODJlYTYzZDY5YTVmMjc4OTlmMTAzMDc0MGVhZmUwMGQ0ZGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM2YjU3ZDE5NGE4M2VmMjc3OGU3NGVhM2E4YzZiNGYyMDMyMDdjZWUyZTRlY2Q3NmQ5OWNiZjJhY2IyOGZmMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjY1ZWUzODZlY2E5N2MwYzA3YzcyMzJhOTQwNWQwMWMzNGExMTg3ZjNjMjM0NDUwNTdlMTkyZmY4NGNiYzE1ZjgifQ"
         }
       ]
@@ -115,23 +115,23 @@
       "statement": "TapeEcho adds two append-only save-contract params — tapeEchoMode (int 0..8, TapeEcho::kNumModes = 9) and tapeEchoPingPong (0/1) — riding all five carriers (ChainBlock fields + positional tapeEchoParams() append ending [..., width, detune, mode, pingPong] at ChainBlock.h:1081-1097, ProcessorState save/load :374/:377 and :958/:961, ProcessorChain row default :1960-1961 / copy / push / both whitelist lists / setters :4253 and :4299, ChainState parse :278-283), both defaulting to 0 when the key is missing and jlimit-clamped on every load path.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1087-L1103",
+          "resource": "repo://plugin/include/ChainBlock.h#L1098-L1114",
           "version": "repo-lines-v1:sha256:b0c8f87a873482f5dd7ea18578f4a0af85c23fa5172caceecfbc81971f1b266b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkwNGI5NzJhMGUyNDlmZGRjYWRmYWU3MDRiMzE3ZWI1MWQwOTc5YmVkNmNiMGY4NWUyMzgzZjMzMzQ3YTFiMTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRhODQ0MDEzMmRmNjFlY2QyYzg0NDM3OGRhNDg0ZGJhYTczZjNmZjU0ODczMjg1NzA4OGFmMTViNjc3YjIwZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkOGMyYTQyYmNlZjI2MTNmMTY3NTQ2OTNiM2YyYTM0Njk4YzgwYThkYzQzMDc5NzgwNzUxMTJlZTJiMTkyNGUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ2ZmNiMGZhYTVlYWNmZDQxODJkZGYxNmJiNjJlMjgyNjRkZDFhYzFmZjQwMWZmZDdjODI3MTRlMmVmNjY4YzIifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L1964-L1965",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L1980-L1981",
           "version": "repo-lines-v1:sha256:6cbb6397b9d2811cb56b5306dcc9719a302e67f9cfb9c082be62498389179098:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTc3ZjRlZWJiMTVhYTNlODZkYTFjMzIyMGM1MjgyNDFiYjA2ZDU4MDRkM2QzNGY4ODExNDNmOWQyZjBjOGIzNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGQwMDNjYTljZWIwZjgwZDBmYzIzMzRhOGRkMjAzMzA1OWRhYWJiZDk0NDgxMzBhNzc4ZWQ3ZWQyZjljZTgwOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOThjZWI5MGJkYzBjNTAyNWJkYjM2MGRkMmVkYTYyZTcxM2M3MjY3NDg3YWVlN2U1N2M2ZjFjZmU0NWNlMWRkZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDlmNTNiYTg1NWMxMjg0YjlkYzNjMTcxZTVmNzI2MTU3ZWZhNDViODQ0MDI4NDg2MzJlOGMxNDUwMDBlYmNkYiJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4317-L4367",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4360-L4410",
           "version": "repo-lines-v1:sha256:661f44f62fbce1f074f53e0a1c83a61358a67436f3c35f1e7cbc6d3a68edb486:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZjI4ZWZhM2VmMWJhMjAyM2ZhNTc5NGYyZGQyYzQyYzI4MDdlZGQxMTBhMTNiNDdjYjBhYzIzYTk4M2Y4NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiMDZmNGUxZmM5YmZhMWYzZWZiNTRiNTRlN2JkZWJkZjdmZWVlMTY1NmMwZTYwZjk5YzRmMDlmYzc0NDhmNmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyMTEzNzEyNmUzNjNlMzgxMzBlYzljNzQwMGUwNmRiYzljODYwZjYwZTlmZDJjOTE2NWExNjhmMWY0OTFlMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUyZDI2ZWQ1MWE3Y2FhODFhMGIwNTRjYWExYzY4MzE1NmQzOWM2MjEyMzE3ZDZiNTM1MTdjYzRjNzcyNjkyNDYifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L374-L377",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L375-L378",
           "version": "repo-lines-v1:sha256:07e961861dd5096cb5254c09a358775521345c7a7e086cac0514be918bab3345:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDYxODYwYTlhOWRlYmE0NDhiZDQxOWFmYTkxOWZmNGI2MDVkNTE5OTI5YmQ5NWUyMTk1YTk5YzIxZDJhZjk0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjdmZDhiMjA1MzNlZmJlOWQ2MzBlZWNkMzVkMWU3ODY1NTJiMWQ2YzIxZmJiYzFkNGJkYjBjZWU3OGNjYWJjNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjI3ZmIwMjc4NGMyN2I0MTExYzI0MzM4MmRhNzU2YzY5ZmU0ZTg3NmRlODUzNzIwNzRhMzNkOTk4YjdjYzRiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWJkZDliNGMyNTdkYWY5ODBlMjRiZWFmYzMzZjQ2NzNiNjM2ODAwNzdkNjM4MGRjNDQ1MzYyOTBmMTE2Njk0NCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L974-L977",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L986-L989",
           "version": "repo-lines-v1:sha256:ef72bf0a0efb6cbc2addaed574c572da8df90bdf76f035d971c93d0272c95cc2:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDJiNDRiZWYyOWI0ZGJhYzMzYmFhZDU4NzBmNWQ4ZDM2OGQ3MjI5MmM4YTFhODY3ODhhYjZjOWQ0MzM2ZTBlOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEwZDZhMjYxN2IxYzExNWU4ODc0ZDFjNDlhYWVmOTIwN2M2N2I5ZWViNGY1ZTdmOGVhZjQ0NjY5ZjI3MmFlMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTg4YzFiZTM0MjI0NDQ4ZDZkMDZjMTRmMGJiOTQ3NzQ4N2UyZTk5MGUxMzVhMGFiOGE1NGEyZmZmNDZlOTExMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODk4NWNiOWRkZDBjODVkMjVlYmQ2N2Q2YjUwN2JmOGQwNWQyZGFmNGNhNGIyOWE0YjIxNDkzNzg1MjQ2MTJkYiJ9"
         },
         {
@@ -149,7 +149,7 @@
           "version": "repo-lines-v1:sha256:83957bd41bcf7c3240117f094c3aa752952d16d8fd7f8f9236136fe4055c9969:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDAwMDYzNjY1ZDczYzI3ZjQ1NTQ0ZTk4ODQxNjYyY2ZhODZkYTUxNGRiODhmM2Q4NjQ1MzMxZDZkZjliNmJkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmUzNjU5MmY3ZjRlYWNiMjA4MDdjNjUwZTM0MjE5MmM5YjlmNzIyZmU0MmJmODEwNmI2NDU3NTk2MjdkMDlkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk0ODRjNzQ4OTNkNmRhZWZjMTUyNjliM2RiOGQwYTg0NmQzMTFmMTlhZTdhNDdkMzg0YTlmZjUyNGZmZWM1ZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTBlZWUyZDg2MTRkZTAwYTQ5YTc1ZWNiZDY2MjhmNjEyZGNmZTkyZGEzMTUwYWY1MTVkNmRkYTE1MzIzMDI5OCJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L1398-L1398",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1418-L1418",
           "version": "repo-lines-v1:sha256:3b9852185526bb16626595c0ed94974bca55712d0f8246e7b97f3373c01b6d46:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I5ODUyMTg1NTI2YmIxNjYyNjU5NWMwZWQ5NDk3NGJjYTU1NzEyZDBmODI0NmU3Yjk3ZjMzNzNjMDFiNmQ0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2I5ODUyMTg1NTI2YmIxNjYyNjU5NWMwZWQ5NDk3NGJjYTU1NzEyZDBmODI0NmU3Yjk3ZjMzNzNjMDFiNmQ0NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzA0ZWZiMmU4NTY0MGJmNDgwMjcwYmM5ODQ2OTQxOTkyM2ZjMDc0Njg4NjljNTc4ZGQ3OTBmZTNjNWNhYjMzZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTY2NWYxYzllNGQ4MjUzNTk2MDE0MjFhNjBmNGM4ZDEwY2Y5MTI2NjM4N2UzNTlhYzZhMmRjZmUzODliZjk2ZCJ9"
         },
         {
@@ -167,11 +167,11 @@
       "statement": "The ProcessorChain tapeEchoMode setter clamps the incoming int and mirrors the mode's entry-seed fields onto the block fields ONLY on a live intoMode transition, while the tapeEchoPingPong setter is a plain (value >= 0.5) ? 1 : 0 clamp with no seed mirror — PP is an independent toggle with no latch.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4317-L4327",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4360-L4370",
           "version": "repo-lines-v1:sha256:124b63ac88b6e77410ed15d36b2fc5e1f2d63e547641e0235457a38635a2a41d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZiZjI4ZWZhM2VmMWJhMjAyM2ZhNTc5NGYyZGQyYzQyYzI4MDdlZGQxMTBhMTNiNDdjYjBhYzIzYTk4M2Y4NTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU4YTI4OTdlZjBlNWJiMGZhZGE0NzNjMjk1ZWJlY2ExYTk4MDIwNDI1NGNhZGYzOTQ5ZmVmZDg5ZjVhMDJlODciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjMyMTEzNzEyNmUzNjNlMzgxMzBlYzljNzQwMGUwNmRiYzljODYwZjYwZTlmZDJjOTE2NWExNjhmMWY0OTFlMTQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjVlYThjNTk0ZTI0MmVmOTcyYjhlZWQ1YWMyODZmYWNlZjllNDdiZGE1Njc5ODAyOGYyYzY1ZTFlMjRiYzE1MzgifQ"
         },
         {
-          "resource": "repo://plugin/src/ProcessorChain.cpp#L4363-L4367",
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L4406-L4410",
           "version": "repo-lines-v1:sha256:ce946e6a7102154cd0ecc86f55ef9b0da72c2abab2338cdcc5ded534400021cb:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjcyMGE0MDc3ZThiNWYwMzFjNTk3YWE5ZTkwMTMxMDEwOTkwNzFiOGMyNmE1NzRiNWFjYWI5ZDE0YzYwY2E3MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGIwNmY0ZTFmYzliZmExZjNlZmI1NGI1NGU3YmRlYmRmN2ZlZWUxNjU2YzBlNjBmOTljNGYwOWZjNzQ0OGY2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTY2NjUwMjJiOGNjODU5NGVkOGE4NGY5NDZjMWFkODUyODg2ZTU0NjU0NDhkZjQ0MzRkOGI0YTY1NTQ0NmMyMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTJkMjZlZDUxYTdjYWE4MWEwYjA1NGNhYTFjNjgzMTU2ZDM5YzYyMTIzMTdkNmI1MzUxN2NjNGM3NzI2OTI0NiJ9"
         }
       ]
@@ -181,11 +181,11 @@
       "statement": "TapeEcho per-mode level parity lives wrapper-side: tapeEchoModeTrimGain (smoothed, kTapeEchoTrimTauSec = 0.05) is driven by kTapeEchoModeTrimDb under the surgical law (every entry exactly 0 or ≤ −3 dB; the shipped table trims only Chrome at −4.0 dB) and applied post-engine/pre-mix in Processor.cpp with snap-on-prepare, keeping engine renders digest-pinned — Standard's golden digest 0x528B23C4 and PP-off bit-identity are both test-pinned.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1631-L1680",
+          "resource": "repo://plugin/include/ChainBlock.h#L1673-L1722",
           "version": "repo-lines-v1:sha256:29c08c8519e9ce4288477d447a54e1aa760f245ff9fda508814b513ef10efd7a:eyJzZWxlY3RlZExpbmVDb3VudCI6NTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVhYjQ5NGM2NmZkYjZmZGU4MGQyYTQ3Mjg1MWRlZTgxNmYwOTVlZDFmMmUzYTFjYzAwMWZmZjQwNjNmYzY2ODEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAwY2I5YjE2MjBiZDkwNGIxNDg4YmE2YjE4OTAxYTA0Mjk3ZTcwYjUzODI1NzE0NzIzZjI2MGJmYjUwMzgxYzUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg1MmY4ZWFkZThjYjE4MWQ0NWQwYTZmODlhZjU0Yzg4YWFkYTkwNzY1ZGRiOTFiYzMwNGFlMDk5OWQ0Y2I2ZTMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjMDhjYjdiODU0OTI2NGYxNWIyNGMyM2EzOTJiOTQ2YjM0ODM1ZTMyMDg1NGUwYWM1YTA1MzNjNTZjOWMzNmQifQ"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1925-L1926",
+          "resource": "repo://plugin/src/Processor.cpp#L1927-L1928",
           "version": "repo-lines-v1:sha256:90d2ba327da96ff3d431c9c522eb24150a27f4babba6b0d685c02400e03cb944:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTgxNDFhZjhiODcxMTJkOTNlODY1MDYzMzYzNTdmZDZiYmM1MzhlNjM4OWExNmI3NGViN2U4NDk5Mzg3MjYzYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYjMwZGIwMzAzMDk4NDY4ZmY3ZGRiYjYwODgzNmY2MGM2YjBlMzAyOWNkZjc2MGFlYzRkNjIwYjc3YTg1MGE5ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGNlYTE0MTY0M2U1MjZjNGRkYzc3YzY5NzZhMjQyNGIxNmJlMTM2ZDRmNjkyMTRiOThlY2VmM2ViOTgyNjY5YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjZhZDAyNzk2MWEwODFiZWE2OGMxZGNmNmNiNjY1N2FjNjdmODM5OWExYzc3Nzk0MTQ2ZWIxNWQ5YThhNWFlYyJ9"
         },
         {
@@ -208,7 +208,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "version": "repo-file-v1:sha256:3305ed21b279c063aede236ed1995f77a25b9542ffbcf722496912635267c7c1"
         }
       ]
     },
@@ -217,27 +217,27 @@
       "statement": "Both ping-pong strip toggles (tapeEchoPingPong, rackDelayPingPong) were removed from the effect-strip UI on 2026-12-13 (commit e88b6ab0, product call pending character tuning), while both parameters REMAIN full persistence carriers — ChainBlock fields, positional packers, ProcessorState save/load with jlimit, ProcessorChain whitelists + setters, ChainState parse, preset capture keys (NodeView.cpp:4215) and factory seeds (:4357, :4511) all unchanged, defaults 0 everywhere — so both stay settable via saved states and HostState; the PP engine laws and test gates remain intact underneath for the re-enable decision.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L1088-L1088",
+          "resource": "repo://plugin/include/ChainBlock.h#L1099-L1099",
           "version": "repo-lines-v1:sha256:48918ea86ca7bd431d7a05ccaf6314232c9b7c373b06f0c474712b4a9ff1d9da:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5MThlYTg2Y2E3YmQ0MzFkN2EwNWNjYWY2MzE0MjMyYzliN2MzNzNiMDZmMGM0NzQ3MTJiNGE5ZmYxZDlkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzZlYWMzOGM1MjExZjAyYTQ5NjY0YjRmZjM4ZGJiNTIxOTljODgxZWY4ZTJlNWRmNjA0OTUwYjI1NGE0MWIzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2NjMjQwY2E1ZTM2NWU5NmZlMWFhNjVlMmQxZWEwYTNlYzI4NWIyZmY5OTU0ODM5Y2ZhNzAzZmZhMGQ2N2EwNyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2269-L2269",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2357-L2357",
           "version": "repo-lines-v1:sha256:9e956981dc0bcdb828e1e47d63e4ab84c7e6d8a95ad63d71bfe6799b7cb07e10:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWU5NTY5ODFkYzBiY2RiODI4ZTFlNDdkNjNlNGFiODRjN2U2ZDhhOTVhZDYzZDcxYmZlNjc5OWI3Y2IwN2UxMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGFlZDlmMDFmNTVlY2YwODFjOTAxMGFjZGM3NGY2Mzk4MTJmN2Q3NTgwZmQ0MGFjN2JiNDhkNzMxOTUyNjhmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMDE0ZjEzMDFhZjFmMDE5Y2U2MTEyYzBiYWNiNGNjYzZkM2JmZDkyMjNjNzMxYmM2MjIwODJhZDg4ODkzYjRlYSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2342-L2342",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2430-L2430",
           "version": "repo-lines-v1:sha256:de3a02fb751596529d864771671a86b3703f55d66496a5b62c6922d98cb560e6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGUzYTAyZmI3NTE1OTY1MjlkODY0NzcxNjcxYTg2YjM3MDNmNTVkNjY0OTZhNWI2MmM2OTIyZDk4Y2I1NjBlNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTBiMzNkNmUwNWJlY2NhYjYxMTAxOGQyNzVlY2VjZDViZDVkNGMzYjgwMjExZWVmNGE0NmM2YjI5MzkzNzg2NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWI5N2JmZTFkZjg5OTI3N2YxMWQxYzk0MjAxMTgyNmIwNTFmZjE5YzJmYjQzN2QwMGJkODVhMGRlYTk1YWFlNCJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5048-L5048",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5229-L5229",
           "version": "repo-lines-v1:sha256:0da27d1b26b64d214c92ba5bf1d92e0f4b57d62a97d2d310edc3c9e339b6c2d2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRhMjdkMWIyNmI2NGQyMTRjOTJiYTViZjFkOTJlMGY0YjU3ZDYyYTk3ZDJkMzEwZWRjM2M5ZTMzOWI2YzJkMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGI1NjFmZjE0YjQzYWJmMTBkYTlhY2NkZWZlNTQ0MmFmZGMxNzQ3YWVkNTNhYmQ2MGE4NTk1MDg5ZjIyN2YwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjEwY2Q1MDliNWU1NTRjYWM3NTNkNzkwMWNkMDJmYmIwNGUzYjZkMDAzNzRhYmVjNDI4ZWM3YTllZWM5NzJhMyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5277-L5277",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5459-L5459",
           "version": "repo-lines-v1:sha256:8f31d16b8912a9537a6e44677c5bb5934170d7ec7c634b7a11f022ffd6dc4a2d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGYzMWQxNmI4OTEyYTk1MzdhNmU0NDY3N2M1YmI1OTM0MTcwZDdlYzdjNjM0YjdhMTFmMDIyZmZkNmRjNGEyZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWUxMTBmMmNjYmI2YWQ4N2ZjOThkMzAzOWM5NGE4ODFmODlmYWY4MzE0MDVkNTAwZTY0NDljOTU3OTcwMDU5NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTI5MmQ3Y2I3MzJmNTliNTYxYmUzNGIyOWU1ZDIwNWY0MGRhNWE2ZDAwYmY2OTFhNWQ2ZGM0ZjU1YjUxMzU1MyJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5885-L5885",
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L6102-L6102",
           "version": "repo-lines-v1:sha256:10849d75adec9965407e6965564c16df093e0718ae303cde80a08aad076827e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMTA4NDlkNzVhZGVjOTk2NTQwN2U2OTY1NTY0YzE2ZGYwOTNlMDcxOGFlMzAzY2RlODBhMDhhYWQwNzY4MjdlNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWNmYzkzMWZhOWNiOGEzNDVkMzM3ZTU2OWRhZGIzMDgxODk1MmY5YmFkNmJmNzBlYzdlOTBiNGI5YWYxZjY3NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMGQwOTM4NmRiZTNmMjI1ZGZjNTA1NGVlMGQyNjQxZmY1N2VhOTcwZDliNDUxMGI3OTlhYjZmMTJlYjU2MjM0MyJ9"
         }
       ]
@@ -248,25 +248,25 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:6b85b7b6c7f18809a6b8e6fd6e4547006156573a1b888cef0067e5711e7f297d"
+          "version": "repo-file-v1:sha256:0c80a2f48ed266ca4e7a6223c6cd31649e3f06a78ce8e882841f08df3a6d9ed4"
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:2a3ce9a3270d33bc6d956a64d54ed136aec2aecf7f7fc7c0ce38b4390920c574"
+          "version": "repo-file-v1:sha256:3fc25428e085309da0a438b0e646418f8289e6ace2c965570e30165b9da7171d"
         },
         {
           "resource": "repo://plugin/src/ProcessorState.cpp",
-          "version": "repo-file-v1:sha256:17cde21e115832b3e8869e9ec06236a5063ca8c0c1f8f3cb446dcedb379f1c88"
+          "version": "repo-file-v1:sha256:562b8db4cb0a0c18b34e9197b53ede3ff6fdf54ece2170272fa498f2569f3fbb"
         }
       ]
     },
     {
       "id": "claim_19b6cff62ffa4317909a914fb6b02db2",
-      "statement": "Amp Tremolo joins the per-kind preset layer with the full wave: presetCapture (NodeView.cpp — anchors move with kind additions) captures the same 4 keys in order with ampTremoloStyle FIRST in real units (rate REAL Hz, gain REAL dB); mix/In/Out are never captured. The factory table branch (presetFactoryTable ~:5316) ships kAmpTremPresets (:5330-5334): Default (0 Optical/4.0 Hz/0.50/0 dB — the engine-default reference law; renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged), Slow Chop (0/1.5/0.70/0), Bias Grind (1/5.0/0.85/+3), Harmonic Pulse (2/8.0/0.60/0), Clean Trem (0/4.0/0.30/−6) — every row carries ALL 4 params with style first (zero-seed law), real-unit values inside the engine clamps, product-language SHORT names (the ocean rule). The preset-bar reveal rides the second chain's list (which now includes phaser and rackDelay — locate by symbol). User presets land in ampTremoloPresets.json via t3k::presets::Store automatically. The law test FactoryPresetSeedsApplyAndRender (test/src/amptremolo_tests.cpp:379; the in-test assertion at :377 reads 'Default row must equal the engine defaults at style 0') duplicates the table rows verbatim and applies through real setBlockParam, asserts finite+audible+pairwise distinct (0.10 nrmsd).",
+      "statement": "Amp Tremolo joins the per-kind preset layer with the full wave: presetCapture (NodeView.cpp — anchors move with kind additions) captures the same 4 keys in order with ampTremoloStyle FIRST in real units (rate REAL Hz, gain REAL dB); mix/In/Out are never captured. The factory table branch (presetFactoryTable — branch at NodeView.cpp:5616) ships kAmpTremPresets (:5630-5636): Default (0 Optical/4.0 Hz/0.50/0 dB — the engine-default reference law; renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged), Slow Chop (0/1.5/0.70/0), Bias Grind (1/5.0/0.85/+3), Harmonic Pulse (2/8.0/0.60/0), Clean Trem (0/4.0/0.30/−6) — every row carries ALL 4 params with style first (zero-seed law), real-unit values inside the engine clamps, product-language SHORT names (the ocean rule). The preset-bar reveal rides the second chain's list (which now includes phaser and rackDelay — locate by symbol). User presets land in ampTremoloPresets.json via t3k::presets::Store automatically. The law test FactoryPresetSeedsApplyAndRender (test/src/amptremolo_tests.cpp:379; the in-test assertion at :377 reads 'Default row must equal the engine defaults at style 0') duplicates the table rows verbatim and applies through real setBlockParam, asserts finite+audible+pairwise distinct (0.10 nrmsd).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5616-L5636",
+          "version": "repo-lines-v1:sha256:29c918d8f97fa8848564f2aaaa8e44b1e25b519d245c19a913ac6ced20faad94:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZhNGZkMWY4MGExY2NiYzViOTM1MWVkMWQ3Mjc0YzBjNmY5MjZiNzg0MmU5NDUyNWMzMmFjYjliNWVhNzM0MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFkOWUxMjU0NjQyNTU3NmQzZGVhZThjOWI5ZGJmMTI4ZDVkNmRkYWY1ZDdmZTg1NzkzNDkyN2RlZmZhM2I5ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlN2JkMjlhM2VhYzFmNGQ4Nzk0MjNjMTYzZTUxZmU0NzNhM2YwNjAwMWU0MThmMzcwZWQyMjJkMTFmN2IyOWMifQ"
         },
         {
           "resource": "repo://test/src/amptremolo_tests.cpp#L377-L453",
@@ -276,29 +276,29 @@
     },
     {
       "id": "claim_a401440fb6c0445eb1fbdee245a2c69d",
-      "statement": "The preset-bar reveal law: refreshModeLine (NodeView.cpp) runs TWO if-chains over the kind; the second chain's list reveals the preset bar, and the four preset buttons are hidden by default (no-leak rule). The list as shipped (2026-12-15, anchors move with kind additions — locate by symbol): retroreverb, studioreverb, rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod, vibrato, phaser, rackDelay (phaser + rackDelay joined in the Default-row wave) and autowah (joined with the kind itself). Historical squash law: a kind-branch reveal in the first chain was re-hidden by the second chain's final else; the fix removes that hide, and new kinds join the second-chain list or get their own reveal branch (tapeEcho). Sibling repairs shipped in the ampTremolo wave (2026-12-15): juneChorus/bbdChorus/bbdDelay preset bars restored with layoutStripKnobs shifts (header-slot block); tapeEcho keeps its PP toggle REMOVED (e88b6ab0) but its five routing toggles wrapped to header row 2 per user product decision; the autowah wave added a SIXTH shift-list entry — the direction CycleToggle shifts the bar right by its own preferredWidth() + 6 (the one content-sized entry among fixed 44-px slots), the autowah6 overlap fix. NINE UiTestbed pins (SelfTests.cpp, anchors move with pin additions — locate by test name): oceanReverb, ampTremolo, juneChorus, bbdChorus, vibrato (no clearance assertion), phaser, tapeEcho, bbdDelay, autowah AutoWahStripShowsPresetBar — all proven to FAIL pre-fix; the autowah strip ALSO carries the direction CycleToggle pinned by a second selftest (help/a11y/identity writes + the cycle-vs-Presets overlap intersection regression). Verification standard: real-app UiTestbed --capture; TileShot strip PNGs do not paint preset buttons for any kind.",
+      "statement": "The preset-bar reveal law: refreshModeLine (NodeView.cpp) runs TWO if-chains over the kind; the second chain's list reveals the preset bar, and the four preset buttons are hidden by default (no-leak rule). The list as shipped (anchors move with kind additions — locate by symbol): retroreverb, studioreverb, rackreverb, studioChorus, springReverb, oceanReverb, ampTremolo, uniMod, vibrato, phaser, rackDelay, autowah; kinds with their own first-chain branch (tapeEcho, and c1Chorus since 2026-12-17) reveal the bar themselves. Historical squash law: a kind-branch reveal in the first chain was re-hidden by the second chain's final else; the fix removes that hide, and new kinds join the second-chain list or get their own reveal branch. Sibling repairs shipped in the ampTremolo wave (2026-12-15): juneChorus/bbdChorus/bbdDelay preset bars restored with layoutStripKnobs shifts (header-slot block); tapeEcho keeps its PP toggle REMOVED (e88b6ab0) but its five routing toggles wrapped to header row 2 per user product decision; the autowah wave added a SIXTH shift-list entry — the direction CycleToggle shifts the bar right by its own preferredWidth() + 6 (the one content-sized entry among fixed 44-px slots). TEN UiTestbed pins (SelfTests.cpp, anchors move with pin additions — locate by test name): oceanReverb, ampTremolo, juneChorus, bbdChorus, vibrato (no clearance assertion), phaser, tapeEcho, bbdDelay, autowah AutoWahStripShowsPresetBar, and c1Chorus C1ChorusStripShowsPresetBar (:6085 — reveal + Spread-toggle clearance, added 2026-12-17) — all proven to FAIL pre-fix; the autowah strip ALSO carries the direction CycleToggle pinned by a second selftest. Verification standard: real-app UiTestbed --capture; TileShot strip PNGs do not paint preset buttons for any kind.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/testbed/SelfTests.cpp",
-          "version": "repo-file-v1:sha256:f66f31b35d3e47a94e30542e00cb344be88916bef1ae802f834b4a0e09a212bd"
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6085-L6121",
+          "version": "repo-lines-v1:sha256:143fcc91f9fb86ab82a8b8749b8129307e3ab5884cb306f2ed0c5f8dcc386309:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MDU2NWU3MTlhY2Q4ZGFhY2JlNjE0MmM1NGEzYThhNTI2ZDQ4MmZkNWVlMTkzNTI4Nzc3MWI1ZjRlMTU4OWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5YTI1NGJkMWM1ZjFhZmE5NTdjZGU4MWUwYzlkNTJkZGRlZWEwMDVkYTgzOGEzZDJkMWUwNDY1Nzc0MWNmNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMmM1OGMwYjE1MDE2OTAzNDE1NmQwMjA4YzEwZTkxNWJjYTgzNzc2ZTRjNjVjY2QzMDNiNWJmM2NlZWE5NDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyZTYyNmZjMDEzOWViNGVlZDdkMDljNjQ3ZjNiY2ZjOThkZGM3MmI3OGNlOGNhNDc3NWJkMmY3ZjdjN2NmNTEifQ"
         },
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2130-L2180",
+          "version": "repo-lines-v1:sha256:831914eab6cdc14d1825826ba14f4f564ff10a7e2ee90a1552d3f455cfe38f13:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4ZGNlM2Y0MGMxNWYzZDhhNmI4MTdlMzViYTRiMGI5MDJiNDU5MmQ4MWI4ZGU4M2NhMGM5ZmJlMjM2Y2ZiYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYTUzM2I1YjFhZmVlYTE2N2EzY2FlMjI0ODNlNDNlNDgyMWVjMTQ1N2Q4MTQ2ODJkYzYzYWVjNmEzMDQxYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkM2JjYmRhNjk2YjQ4YzE5NTFhYWY2ZmI5MWU0MjNhM2Y1ODNkM2YxOWFkYWRjOGQwMjYzODFkMmE5NmEwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNmRlMGEzMjAxNWZkY2JjNGI4MTczZGE4ZDYyMmUwOGI0NzAxNTIxZGFhMmI5ZmYzMDFjMGRhYjViOTA2NGYifQ"
         },
         {
-          "resource": "repo://test/src/autowah_tests.cpp",
-          "version": "repo-file-v1:sha256:5fd28c5953c76b514131db3d4b30ae44d94cde0d8af75dedd41b35cd33a16548"
+          "resource": "repo://test/src/autowah_tests.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:280046a30edf34b95da5770e9998c516c6ad91f0ee917402b13f8f8ea83a2fdd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmOTE0NGEzZDNhZjdjMTAxNWNjY2I5MjZiMzQ2MWM0YmVjMWE2ZTQwNDk0NjhjMDlmMDdiNmRjNjAyMGI3NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViOGUyYjRjODgwMjdjMjBmNmUzOTZkZmRmZjFhNzNmZjAyZjM5YTExNDc5YWJiNWIxMWVkOThjNjRmOTRmNDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllZjMwYzcyMGQ1NDczZGE3MWFjZDFjZDA5M2U4MDYzNmFlODJlZTI4MzA0ODc5YTY3NWYzYWVhYzJmZGJiMTcifQ"
         }
       ]
     },
     {
       "id": "claim_60354be2ae9e4ce6ae1b251a17ca27c7",
-      "statement": "UniMod joins the per-kind preset layer with its 2026-12-15 mode wave (June pattern, mode key first): the factory table branch (presetFactoryTable — anchors move with kind additions) ships kUniModPresets — Default (mode 0 at engine defaults, the bit-identical reference law; renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged), Swirl (mode 2: swirl 0.60 over the 0.45 bias floor), Ensemble (mode 3: spread 0.70/width 0.75), Throb (mode 5: feedback 0.30), Grit (mode 6: feedback 0.70 over the 0.35 floor) — every row carrying ALL 12 uniMod params with uniModMode FIRST (zero-seed law); Deep/Dark ship no dedicated row (character-dial universality). presetCapture mirrors the order (mode first, SpeedDiv2/Big last). The preset-bar reveal rides the second chain's list; the mode selection moved to the family menu with /2+Fat keeping the header slot. User presets land in uniModPresets.json via t3k::presets::Store; openPresetMenu no longer early-returns for uniMod. Law tests: the UniModModeWave suite (test/src/uni_mod_tests.cpp — FactoryPresetRowsRender :2406, PresetRowsSurviveStateRoundTrip :2496) duplicates the rows verbatim, applies them through real setBlockParam at 100% wet mix (pairwise 0.21-0.50 vs the 0.10 gate; at the default 50% mix the chain nrmsd collapses to 0.016-0.041), plus a capture→store→load round-trip.",
+      "statement": "UniMod joins the per-kind preset layer with its 2026-12-15 mode wave (June pattern, mode key first): the factory table branch (presetFactoryTable — anchors move with kind additions) ships kUniModPresets — Default (mode 0 at engine defaults, the bit-identical reference law; renamed from 'Factory' per the 2026-12-15 Default-row law, values unchanged), Swirl (mode 2: swirl 0.60 over the 0.45 bias floor), Ensemble (mode 3: spread 0.70/width 0.75), Throb (mode 5: feedback 0.30), Grit (mode 6: feedback 0.70 over the 0.35 floor) — every row carrying ALL 12 uniMod params with uniModMode FIRST (zero-seed law); Deep/Dark ship no dedicated row (character-dial universality). presetCapture mirrors the order (mode first, SpeedDiv2/Big last). The preset-bar reveal rides the second chain's list; the mode selection moved to the family menu with /2+Fat keeping the header slot. User presets land in uniModPresets.json via t3k::presets::Store; openPresetMenu no longer early-returns for uniMod. Law tests: the UniModModeWave suite (test/src/uni_mod_tests.cpp — FactoryPresetRowsRender :2406, PresetRowsSurviveStateRoundTrip :2489) duplicates the rows verbatim, applies them through real setBlockParam at 100% wet mix (pairwise 0.21-0.50 vs the 0.10 gate; at the default 50% mix the chain nrmsd collapses to 0.016-0.041), plus a capture→store→load round-trip.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5756-L5764",
+          "version": "repo-lines-v1:sha256:6c6ce6451eb0612eb7f4ed466db0a7cca0e8120f65fba0cc7e520ae92b93faba:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYjIxMGE3YzNlNjE4ZDQ0OTQ1YzlhNDcyN2FmYTBmMWQ1ZWJjN2NlYzIxODM5ZWVhZmVlZTA2Nzk3ZTZkYTliOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiM2ViNjNlYzVkMGNjNjU1MTlmZTkxYTc2Mjc2YmVkYWZmYWIyMTVlZmQ4MGNlMDdjYjJmZmEyZWI0ODMyOTZkZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWZkMjgzNWRkMmVmODU2N2QyMTY5MzA2YjE1YTkyNzg2OTgwNDRjODQzODQwZGNhMTMxNmI0OTQ2MDYyMmFhMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODcyYWQ5NWFmNjdlMWM3ZDM0Mjk1YzZkZjcwMDU3ZmIzNGEyNzlmYmE0MDMwNGEwMmQyY2VlZWRmYTEyZWNkYyJ9"
         },
         {
           "resource": "repo://test/src/uni_mod_tests.cpp#L2406-L2520",
@@ -308,33 +308,115 @@
     },
     {
       "id": "claim_1d61f9e200a1431dba2472823217ae4e",
-      "statement": "The Default-row law (2026-12-15, user-ruled): every kind with a preset selector carries a FIRST factory row named 'Default' whose values byte-exactly equal the fresh-insert ChainBlock NSDMI — one click returns the block to its exact fresh state; applying presets never writes to the store. Verified inventory: 16/16 selector-carrying kinds Default-backed, zero naming exceptions (rackreverb, studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay, juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb, studioChorus, autowah). The autowah Default row carries the post-ruling fresh-insert face (autowahMode = 2 Quack, the 2026-12-15 audition ruling) — the row stayed byte-exact to the NSDMI when the default moved. Renames: 'Factory'→'Default' ×6 (rackDelay/ampTremolo/bbdDelay/juneChorus/uniMod/bbdChorus, values unchanged NSDMI re-verified), studioChorus 'Standard'→'Default', tapeEcho 'Fresh'→'Default' WITH value re-cut (wow 0.15→0.25, treble 0.6→0.5; measured Default-vs-Vintage 1.55224). Rows added: vibrato + phaser (Default + 6 characters, round-trips assert 7), autowah (Default + 5 characters, round-trip asserts 6, every row all 8 params with autowahMode FIRST + autowahDirection SECOND), oceanReverb (Default 11 keys + 6 curated), springReverb (Default 12 keys + 5), rackReverb (Default 18 keys + 5), studioreverb (single Default row, 13 keys via the srverbVoice0Mod*01() forwarders — repaired its dead no-op Presets button). Reachability repair: rackDelay joined the second-chain reveal + gained a 23-key capture branch (rackDelayMode + rackDelayVint leading). rackReverb vint ruling: Default row carries rackReverbVint=0.0, all 5 curated rows gained rackReverbVint=1.0. General law: every factory/apply key set must include the latch/re-seed keys. Test conventions: private verbatim copies (the table is file-static in NodeView.cpp, excluded from DspTests); Default row == packer defaults asserted in-test (amptremolo_tests.cpp:377); law-wave kinds exclude index 0 from pairwise character matrices with rationale. Known gaps (recorded, not created): no factory-table tests for rackreverb/studioreverb.",
+      "statement": "The Default-row law (2026-12-15, user-ruled): every kind with a preset selector carries a FIRST factory row named 'Default' whose values byte-exactly equal the fresh-insert ChainBlock NSDMI — one click returns the block to its exact fresh state; applying presets never writes to the store. Verified inventory: 17/17 selector-carrying kinds Default-backed, zero naming exceptions (rackreverb, studioreverb, rackDelay, oceanReverb, springReverb, ampTremolo, bbdDelay, juneChorus, uniMod, vibrato, phaser, bbdChorus, tapeEcho, retroreverb, studioChorus, autowah, c1Chorus — c1Chorus joined 2026-12-17 with the kind itself, its Default row pinned == NSDMI by FactoryDefaultRowMatchesFreshInsert in test/src/c1_chorus_tests.cpp:944). The autowah Default row carries the post-ruling fresh-insert face (autowahMode = 2 Quack, the 2026-12-15 audition ruling) — the row stayed byte-exact to the NSDMI when the default moved. Renames: 'Factory'→'Default' ×6 (rackDelay/ampTremolo/bbdDelay/juneChorus/uniMod/bbdChorus, values unchanged NSDMI re-verified), studioChorus 'Standard'→'Default', tapeEcho 'Fresh'→'Default' WITH value re-cut (wow 0.15→0.25, treble 0.6→0.5; measured Default-vs-Vintage pairwise 1.55224). Rows added: vibrato + phaser (Default + 6 characters, round-trips assert 7), autowah (Default + 5 characters, round-trip asserts 6, every row all 8 params with autowahMode FIRST + autowahDirection SECOND), oceanReverb (Default 11 keys + 6 curated), springReverb (Default 12 keys + 5), rackReverb (Default 18 keys + 5), studioreverb (single Default row, 13 keys via the srverbVoice0Mod*01() forwarders — repaired its dead no-op Presets button). Reachability repair: rackDelay joined the second-chain reveal + gained a 23-key capture branch (rackDelayMode + rackDelayVint leading). rackReverb vint ruling: Default row carries rackReverbVint=0.0, all 5 curated rows gained rackReverbVint=1.0. General law: every factory/apply key set must include the latch/re-seed keys. Test conventions: private verbatim copies (the table is file-static in NodeView.cpp, excluded from DspTests); Default row == packer defaults asserted in-test (amptremolo_tests.cpp:377); law-wave kinds exclude index 0 from pairwise character matrices with rationale. Known gaps (recorded, not created): no factory-table tests for rackreverb/studioreverb.",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L6016-L6050",
+          "version": "repo-lines-v1:sha256:a07572d6d0d5ce9b19c3d442b15254b54ada5b74fc2d4cb7ec3ebb3da80b56e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlODNmYjU1MDc4ZTY3NjAzOTEyZDdiOGMwZTFmMDVkNjg4NzI2OTdjNGFhZTgzNGUzZTM5MDMwN2I3MDU2MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhZDM3NDNhM2NkMDE5M2Q3ZGFiM2QxNTI0NjFiMGNkNjg2NTNhYTA3OTM0ZGRiZDRiMDNiMDk2NTM0MDA5YzAifQ"
         },
         {
-          "resource": "repo://test/src/autowah_tests.cpp",
-          "version": "repo-file-v1:sha256:5fd28c5953c76b514131db3d4b30ae44d94cde0d8af75dedd41b35cd33a16548"
+          "resource": "repo://test/src/autowah_tests.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:280046a30edf34b95da5770e9998c516c6ad91f0ee917402b13f8f8ea83a2fdd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVmOTE0NGEzZDNhZjdjMTAxNWNjY2I5MjZiMzQ2MWM0YmVjMWE2ZTQwNDk0NjhjMDlmMDdiNmRjNjAyMGI3NjYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjViOGUyYjRjODgwMjdjMjBmNmUzOTZkZmRmZjFhNzNmZjAyZjM5YTExNDc5YWJiNWIxMWVkOThjNjRmOTRmNDYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllZjMwYzcyMGQ1NDczZGE3MWFjZDFjZDA5M2U4MDYzNmFlODJlZTI4MzA0ODc5YTY3NWYzYWVhYzJmZGJiMTcifQ"
         },
         {
-          "resource": "repo://test/src/phaser_tests.cpp",
-          "version": "repo-file-v1:sha256:64a330481a9a6757496b451f14daa2055762d107f7f42b125e857168ebfef17d"
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L944-L1000",
+          "version": "repo-lines-v1:sha256:5f7cd4592790b0df1d2c6139b8bfb70285284022e2f15673c5aa67da7bdb562e:eyJzZWxlY3RlZExpbmVDb3VudCI6NTcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQwMTcyMTAwNmQ1MTVjZWRkZGZhZmQ4MTMyNDU5NzU2ZTE5YTA2MGUxMTliYTc3NjM5MzFjYWVhNzZhM2YzYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY2YmEyYjU5OTY3MzJlNzEzOTBkM2UwY2M1YjliZmRmZTU4YWUzZDZkMzgzY2VhYTMyNzRiMzc1OTY1NWRlYmUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdhNjNjNzUyNWZmZmU4ZGQ1YTNhZDZiZGFlYWVjMTk0YmNhZjg4ZjI2MjRiMmUxODRmZmE5MzcyZTNjNDc1NWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjllZDIyNTZiYzhmYjk1OWMyMGNmNWNlZDE0YmVlNWYzNTAyYTIzODM5MjE0MGE5MTc1NzFjZDcyMmQ5ZTU1NzQifQ"
         },
         {
-          "resource": "repo://test/src/tape_echo_tests.cpp",
-          "version": "repo-file-v1:sha256:52ff0d502893bade6c08e91c52c02e0f1ca7ffded1f141473f2df1be3f22cdfe"
+          "resource": "repo://test/src/phaser_tests.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:b4810d4965598426d1cb38a15896737a53cc008b6dd05a6e7906bdf36b2c2b15:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI3MDI3NjYyZjVhNWI4ZGJmYjU0NmNmNTNkMmY3ODA2N2Q5OTk4OTMwYTY1OGE0ZWY3ZGUzNzRlNmM5MzA5MGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFkM2E1ZTI2MGY5NDhkMDNlYTIyNWJjODJhZmMxM2NkZTc0NTQ5ZTc0M2I3YTBjM2ZjZTljODAxY2Q2MDQ0MjkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImExMmRkNGUyOWQwYWU4OWJmOTA5OGY1Y2ZkZGJjYTViODRhODRkNTMwZjMwYWUxM2UyYWJhYmUxNzZlZjFmNzIifQ"
         },
         {
-          "resource": "repo://test/src/vibrato_tests.cpp",
-          "version": "repo-file-v1:sha256:d8c0b40925a34ca9e5077810d40da008ff5cce58f8e7d19dfaebd26452ac5ed1"
+          "resource": "repo://test/src/tape_echo_tests.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:0fe4a76388f4d123b72453c675501efb18a4dbcfd209ffa4be1f97cff46a7a4e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI2MGMyMWNhMTQ3MzEwZmQ5YjI0Zjg3YTkxMWNkZmI0MDY5ZGI2OGQwM2Q0MDM5ZDA3Yjk3YzhmZjBkMjY0ZTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc3M2E2NDkzZWY2ZTk5Mjg1N2JkZmQ4M2NiMDhmY2ExMzFjOTM3OGQxMzRkZDFlNzg0MWZkM2Q4ZGNiOTE1OWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEzYmFlYjA4YTA4YTA0NzVjYTQ1YzhlZDA1ZDVhY2UwNzg5ZDM5ZTdiODFjZDg2ZDU5ODM5NzgzZjJjMDIzMWEifQ"
+        },
+        {
+          "resource": "repo://test/src/vibrato_tests.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:6c79d70ed719c71356d9a63c54271e730f1e88aa27d5768f7bd309c2f91183fd:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU0NjBmZjE4ZDI5ZmEzMzE2MWY5ZDNkNmIyNWJkZmJkMjRiN2JjMDM4MDcxNjZhYTA5YWEwYzhhYjIyZWNiMGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmZDZjZDEzZDZmMzNiYWUwYWU3NjVjOTJmOWE5YzI1YmJhMzVjYjkwYzNmMzhiZmY5ZTcwYjUwMjNkMzdmMDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4MDU2NDg3Y2UwZjBjYzNkNzhjODU4ZGI0MGY3MTcwZTg3MGQ1N2ZjMDVkNDAwNTExZjkxY2FiZjBhNmU3YzgifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_b0b7f17bd2fb4421a8c730188b745f0b",
+      "statement": "C-1 Chorus (EffectKind::C1Chorus, added 2026-12-17) carries its own save-contract wave across all five carriers: six c1Chorus* ChainItem fields (Level/Intensity/VibDepth/VibRate default 0.5, StereoSpread default 1.0 parsed as a 0/1 detent, Mode default 0) — the block Mix rides the standard params.mix, not a c1 key; ChainBlock fields + the positional c1ChorusParams() packer (mode appended LAST matching C1Chorus::Params) → ProcessorState save/load with jlimit clamps and factory fallbacks → ProcessorChain rows (default/copy/ValueTree push) → ChainItem clamped parse. Backward compat: old files missing any c1 key take the factory-default fallbacks in parseItem and the ProcessorState load defaults, so a pre-C-1 project loads with the exact fresh-insert face; insert re-arm rides the LEVEL carrier because there is no c1ChorusMix param to re-arm.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1500-L1530",
+          "version": "repo-lines-v1:sha256:3f397d464e163f7d820e9960f3c0a0ca734587f55f28d20b1691b522388f240d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmZmZhMWViMzM4ZTRhNWZmYjBmOWZlMzExMWJmOTlmMWJmMGMzZDYwYTk3NTRjN2UwYWNkYWIyZWZlZTRhMTIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjFjMDhjYjdiODU0OTI2NGYxNWIyNGMyM2EzOTJiOTQ2YjM0ODM1ZTMyMDg1NGUwYWM1YTA1MzNjNTZjOWMzNmQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZjZGE4YmFmZjUzOWFlYzMzOWY5MmMzOGFhNDkyNWIyNGY2MDFhMGVkODg1YmU2YTlhYmVkYjRhMTZkZjM5ZDQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L542-L548",
+          "version": "repo-lines-v1:sha256:51759043bc2c4d85030416441db61c6d2c05cf3c179060c9bd2e3dcebfac9c6d:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjZjNjVhMzE1NDQzMGVjNzRiMTI5YThjNDNmZTU2MjM3MjE1Mjc5YjAyYzkzYzU0ZWIwYjNmNDgzNDZjOTJmZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTc4NzQwNDYyNTk2MTMzOWM1ZWE4OTY4ZGQ1ZjViOTcxNmMzNzQ0MTZkZjBkZWZiYWE1MmRhYzBmNzA1ZGJmZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGVhYTQ4NjliZmI1MmMzZjA5NjdhZTYwMTkyZWIwYzI1ZGE2NTMxNDhlNTRhMzA1NmMyZjVhZDY2MjdmMmFhNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTRmY2Q3N2IzMmJhYWUzMTU0NTgyNTZjNzBiMWY0Yzc2OWI1MGEwNGIzMzIxYTk0NjdjYjRkMWVhOGIxYWZlNyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L1121-L1127",
+          "version": "repo-lines-v1:sha256:dbb010d68649a8c7659452ce240e1d4f911d83607956595030118d5a05ae0bbe:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDM0NDUyODgwMGUyNmI5MTE5NDQyYTA2ZGY1ZjRiMTIxOGJkMTA1MDMzNWQwNTQ1NDI3ODExODhhNzgwZWU0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTZjZjBhMDM3MGM5YzBjYzMxOTViZjEzNGQ4ZTM4NmZmNDM5YjRkMTg1NDRiNWY0YzY3ZDY1Njc1NWQwZjQzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGI1MmI0N2FjZTY1N2IwNjVkNGU2NjNkZmRkOTI0MzVlNTc2OTYzMTEzODI0ODAxMzUxMDdmYmI0Y2YxYzgwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTBjN2E2NTRlZTlhMzg0NzhhNDM4YTkxOTY5YmVkMDQ2MWYzNWZiNTkzMTczYzZhMDEzMzI0OGEzYzM2N2MyYyJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L490-L495",
+          "version": "repo-lines-v1:sha256:273a35acdb65ac40bcfa6ae959c5390d4b0d8e9b2e81b06e64ed33fe677e7541:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2M1ZjJiMTMwMzM2NTA4M2JiNmM4MWQxNjQzNmNlZjZjZDM5ZjliYWQ1ZTZhNmE1MWFhZWJlZmM3ZjMzMTg1NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzBlNzg1MzM3ZGRiMGVhMjIzODk4Y2IyMzVkMzMyNTZjNGU5MzdiYmFjNThlNWExMjhmNWQ4NTU1ODdmYTBhZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjM1YmI0OTFkODE2MDdmNjUxM2NhODkxMjViOGI5ZjY2ZTAwYmZkMGNjYmQ2ZGQ3NTIyYmRjMTU3YzU3ZDg0OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGFiODUwMWE4YmM5NGUwNGEyZDkzYWNmNDY4MWRiOWY5YTk3MDU0YWYxM2RhNjg2NDM1YWNmYjlmYzZjNTljNyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L404-L413",
+          "version": "repo-lines-v1:sha256:e0d87a4fd8defebbbfc5c92e8e372cfb11298b641b58e8919d0c07c44a6fa696:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImZjZTBmMjZhNmY2N2RlZGFkYWE3MDY1NjBhOTNkMjVjNzJlOGJjYWU3MTAzNjUwY2VmOTMwNjY4ZWMzNzU0MWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQ5OTg3ZDYzZjJlZWU4NWI2NzUyMzRjMzY1MTY1OTk3Mjk5MGY2NmVhY2EyMDIzMzI3OWVkMzExZDU2ZmQxM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVmYzkzNmZkODBiOGJhMTZkNDI0NjkzZTU0YWFjNjkxMjA5ZTQ0ODhmYjZhZGRmZWE4YjY2ODI2OWM0NDM4ODIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwYjcyNzhiZWQxYTYyNmFkMTdiMzBmOTgwN2E0MzM2NzI1NDc1ZTUwYWZhZDZiODA2ZWU2NTRkM2UwY2I2YWYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.h#L381-L390",
+          "version": "repo-lines-v1:sha256:69a97300e4c063a9ffe0bf5ebbacf9c332f443e337376342338936916d7b22d9:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA1YTM4ODEwYzcxYWFhMjYwM2RmYzNkMjYzODk2NjhjMGJmNzEzZDc0MDI5M2MzZDA1MDFiMTJlNDQ0YWRkMzUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM1ZTczODQzNDRkYzg2NWY4NTdlM2MyYWZiNzY5ODFiMmQyYjdmMGJiOGNhN2RhYTA2OWZkNDQ3NmRlMThhYTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU4Mjg4MWRkYjBmZWJmM2E3Y2E1YTIwZDc4N2RjZWI4NmQ3MzNiMzU5MzVjMDQzNzg1MTJjYmNlYTEwMzVmZTgiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjczOWYyMzM3OTMxMzAwNzc2NTY5ZTBhNWZkNzZmNTFmNWZjMDhkZDQxZTNhY2FlMDYyZTAxOWVjNWMyZWY2ZmIifQ"
+        },
+        {
+          "resource": "repo://test/src/chain_load_param_restore_tests.cpp#L615-L628",
+          "version": "repo-lines-v1:sha256:378a5284b22ec4783c6c1a0b1fa340b4133afe5afa22841502d36bbcd8d2c028:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRmZWY4ZTc0OThjNjIzYWJkN2U0MzlmYzU4YzU0ZjMzN2RkMmU5NjQ3Y2UxNWYyYWE0OTdhMjFlZDNiYTY5NjUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc1MmY2YzM2MWJjYjE1MjhkYjFjOTA4MzA0NGFiYjU5ZjJmZTZmZDlhZjIwYzA1ZmI0NzI3MGIzYzg4Yzk5MmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImVjNjA1YTYyZDQwOTJiMTkyZTcxODEyOTA4NWI1NjgwMzE5ZWQ0ZGYyNmFlYjJiYmI1MWI5ODBhY2Y3MWQ4ZGMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjlmNzkxMGZmZDk1NDQzNTU3YzdkZGYwYjk2YmJhYmU5YzRiNWNmMzkxNmRhYzYxNzAxMDQxZDFhNWMwNDViM2YifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_960470a53ea04b649e340fe5436c36d9",
+      "statement": "The c1Chorus per-kind preset branch (bbdChorus pattern): presetFactoryTable ships three rows (kC1ChorusPresets — Default = the byte-exact fresh-insert NSDMI, Classic = the subtle ensemble intensity 0.25/spread ON, Ensemble = the wide wash intensity 0.85/spread OFF), every row carrying ALL params incl. the block mix 0.5 with c1ChorusMode FIRST; presetCapture mirrors the packer order (6 kind keys, mode first, no mix); the kind carries its OWN first-chain reveal branch (the shared second-chain list never sees it) which also repoints the shared GR-bar widget at the block's peak-store id in dBFS peak scale; user presets persist to c1ChorusPresets.json via t3k::presets::Store; law tests duplicate the rows verbatim (kC1FactoryRows, c1_chorus_tests.cpp:310-322) and UiTestbed pins C1ChorusStripShowsPresetBar (SelfTests.cpp:6085).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L6085-L6121",
+          "version": "repo-lines-v1:sha256:143fcc91f9fb86ab82a8b8749b8129307e3ab5884cb306f2ed0c5f8dcc386309:eyJzZWxlY3RlZExpbmVDb3VudCI6MzcsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5MDU2NWU3MTlhY2Q4ZGFhY2JlNjE0MmM1NGEzYThhNTI2ZDQ4MmZkNWVlMTkzNTI4Nzc3MWI1ZjRlMTU4OWQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijc5YTI1NGJkMWM1ZjFhZmE5NTdjZGU4MWUwYzlkNTJkZGRlZWEwMDVkYTgzOGEzZDJkMWUwNDY1Nzc0MWNmNTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImIyMmM1OGMwYjE1MDE2OTAzNDE1NmQwMjA4YzEwZTkxNWJjYTgzNzc2ZTRjNjVjY2QzMDNiNWJmM2NlZWE5NDYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQyZTYyNmZjMDEzOWViNGVlZDdkMDljNjQ3ZjNiY2ZjOThkZGM3MmI3OGNlOGNhNDc3NWJkMmY3ZjdjN2NmNTEifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L2130-L2180",
+          "version": "repo-lines-v1:sha256:831914eab6cdc14d1825826ba14f4f564ff10a7e2ee90a1552d3f455cfe38f13:eyJzZWxlY3RlZExpbmVDb3VudCI6NTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU4ZGNlM2Y0MGMxNWYzZDhhNmI4MTdlMzViYTRiMGI5MDJiNDU5MmQ4MWI4ZGU4M2NhMGM5ZmJlMjM2Y2ZiYjIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjgxYTUzM2I1YjFhZmVlYTE2N2EzY2FlMjI0ODNlNDNlNDgyMWVjMTQ1N2Q4MTQ2ODJkYzYzYWVjNmEzMDQxYTkiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkM2JjYmRhNjk2YjQ4YzE5NTFhYWY2ZmI5MWU0MjNhM2Y1ODNkM2YxOWFkYWRjOGQwMjYzODFkMmE5NmEwMjYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNkNmRlMGEzMjAxNWZkY2JjNGI4MTczZGE4ZDYyMmUwOGI0NzAxNTIxZGFhMmI5ZmYzMDFjMGRhYjViOTA2NGYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L5151-L5164",
+          "version": "repo-lines-v1:sha256:f1fdb02f79d5b7212be8324a218c1a31917527881e532c623db3f77d1b0e5b12:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmOTZmNjA1OTg1NTZkM2YzMmExMGZhZmVlMjNiODk5MTExM2U2OTM3MzNiN2ExZjU5MmFjODVlZjExMTNiYTUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE0NDAxMzc2Yjg4ZTAyYmFmOWQ1NTQ2MDc3Zjk1MGJkYWJlMGZmZTRlYjk0NDgwN2I0ZTVmNmRhMjhjODBjNGEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImM3N2ViZjJjN2JjMjNiMmQ4MDBkYjZhMDEzZmI5MTcwNGM1MjAzYzRmODY5MGNhN2Y1MjlkNjUyYTlhOWRlZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImM2ZDA1YTA4ZWNhM2I5ZDFmZWIzYjk0ODI2ZGRmZTQ2MTg4N2I1ZWMxMTRhOWI3NDBjYzMwYjEwZGZmMGNjNjUifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L6016-L6050",
+          "version": "repo-lines-v1:sha256:a07572d6d0d5ce9b19c3d442b15254b54ada5b74fc2d4cb7ec3ebb3da80b56e7:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRlODNmYjU1MDc4ZTY3NjAzOTEyZDdiOGMwZTFmMDVkNjg4NzI2OTdjNGFhZTgzNGUzZTM5MDMwN2I3MDU2MGIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFjMGY3ZGM0OTBiYzVlNTJkMWMwMGZmNGQwYWJmYzQzYjQ0NWYxYWUzMDg4MmFmYWE2MTE2MWM0MTJlMWE2YWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhZDM3NDNhM2NkMDE5M2Q3ZGFiM2QxNTI0NjFiMGNkNjg2NTNhYTA3OTM0ZGRiZDRiMDNiMDk2NTM0MDA5YzAifQ"
+        },
+        {
+          "resource": "repo://test/src/c1_chorus_tests.cpp#L310-L322",
+          "version": "repo-lines-v1:sha256:a639454d42be1972834a9aa4addcfe244854e9b08c37817ec1381d87fe27049d:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZDllNDcxZjkzNjZkNTY5YjFiZWQzOWM3ZDdiOGZmODlhOTY2YmMwYzdhZDhiYzA1YmQzYjU2OTEzZmMxNWYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJlYjQ1OGY4NTNhMzQzOTI2YWMwNjA3MjcxZmU2YTEyMzI2N2MyZTY4NjhlY2Y0MGQwM2ZhMTdmMzgyMGQ0MGIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlOWMxNWJmM2NlMzRjOGM5NzZhMzRmMmMwODA4MjdmYjU3M2Y4OGQ2YWQ5NDAyZTAwMTkzMTIxZGFiMmYxZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImRlZTUwOGQ2NTcyYmFmZWFkZWM4ZmIyYTlmYzAzZjY3Njk5ZDk5ZTExOGYzNWY1NDA1N2E2YzM4MTA5NTMyNGIifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2e312ae4e6cd4be2a729bc0e4f74d7e6",
+      "statement": "The MeterLevels block payload gains a 'peak' field beside 'gr': the C-1 Chorus output peak in dBFS (−60..0, 0 = full scale; −121 sentinel = the payload carried none — the gr sentinel law in the peak-side domain), parsed in ChainState and routed by MeterStore::blockPeakId to the GrMeter's peak scale.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/model/ChainState.cpp#L904-L908",
+          "version": "repo-lines-v1:sha256:102d2c8921997f772a4f644c60c35f7d2ab48244f0ef655df7b4c5ff08377fcf:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODEyOGM3ZDg3ZmJjOGFkNGY4YTIwNTkzYWY3MTQxNGYwODllOGEwMmZjZjc3MTNmMzI5MWI1NTk0MTFlNzY5NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMzQwMTZhNTdmMDE2MDIxYWZiMjYzNmQwZTBlODk5NTE2ODhlOGYzZWMxZmE0ZDZmOTYxMWRkNWRlNmMxMjAyOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTVmNWUwODQ5MThkYzdjZTNjNDc5MjNjMmQ5ZGNhZjQ2NjAwODk3OWIwNjljMjI3OTBjN2U2ZWQ1MmQ3YTA3MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjNkMzdmMjc4MGFkNmZhYWRjYmFhNTgwNDY5ODQwMDgzYzI2MWQ3YThlNDI3NTM5YWIyYWFiZmU1OTE2NDZhZSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.h#L800-L806",
+          "version": "repo-lines-v1:sha256:837949f7d76666fd6ae96cc9c9d03e4e810fb1ef88e740d1f4a9b57eb4a1861a:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDI0MTQ5YTg4OTk5ODY1OTc2N2E2YWY3ZjA4ZWY4MzU0OGU0MTI0OWFkNzEzODQ3MTFkNzgzMTA2NGVhOWI0NiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDJhMmNiMjVhMTIyYjQ0MjIxYTYyMzRlYzY2MGE3YjVmYjdmOWJkZTdiM2I5ZTJiM2M1NTlhMGQ5NmZhYzczOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTQzZWIzN2YzYzc1MjI4ODVhYmQ4NWY1M2Y5MzllYzhlMjJkM2IzMTZhMjg3N2VhZjNhNzMwYzk4Zjg1Y2QzYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmY5Nzg2NTY0MDUwNDg2Y2M5Mzc1MWI4YzhlYzEyZWQ2YWJhM2RjZjIzYTEyMTVjMWNjMWU2ODU4YzRhNjBhNSJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/services/MeterStore.cpp#L47-L104",
+          "version": "repo-lines-v1:sha256:51ce9c53ccd9a2382be6e74a0da0af4f6c3a7ad6e5300da3cf10d17cce8d4591:eyJzZWxlY3RlZExpbmVDb3VudCI6NTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImM3NWRhNDU0OWY0MDE2ZGQzMTg1NDMyMGMxYTYzZDJlNWY0ODlmNTBkNmNhYTQ3ZmI4ZTYxZDEyYTdjYjgzOWUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2MmRlNWEzOTA4ZDYzZDAyN2JmYjhlN2I1Y2E0ODgxMzRjZGRjZDcyMWI3Mzk4NjQ5MDQ5MDk3MjQxMDM0MWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhhNzBmMWI0YTFmZmZiY2ZjNjk4ZDFkNmU4ZTUyOTM5N2E2NDYyNjk4ZjVhYTQ4NzQ1MTc0OTUyYTI4YTU2MzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImJiODBkNTNhMGU2MmZiMTYwMjI4YWJmY2JhNjRjODEzOTUxOWRmNGRjYzA4Yjg2NTY2OTE5NjcxOTc1ZjgyZGIifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:45:50.909Z"
+    "at": "2026-12-18T02:39:37.444Z"
   }
 }

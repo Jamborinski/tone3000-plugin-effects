@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:718cf900153c50db845135403c92eb0a7ad7ac1c7dcb5f24a283052f598cddae",
+  "pageVersion": "sha256:783f63640a89924d1b16a5d98a48b8b95843b753289dd77161c5786932bf98b9",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
@@ -18,23 +18,27 @@
     },
     {
       "id": "claim_824a92b1485f496196a5e34d204553b9",
-      "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; Vibrato (vibrato/) is promoted to its own dedicated page (vibrato.md — the 4-mode dedicated pitch-vibrato block Classic/Tape/Modern/Random with capped feedback and fixed-seed PRNGs; added 2026-12-15); Phaser (phaser/) is promoted to its own dedicated page (phaser.md — the 4-mode allpass-chain phaser Classic/Deep/Modern/Drift with bipolar feedback, fixed π/2 stereo width, and wet-only output; added 2026-12-15); AutoWah (autowah/) is promoted to its own dedicated page (autowah.md — the 4-mode envelope filter Vowel/Throat/Quack/Swell × Up/Down with the log drive law, TPT SVF, and Quack default; added 2026-12-15); Tremolo (effects/tremolo/) is documented via the map + source; AmpTremolo (amptremolo/, header-only engine) is promoted to its own dedicated page (amp-tremolo.md — three vintage tube-amp tremolo styles Optical/Bias/Harmonic with the display-only rename law; added 2026-12-15).",
+      "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; C1Chorus (c1chorus/) is promoted to its own dedicated page (c1-chorus.md — the classic 512-stage BBD chorus ensemble with Chorus/Vibrato modes, the single-intensity-knob law, vibrato dry-mute, dry-left/wet-right spread and the peak-LED meter; added 2026-12-17); Vibrato (vibrato/) is promoted to its own dedicated page (vibrato.md — the 4-mode dedicated pitch-vibrato block Classic/Tape/Modern/Random with capped feedback and fixed-seed PRNGs; added 2026-12-15); Phaser (phaser/) is promoted to its own dedicated page (phaser.md — the 4-mode allpass-chain phaser Classic/Deep/Modern/Drift with bipolar feedback, fixed π/2 stereo width, and wet-only output; added 2026-12-15); AutoWah (autowah/) is promoted to its own dedicated page (autowah.md — the 4-mode envelope filter Vowel/Throat/Quack/Swell × Up/Down with the log drive law, TPT SVF, and Quack default; added 2026-12-15); Tremolo (effects/tremolo/) is documented via the map + source; AmpTremolo (amptremolo/, header-only engine) is promoted to its own dedicated page (amp-tremolo.md — three vintage tube-amp tremolo styles Optical/Bias/Harmonic with the display-only rename law; added 2026-12-15).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:6b85b7b6c7f18809a6b8e6fd6e4547006156573a1b888cef0067e5711e7f297d"
+          "resource": "repo://plugin/include/ChainBlock.h#L62-L62",
+          "version": "repo-lines-v1:sha256:88fabee5d9a69db5d2d378c11f4c8520ea2a8a2de1598bf59d9977f65b15becb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
-          "resource": "repo://plugin/include/effects/autowah/AutoWah.h",
-          "version": "repo-file-v1:sha256:016b0b6d9816d702db96aace8e662186af10a6349e28c6c53d25a848c31a7ca6"
+          "resource": "repo://plugin/include/effects/autowah/AutoWah.h#L1-L10",
+          "version": "repo-lines-v1:sha256:bebecfa2e520bbde98665ceda4c52423eef80b474265466bdb2bcdadca381a47:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjkyZDA3YmE1NWY5MGIwYjcxMjUzODNjN2I3YmFiMGY5MzUwMGMyNmVlZDJlOGJkNDFhMjQwYWVjOTVmMmI1NDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdjZDE5NDNlMWM0OWUzZGFhNmE3Mzc5NjFkYmU1NjJjMjZlN2Q3NThlYTU1OTdiZTM3OTQyOGYzZjUyZGFjZWUifQ"
         },
         {
-          "resource": "repo://plugin/include/effects/phaser/Phaser.h",
-          "version": "repo-file-v1:sha256:baaf9c307085ea794f5e61ffe4c75c7ea69a1a22085325cc5ba7292d51fa1bca"
+          "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L44-L64",
+          "version": "repo-lines-v1:sha256:bd8d6f3b48717925ea7e367a7e4b064cb5559155a46d460a49a2f83aaf88a6bf:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk4MDI2MTI4MGJiMGVmZTliMDExMTMwNjM2MGQzYmYxMzdhZWRkYzJiYzY5YmI4ZGQ4NjFkMDI1YTlkMzQ5MjkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJhMGY0YWQ0NmIyYmJjMDExODFmNTNkYThmY2YwMDA2MTc0ZTQyYTM5NTIwNzY2NDBlZWY5Njc5MzdkMzZjZTMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2NDUzODJkYTQzMzhkMDUzMjU0MzM0ZGIyZGFkODlhZGFjM2JiYWE0M2VhZTg0NmY2MWFmODNkOWUyNDgxNmYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImVjNTU0YTE1MjU0OWFhMWNiYWVkMjkzOWI5NjVlYjcxZjNkZDFhZDY1MzY2NTBmMTZlNzMzOGE0ODJhZDZkMGMifQ"
         },
         {
-          "resource": "repo://plugin/include/effects/vibrato/Vibrato.h",
-          "version": "repo-file-v1:sha256:bee7424f293758cdc8b73882660fe9f383eeebec87d2d3e81feb85060fdc543d"
+          "resource": "repo://plugin/include/effects/phaser/Phaser.h#L1-L10",
+          "version": "repo-lines-v1:sha256:44905a0722b9a37ec5f242cb642767d6ee47312f3af0f690b2118ab5678c13f4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmMGJmNjJmOTBhZDRhOWQxOTEyYTRhNTMyNzBlNmYzNDBlNjY2N2RkNGExYzQ1MDhhN2YyMTNlYzMwMzlkNDMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyNDQxMTViODI1MDk1NWU4MDkyNDI4MDU2ZTNiYmNiOWQ0OWFhMDUwOGVmOTYyZGU2Zjk5MGEwNjA2NDBmNTgifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/vibrato/Vibrato.h#L1-L10",
+          "version": "repo-lines-v1:sha256:d79817510d3c32705d0fbbd6cb471b2178c7d6fee5fbe61558294f4ec6ad488c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImIzYWRmMTA2ZDk1Yjg5MzRmNjkwOTQzZjI5MjEzMDhiOTBiZTViNzY2YzRjOGJhMjUwYzc5MmRlNTY0MDAyMDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyM2NiNGMxM2Q2Nzc1OWQ1NGY3NjcxZDQ0MDM0OTcyZDA5MDNhMzlkMDhhZmFlNzNiYjk4MWViOWFiMGRjZjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFjZmIzY2JjZTJmYWNmZGM2YzhlZmE2ZmQzYjc4YmJkNjQwYTAzNzExMmEwMWYyZjAzYmI0Nzk4NDBmY2UzY2UifQ"
         }
       ]
     },
@@ -62,7 +66,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:6b85b7b6c7f18809a6b8e6fd6e4547006156573a1b888cef0067e5711e7f297d"
+          "version": "repo-file-v1:sha256:0c80a2f48ed266ca4e7a6223c6cd31649e3f06a78ce8e882841f08df3a6d9ed4"
         },
         {
           "resource": "repo://plugin/include/effects/oceanreverb/OceanReverb.h",
@@ -78,7 +82,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "version": "repo-file-v1:sha256:3305ed21b279c063aede236ed1995f77a25b9542ffbcf722496912635267c7c1"
         }
       ]
     },
@@ -92,29 +96,33 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "version": "repo-file-v1:sha256:3305ed21b279c063aede236ed1995f77a25b9542ffbcf722496912635267c7c1"
         }
       ]
     },
     {
       "id": "claim_e16512dba3584a7faefe5e5fb82c2407",
-      "statement": "The EffectKind enum is the persistence contract and never reorders; as of 2026-12-15 it holds 32 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, and AutoWah (kind string \"autowah\", both map directions at ChainBlock.h:93/:127) appended at the tail (ChainBlock.h:61) — each with an engine directory under plugin/include/effects/ (AmpTremolo's engine is header-only; Vibrato's is Vibrato.h + VDenormals.hpp with its implementation at plugin/src/effects/vibrato/Vibrato.cpp; Phaser's is Phaser.h + PhDenormals.hpp at plugin/src/effects/phaser/Phaser.cpp; AutoWah's is AutoWah.h + AWDenormals.hpp at plugin/src/effects/autowah/AutoWah.cpp, engine member at ChainBlock.h:2148) and a gallery title entry via tileTitleForKind() (EffectTile.cpp:3351 → \"Auto Wah\"). New kinds are APPENDED at the end, never inserted.",
+      "statement": "The EffectKind enum is the persistence contract and never reorders; as of 2026-12-17 it holds 33 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, and C1Chorus (kind string \"c1Chorus\", both map directions at ChainBlock.h:95/:130) appended at the tail (ChainBlock.h:62) — each with an engine directory under plugin/include/effects/ (AmpTremolo's engine is header-only; Vibrato's is Vibrato.h + VDenormals.hpp with its implementation at plugin/src/effects/vibrato/Vibrato.cpp; Phaser's is Phaser.h + PhDenormals.hpp at plugin/src/effects/phaser/Phaser.cpp; AutoWah's is AutoWah.h + AWDenormals.hpp at plugin/src/effects/autowah/AutoWah.cpp; C1Chorus's is C1Chorus.h + C1Denormals.hpp at plugin/src/effects/c1chorus/C1Chorus.cpp with the engine member at ChainBlock.h:2196) and a gallery title entry via tileTitleForKind(). New kinds are APPENDED at the end, never inserted.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L2148-L2148",
-          "version": "repo-lines-v1:sha256:ea47e5f97d576c5f09483b6422e4627aa1bbd5b334863d7553c8147d24b22f98:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE0N2U1Zjk3ZDU3NmM1ZjA5NDgzYjY0MjJlNDYyN2FhMWJiZDViMzM0ODYzZDc1NTNjODE0N2QyNGIyMmY5OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWE0N2U1Zjk3ZDU3NmM1ZjA5NDgzYjY0MjJlNDYyN2FhMWJiZDViMzM0ODYzZDc1NTNjODE0N2QyNGIyMmY5OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjg1ZjFjYjZiY2VlYzE2YzgzOTlhMWI3YTU0OTgwYWNmYmU4YWEyYTc4YWI0MmYzMzI4ZTYwOTVjNzllNDQ0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjM1YWRkYTI0OWNkYWUzMTY5NjQzNDRkNzljYmJjOTRiMzg5NTAyNGU1Yzg2ZWMyNTRjYmJhMDJmYjlmNDI1MSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L130-L130",
+          "version": "repo-lines-v1:sha256:290714af9e7ceb293a199c83ad1d0f317daff5504ea7ed4877c4dbad7dc13cc0:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjkwNzE0YWY5ZTdjZWIyOTNhMTk5YzgzYWQxZDBmMzE3ZGFmZjU1MDRlYTdlZDQ4NzdjNGRiYWQ3ZGMxM2NjMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjkwNzE0YWY5ZTdjZWIyOTNhMTk5YzgzYWQxZDBmMzE3ZGFmZjU1MDRlYTdlZDQ4NzdjNGRiYWQ3ZGMxM2NjMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTcwMGQ4M2U5ZjNmYWM2NjFiMWJiMWQxMDIwNmUwNWY5MTU4ZTRkNzVhZTg5NDY5ZjYzYmVkODE4M2JiMDcwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFkOGEwNjcxY2IwMDEzZjViNjM3ZTBmOTQwZmRlMGNkNjA0ZTIwMjk1OTg0ZTI3MTAwYjVjMGI3MTY5NTg3YiJ9"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L61-L61",
-          "version": "repo-lines-v1:sha256:c6f5773cda1752e5a65af04cb91886bf3ab19cc2c77e3d09b3a7814a68cbe131:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZmNTc3M2NkYTE3NTJlNWE2NWFmMDRjYjkxODg2YmYzYWIxOWNjMmM3N2UzZDA5YjNhNzgxNGE2OGNiZTEzMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzZmNTc3M2NkYTE3NTJlNWE2NWFmMDRjYjkxODg2YmYzYWIxOWNjMmM3N2UzZDA5YjNhNzgxNGE2OGNiZTEzMSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L2196-L2196",
+          "version": "repo-lines-v1:sha256:cc1d05fe6846fdc4f4a89939a6fc12260c8f4e95a821f08e33c026d0791757cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2MxZDA1ZmU2ODQ2ZmRjNGY0YTg5OTM5YTZmYzEyMjYwYzhmNGU5NWE4MjFmMDhlMzNjMDI2ZDA3OTE3NTdjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2MxZDA1ZmU2ODQ2ZmRjNGY0YTg5OTM5YTZmYzEyMjYwYzhmNGU5NWE4MjFmMDhlMzNjMDI2ZDA3OTE3NTdjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWU2ZTY3N2JjMDM4NTdlZDZkODhhNDEyZmExNWQ1ZTk0NWM1MDkzODVhYzBhM2I5YzQyZjliMjU4Y2Y0NWJjZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjQzOTEwMTE5ZmQ5YmE3NTE3NDVlMzcyNTRkN2IwNzJhZTI5ZWE3MDYxNGNkN2U2ZGY5NDJkZmJjYjA5ZTliZCJ9"
         },
         {
-          "resource": "repo://plugin/src/effects/autowah/AutoWah.cpp",
-          "version": "repo-file-v1:sha256:9881d18110338bfae3ac9fd3d27ae1a6b1205e1fee7e1e40b8a8f8d2a1b88ce1"
+          "resource": "repo://plugin/include/ChainBlock.h#L62-L62",
+          "version": "repo-lines-v1:sha256:88fabee5d9a69db5d2d378c11f4c8520ea2a8a2de1598bf59d9977f65b15becb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
-          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L3351-L3351",
-          "version": "repo-lines-v1:sha256:8b88f0d48d81cc007516bb03c7e70a5b05f6594a3287db505d3139586f3d5c77:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI4OGYwZDQ4ZDgxY2MwMDc1MTZiYjAzYzdlNzBhNWIwNWY2NTk0YTMyODdkYjUwNWQzMTM5NTg2ZjNkNWM3NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGI4OGYwZDQ4ZDgxY2MwMDc1MTZiYjAzYzdlNzBhNWIwNWY2NTk0YTMyODdkYjUwNWQzMTM5NTg2ZjNkNWM3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzYxMzU2NGM0MDI2MGJlYTdhMGUyYWE1NTc2OTFhODI1ZTllYTdlYWI0MjJkMTY5ZDliYzk2OGM2YzQ1NTczZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTA3ZDBmYzExZWE2MmE1MjYxYWRlY2ZiNzQ3OTY5NmM4MzFjYzM1MzBjYTE4ZTQxM2M0NzVmODA0MzE2MTk4MCJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L95-L95",
+          "version": "repo-lines-v1:sha256:ec61634013ba3c8eda930f846e9777352525093e4e7581a8df7248e9bb3232cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM2MTYzNDAxM2JhM2M4ZWRhOTMwZjg0NmU5Nzc3MzUyNTI1MDkzZTRlNzU4MWE4ZGY3MjQ4ZTliYjMyMzJjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWM2MTYzNDAxM2JhM2M4ZWRhOTMwZjg0NmU5Nzc3MzUyNTI1MDkzZTRlNzU4MWE4ZGY3MjQ4ZTliYjMyMzJjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzNiMzlmYjVlNjY5YWFiNzFmY2I2ODZhYjgyM2VkYzVjZWE5OTgzMDBkNjBjMWM0NTkyNTQ4MDFlNDFmZmFjMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBlZjE3MmJjMWQxMzc4MjA5Y2VkZGYyMzczYTAzMjUxYTQyMWRmOWJkODUxNTQ1YjUxMGQ2ZmMxYjM3Njk1NSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/c1chorus/C1Chorus.cpp#L1-L10",
+          "version": "repo-lines-v1:sha256:009d0017f47c34b4cf7402769a163bdf9fdf387d6278da15eccbb58c976329e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRjNmUyMTI5YjYzOGI1Yjg3MTI5YzU0YjQ0NDFlMDg1NjgzN2IyYjUyMGUxNDhkNzRmNzJkMTIyMWJmNDYxNGMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NGFkOWFiMWJjMDIyODE2OTc5YzdjYTM3MmQ4ZmQ5ODdkMzMzN2Q5NDZhYmZhNDQ0NTQ2OTkwNzc1MjRlNmIifQ"
         }
       ]
     },
@@ -124,11 +132,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:2b488757027533926b0c1a0745e5afae1fe39744fc5b00555f71e9caf9720ded"
+          "version": "repo-file-v1:sha256:411dc6c6eefd8e5579114464bed3a86156fecda198f5705be475a01221bda898"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:0442b3937c3cfa4e3e7c0fa36e944e66da93de04634761b2f6d188b6964214db"
+          "version": "repo-file-v1:sha256:3305ed21b279c063aede236ed1995f77a25b9542ffbcf722496912635267c7c1"
         }
       ]
     },
@@ -151,7 +159,7 @@
       "statement": "The process dispatch in Processor.cpp ends in a bare else that runs the Tremolo engine (block->tremolo.process(buffer)) — every kind, new ones included, needs an explicit else-if branch BEFORE that fallback. AmpTremolo rides at Processor.cpp:1977-1978 (between Volume and the fallback) with its prepare call at :869 in prepareChain; a new kind without an explicit branch silently renders through Tremolo.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1986-L1990",
+          "resource": "repo://plugin/src/Processor.cpp#L1997-L2001",
           "version": "repo-lines-v1:sha256:3ebac45194b80030c79fd833fb80b7f6e22fb4a17e8d4271535483364f0b4f85:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRiYmJmODlhNmMxODU1YWY1YWVlM2M0MDI4OGU2MjY1M2RhYTlhZGQ1MGNiMDY1OGMyYmFmYjdiMjE5YTNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjIzOTI1MDM1NDAyMzk1MTVmYjdjZTdjMDRmZmE4NmE4YTMyNDg2ZDJkOTIwZmZkY2FiMTliZTUyNDIyMjhlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDhkNDU2ZWY3ZjUxZGRmYzYxZDIyYWE0Y2RjOWY5NTIyM2EzNTc2MmNmZDMyOGNhMGIyNDNkNmFmZTY4Y2YzMCJ9"
         },
         {
@@ -162,25 +170,25 @@
     },
     {
       "id": "claim_03cee1adfcc343c88231512af6cbb1c3",
-      "statement": "Both add menus build from ONE shared table (AddMenuCategories.h effectMenuCategories() — seven categories: Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); a kind missing from every category is not addable. The menu carries 33 leaves: the 32 EffectKinds plus the NAM Amp tile (a ChainBlockType surface, not an EffectKind). Modulation holds 10 entries — Vibrato, Phaser and AutoWah each have dedicated add-help keys (addEffectVibrato, addEffectPhaser, addEffectAutoWah; AutoWah is the 10th leaf at AddMenuCategories.h:62) while AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet); the UiTestbed inventory pins assert the per-category counts {2,5,7,10,3,4,2} (SelfTests.cpp:1403) and the palette pin is 33 with AutoWah at p[23] (node_model_tests.cpp, old pins 32/31/30 recorded in the in-test comment at :80).",
+      "statement": "Both add menus build from ONE shared table (AddMenuCategories.h effectMenuCategories() — seven categories: Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); a kind missing from every category is not addable. The menu carries 34 leaves: the 33 EffectKinds plus the NAM Amp tile (a ChainBlockType surface, not an EffectKind). Modulation holds 11 entries — Vibrato, Phaser, AutoWah and C1Chorus each have dedicated add-help keys (addEffectVibrato, addEffectPhaser, addEffectAutoWah, addEffectC1Chorus; C-1 is the 11th Modulation leaf, right after bbdChorus) while AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet); the UiTestbed inventory pins assert the per-category counts {2,5,7,11,3,4,2} (SelfTests.cpp:1403) and the palette pin is 34 with c1Chorus at p[19] (node_model_tests.cpp, old pins 33/32/31/30 recorded in the in-test comment).",
       "evidence": [
         {
           "resource": "repo://plugin/ui/core/AddMenuCategories.h#L52-L62",
-          "version": "repo-lines-v1:sha256:6b99a6c4c5c1e847f4b6be8e44caf4ce63fe3f5493e60486a809b9b5160cd479:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMTdiOTc2YTVlYjkyYThmYTM2OGRjNWY3ODRiMmNhNzZhZTBjYTZhYWE5NzljOWY2MWVlZGUwMjIzYTFjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijk1NzEwYWIwZTE0YjdjNmIyYzkxYTIzNzlkOTc3ODQ4NjcyNjNkMWFiOTFkODNmZDAyYmY2YjU2M2FmODA2YTQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyMDA1OTJiODQzYTA1OTkyZjNhMzAzMmJlOGYzN2ZhMjczM2I4ZmE3NjhkZTAzNmNhODcxNDhkNjU0OTFjNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI1MjFlMjk1YTY0OWZlMWQwOTc3MzZlNjQ3YTdkYWU3OTBhYjYwZDNjYWVhMWQzMGI2NjBkYmM0ZTU4NGY2OTUifQ"
+          "version": "repo-lines-v1:sha256:3fd35204aae36d2821de71c1d44683d9c3bbc34a51fe4a2bfeb7ba5b90b515ef:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjljMTdiOTc2YTVlYjkyYThmYTM2OGRjNWY3ODRiMmNhNzZhZTBjYTZhYWE5NzljOWY2MWVlZGUwMjIzYTFjMmEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmYTIzNTJlZmNkM2QzZDkwMWRiMTZlNzk0N2QxYzhlM2UyMjQ5ZTNhNzU1MjUyNWU1NDM5YjE5MmYyNTc2NTgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyMDA1OTJiODQzYTA1OTkyZjNhMzAzMmJlOGYzN2ZhMjczM2I4ZmE3NjhkZTAzNmNhODcxNDhkNjU0OTFjNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImU4NTI3ZDkzZjk1Njk5MGUyZGM0Yzk5OTAyMWQ4MmE4MjRkMzgyNTk2M2VjY2EzZjZiMWJhNTJhMWU3MmVkMWIifQ"
         },
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1403-L1403",
-          "version": "repo-lines-v1:sha256:859c9b2cc6312469a16d7e469dc2fa1221447d36814bd3164ece87436dd4e81e:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODU5YzliMmNjNjMxMjQ2OWExNmQ3ZTQ2OWRjMmZhMTIyMTQ0N2QzNjgxNGJkMzE2NGVjZTg3NDM2ZGQ0ZTgxZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODU5YzliMmNjNjMxMjQ2OWExNmQ3ZTQ2OWRjMmZhMTIyMTQ0N2QzNjgxNGJkMzE2NGVjZTg3NDM2ZGQ0ZTgxZSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGZjZWMzNWUxYTQzZDZjOGNlZDQ3MTJmZDU5NGYwMTM5ZWJjNmM0OTVjZjhhZjZhZTYxY2I0NWE0NDUwNjg0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODg1ZTEzNTdmNzhmZDE0YTY2YTkxNjM1NDZiM2I2ZjIxM2E2ODNjNTY1YzA4OGFjZTgzMmJjMmFmNGJhMTkzNyJ9"
+          "version": "repo-lines-v1:sha256:86a6e52c247452bf0a41fc6c0c2f794f365b25ff379679fa9d634557bc542633:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODZhNmU1MmMyNDc0NTJiZjBhNDFmYzZjMGMyZjc5NGYzNjViMjVmZjM3OTY3OWZhOWQ2MzQ1NTdiYzU0MjYzMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODZhNmU1MmMyNDc0NTJiZjBhNDFmYzZjMGMyZjc5NGYzNjViMjVmZjM3OTY3OWZhOWQ2MzQ1NTdiYzU0MjYzMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGYwOGI1N2U4Y2E0ZGI1N2FhYTZjYzQ2YmIxNzljMmE3YjU5MGFlYTBiMjUzMGIyMWE4NTc5YThiZjA1NTAyZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODg1ZTEzNTdmNzhmZDE0YTY2YTkxNjM1NDZiM2I2ZjIxM2E2ODNjNTY1YzA4OGFjZTgzMmJjMmFmNGJhMTkzNyJ9"
         },
         {
-          "resource": "repo://test/src/node_model_tests.cpp#L80-L109",
-          "version": "repo-lines-v1:sha256:1b273a211d0a898c157f277610fc0a8a0ca64a8a6b0233551857e8b2c2d13acf:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE3ZTkxOWJkYjkyODk3ZGUwMmQwYTRmODQ0NDk4YWUxMTdjMDY3NDE5ZDM4MTE5YTAzY2U5ODgxYjMyNGQ4MDQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhmNTUxMmVlNDUxNDA4NzhhYWUwYmUxYjE5YmEyYjgxN2RlYTBkZGI4YjRlNTJlZTk5OTBmYWVmYjE1MWRiNzMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlOWI2Njg1MGI0ZWQ1NzVhZWFiMTU5NTdjODhlYWJhZjUxMDc1NjIzNDAxMzNiMGU4ODM3ZjE2ODhhZDA3YjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijc4MTViNGQ0MGYzMGE5MDA5MDRiNDU4YWJhMjM5ZjllMzFhM2ZkYTMyMjlkY2M5MGIzOTZjMmZhMWNhZGIzYjUifQ"
+          "resource": "repo://test/src/node_model_tests.cpp#L78-L109",
+          "version": "repo-lines-v1:sha256:288b66eae7218aef592fb545b46179e92b66dd4349aa58f025b7d4fa68bc10e8:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFhMWQ4NzdhMmRkYjdjMDc4OTgyYzQzNDM1YzE4MDZlMTVkYTIwNmU3MGIzM2NlNGQ0YmYyZjAzMGEzYTNmNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQyZmNkYWNiODk2NTQ4N2UzOTcxNGNiYTY2YzhiMDAwZWM0NmI3ZWVkN2IzYjUxMGYzMTE3ZGI0NzAxYTc4ZjIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc3OTM2NDMxNjJlYzFkYjllZGI5OGYxZmI0ODQ3MDg2YTg1M2IwOTI1NDVjNDYyYjBmYjZkZjlmZDJiNTkxMjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdiNTY4ZmE0OGQzNmYzNDQzZGM5OGY4MTEzOTUzYjRiOTU5Yzc1NmU2YmE5NTZkMDI3MTBkYTc0MTA4NDQzOGQifQ"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-16T05:45:50.909Z"
+    "at": "2026-12-18T02:39:37.444Z"
   }
 }
