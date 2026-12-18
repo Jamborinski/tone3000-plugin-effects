@@ -6082,11 +6082,13 @@ struct GalleryViewTests : juce::UnitTest {
                    + " vs Clean right=" + juce::String(clean->getRight()));
     }
     {
-      beginTest("the c1Chorus strip reveals the preset bar with the Spread toggle (C1ChorusStripShowsPresetBar)");
+      beginTest("the c1Chorus strip reveals the preset bar with the Spread knob, no toggle (C1ChorusStripShowsPresetBar)");
       // The c1Chorus branch carries its OWN reveal (the bbdChorus pattern):
-      // the bar shows, the Stereo Spread toggle is visible + laid out (its
-      // header-slot layout branch is the first placement -- the bbdChorus
-      // stale-bounds lesson), and the bar sits clear of it (the +76+6 shift).
+      // the bar shows. The 2026-12 spread-knob wave (spec spc-1797562717247)
+      // replaced the tapA On/Off toggle with an 8th strip knob: no TextButton
+      // may carry the "Spread: " help any more, the grid is 8 knobs ending in
+      // "Spread", and the mode-inactive grey-out (spec spc-1797562658291)
+      // flips live when the mode changes.
       LiveScenario live(*this, "node-main");
       if (!live.ok) return;
       auto& svc = live.root().services();
@@ -6113,14 +6115,46 @@ struct GalleryViewTests : juce::UnitTest {
              "the c1Chorus strip must show the Save button");
       expect(bar.del != nullptr && bar.del->isVisible() && bar.del->getWidth() > 0,
              "the c1Chorus strip must show the Delete button");
-      auto* spread = findButtonByHelpPrefix(*node, "Spread: ");
-      expect(spread != nullptr && spread->isVisible() && spread->getWidth() > 0,
-             "the c1Chorus Stereo Spread toggle must be visible + laid out");
-      if (spread != nullptr && bar.preset != nullptr)
-        expect(bar.preset->getX() >= spread->getRight(),
-               "the c1Chorus preset bar must sit clear of the Spread toggle "
-               "(the +76+6 header shift), got bar x=" + juce::String(bar.preset->getX())
-                   + " vs Spread right=" + juce::String(spread->getRight()));
+      // The tapA Spread toggle is GONE (the spc-1797562717247 wave): no
+      // TextButton may carry its help prefix any more, and the preset bar no
+      // longer shifts around a header slot.
+      expect(findButtonByHelpPrefix(*node, "Spread: ") == nullptr,
+             "the c1Chorus strip must NOT carry the old Spread On/Off toggle");
+      // Spread is now the strip's 8th knob (trio + 5 dials); the grey-out pin
+      // re-looks-up the knobs each time (a rebuild would stale the pointers).
+      auto findKnob = [node](const char* lbl) -> Knob* {
+        for (auto* k : node->knobsForE2E())
+          if (k != nullptr && k->knobLabel() == juce::String(lbl)) return k;
+        return nullptr;
+      };
+      expectEquals((int)node->knobsForE2E().size(), 8,
+                   "the c1Chorus strip must carry 8 knobs (trio + 5 dials)");
+      expect(findKnob("Spread") != nullptr && findKnob("Spread")->isVisible(),
+             "the c1Chorus strip must carry the Spread knob (the tapA toggle's replacement)");
+      expect(findKnob("Gain") != nullptr, "the c1Chorus strip's dial must be labelled Gain (the Level rename)");
+      // Mode-inactive grey-out at the default Chorus mode: the Vibrato dials
+      // are inert (dimmed + disabled); Gain/Intensity/Spread stay live.
+      expect(findKnob("Vib Depth") != nullptr && !findKnob("Vib Depth")->isEnabled(),
+             "Chorus mode: the Vib Depth knob must be greyed out (inert)");
+      expect(findKnob("Vib Rate") != nullptr && !findKnob("Vib Rate")->isEnabled(),
+             "Chorus mode: the Vib Rate knob must be greyed out (inert)");
+      expect(findKnob("Gain") != nullptr && findKnob("Gain")->isEnabled()
+                 && findKnob("Intensity") != nullptr && findKnob("Intensity")->isEnabled()
+                 && findKnob("Spread") != nullptr && findKnob("Spread")->isEnabled(),
+             "Chorus mode: Gain/Intensity/Spread must stay live");
+      // A mode pick flips the dimming live (the ChainStore listener ->
+      // chainChanged -> syncStrip -> refreshModeLine path): Vibrato
+      // supersedes Intensity (the vib pair drives rate+depth) and mutes the
+      // dry, which makes Stereo Spread behaviorally inert.
+      svc.chain.setBlockParam(c1Id, "c1ChorusMode", 1.0);
+      LiveScenario::pump(600);
+      expect(findKnob("Intensity") != nullptr && !findKnob("Intensity")->isEnabled(),
+             "Vibrato mode: the Intensity knob must be greyed out (inert)");
+      expect(findKnob("Spread") != nullptr && !findKnob("Spread")->isEnabled(),
+             "Vibrato mode: the Spread knob must be greyed out (dry muted -- spread inert)");
+      expect(findKnob("Vib Depth") != nullptr && findKnob("Vib Depth")->isEnabled()
+                 && findKnob("Vib Rate") != nullptr && findKnob("Vib Rate")->isEnabled(),
+             "Vibrato mode: the Vib Depth/Rate knobs must be live");
     }
     {
       beginTest("the vibrato strip reveals the preset bar (VibratoStripShowsPresetBar)");

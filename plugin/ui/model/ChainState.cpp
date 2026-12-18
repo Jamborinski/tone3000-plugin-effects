@@ -408,7 +408,11 @@ ChainItem parseItem(const juce::var& v) {
     item.c1ChorusIntensity = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusIntensity", 0.5));
     item.c1ChorusVibDepth = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusVibDepth", 0.5));
     item.c1ChorusVibRate = juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusVibRate", 0.5));
-    item.c1ChorusStereoSpread = (num(v["params"], "c1ChorusStereoSpread", 1.0) > 0.5) ? 1.0 : 0.0;
+    // Continuous 0..1 since the spread-knob wave (spec spc-1797562717247):
+    // parse the true fraction (the old >0.5 quantization was the On/Off
+    // toggle's carrier law). Default 1 = hard dry-left/wet-right.
+    item.c1ChorusStereoSpread =
+        juce::jlimit(0.0, 1.0, num(v["params"], "c1ChorusStereoSpread", 1.0));
     item.c1ChorusMode = static_cast<int>(juce::jlimit(
         0.0, 1.0, num(v["params"], "c1ChorusMode", 0)));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time

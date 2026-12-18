@@ -325,7 +325,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "autowah")
                           ? 6 // 6-knob face: Sens/Attack/Release/Min/Max/Res; Mode + Direction ride the node strip (mode line + header toggle -- no gallery toggles in v1)
                              : (block.effectKind == "c1Chorus")
-                          ? 5 // 5-knob face: Level/Intensity/Vib Depth/Vib Rate/Stereo Spread (on-off detent). The strip's Spread rides the tapA header toggle instead (c1ChorusStripSpecs excludes the knob -- no dual control)
+                          ? 5 // 5-knob face: Gain/Intensity/Vib Depth/Vib Rate/Stereo Spread (continuous). The strip carries the same five as knobs 3-7 plus the trio (c1ChorusStripSpecs -- the tapA Spread toggle is gone)
                              : (block.effectKind == "juneChorus")
                           ? (size <= gallery::kStereoTileSize ? 5 : 11) // 7x2 face: 11 knobs (M1Rate/M2Rate/M1Time/M2Time/M1Tone/M2Tone/M1lvl/M2lvl/Depth/Fb/Width) + the M1/M2 toggles in the header band (the tapeEcho pattern). Width = the house M/S side-gain on the 2ch WET (0=mono, 0.5=stock, 1=extended; see JuneChorus.h).
                              : (block.effectKind == "bbdChorus")
@@ -1924,6 +1924,24 @@ void EffectTile::syncKnobs() {
     const bool noTone = (m == 3 || m == 7 || m == 10 || m == 11);
     knobB_.setEnabled(!noTone);
     knobB_.setAlpha(noTone ? 0.35f : 1.0f);
+  }
+  if (block_.effectKind == "c1Chorus") {
+    // Mode-inactive grey-out (spec spc-1797562658291), the overdrive no-tone
+    // precedent just above: Chorus leaves the Vibrato dials inert; Vibrato
+    // supersedes Intensity (the vibRate/vibDepth pair drives rate+depth) and
+    // mutes the dry, which makes Stereo Spread behaviorally inert (keepWet =
+    // 1 - spread*gate, C1Chorus.cpp). Face order: 0 Gain, 1 Intensity,
+    // 2 Vib Depth, 3 Vib Rate, 4 Spread. Runs on every resync, so a mode-menu
+    // pick from the node strip dims the tile live (GalleryLane re-syncs the
+    // tile on every chain revision).
+    const int m = juce::jlimit(0, C1Chorus::kNumModes - 1, block_.c1ChorusMode);
+    const bool vib = (m == C1Chorus::Vibrato);
+    Knob* face[5] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_};
+    const bool dim[5] = {false, vib, !vib, !vib, vib};
+    for (int i = 0; i < 5; ++i) {
+      face[i]->setEnabled(!dim[i]);
+      face[i]->setAlpha(dim[i] ? 0.35f : 1.0f);
+    }
   }
   // A resync can relabel knobs (Vari-Mu's "Rel VM", the delay/reverb mode
   // swaps); re-run the adaptive row fit so a longer label cannot crowd a row

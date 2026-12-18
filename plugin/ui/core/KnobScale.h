@@ -2186,6 +2186,26 @@ inline const KnobScale& c1VibRateHz() {
   return s;
 }
 
+// C-1 Chorus Stereo Spread face: identity 0..1 storage (the engine smooths
+// it dip-free -- C1Chorus.cpp spreadSmooth_) with the fraction01 "%" readout
+// (the sibling spread/width convention: uniModSpread, juneChorusWidth).
+// 0 = summed dry+wet (mono-safe), 1 = hard-panned dry-left/wet-right (the
+// factory default). Continuous since the spc-1797562717247 wave replaced the
+// tapA On/Off toggle with this knob.
+inline const KnobScale& c1Spread() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n; };
+    c.fromDisplay = [](double d) { return d; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
+    return c;
+  }();
+  return s;
+}
+
 // Tape Echo Age face: 3 detents (New / Used / Old) stored as the 0/1/2 int
 // the engine reads (the 0..2 scale the other knobs don't have); the knob
 // clicks between the three and the readout says the name.

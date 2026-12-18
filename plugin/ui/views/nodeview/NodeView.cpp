@@ -2129,31 +2129,30 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     updatePresetButtons();
   } else if (k == "c1Chorus") {
     // C-1 Chorus: the mode line carries the ACTIVE mode name (the mode
-    // button's menu picks it); the Stereo Spread toggle rides the tapA header
-    // slot (the bbdChorus Clean pattern) -- the strip's knob grid deliberately
-    // excludes it (c1ChorusStripSpecs: no dual control).
+    // button's menu picks it). Stereo Spread is a strip KNOB now (the
+    // spc-1797562717247 wave replaced the tapA On/Off toggle) -- the grid
+    // carries it as the 8th entry of c1ChorusStripSpecs; no header slot.
     {
       const int mode = juce::jlimit(
           0, C1Chorus::kNumModes - 1, (int)std::lround(b.c1ChorusMode));
       modeLine = juce::String(C1Chorus::modeName(mode));
+      // Mode-inactive grey-out (spec spc-1797562658291, the overdrive
+      // Germanium precedent: setEnabled(false) + setAlpha). Chorus leaves the
+      // Vibrato dials inert; Vibrato supersedes Intensity (the vibRate/
+      // vibDepth pair drives rate+depth) and mutes the dry, which makes
+      // Stereo Spread behaviorally inert (keepWet = 1 - spread*gate,
+      // C1Chorus.cpp). This runs on every in-place refresh, so a mode-menu
+      // pick dims live; the fresh-pick path re-applies at the
+      // rebuildStripKnobs tail (the Germanium both-places rule).
+      const bool vib = (mode == C1Chorus::Vibrato);
+      for (auto* knob : st.knobs()) {
+        const auto lbl = knob->knobLabel();
+        const bool dim = vib ? (lbl == "Intensity" || lbl == "Spread")
+                             : (lbl == "Vib Depth" || lbl == "Vib Rate");
+        knob->setEnabled(!dim);
+        knob->setAlpha(dim ? theme::kDisabledOpacity : 1.0f);
+      }
     }
-    auto* cb = &st.tapA();
-    cb->setClickingTogglesState(true);
-    cb->setButtonText("Spread");
-    cb->setToggleState(b.c1ChorusStereoSpread >= 0.5, juce::dontSendNotification);
-    cb->setHelpText(help::text(help::Key::c1ChorusStereoSpread));
-    cb->onClick = [this, btn = cb]() {
-      const bool on = btn->getToggleState();
-      btn->setButtonText(on ? "Spread: On" : "Spread: Off");
-      services_.chain.setBlockParam(model_.selectedId, "c1ChorusStereoSpread", on ? 1.0 : 0.0);
-    };
-    cb->setVisible(true);
-    st.addAndMakeVisible(*cb);
-    st.tapB().setVisible(false);
-    st.tapC().setVisible(false);
-    st.tapD().setVisible(false);
-    st.tapE().setVisible(false);
-    st.tapeSync().setVisible(false);
     // Preset bar (the 2026-12 mode wave): c1Chorus carries its OWN branch (the
     // bbdChorus pattern -- the shared reveal branch never sees it), so reveal
     // the four preset buttons here (the Default/Classic/Ensemble factory rows
@@ -2992,12 +2991,12 @@ static std::vector<EffectParams> bbdDelayStripSpecs(const ChainItem& b) {
   return list;
 }
 
-// C-1 Chorus strip face (7 knobs, ONE row -- the default layout branch lays
-// it out): trio + the 4 continuous dials. Stereo Spread is NOT a strip knob --
-// it rides the tapA header toggle (refreshModeLine owns it; the studioComp HQ
-// exclusion pattern: no dual control). The resync path
-// (updateStripKnobValues) iterates the SAME table, so build + resync + labels
-// + readouts can't drift (the bbdDelay MAJOR-1 lesson).
+// C-1 Chorus strip face (8 knobs, ONE row -- the default layout branch lays
+// it out, the delay/tremolo 8-knob precedent): trio + the 5 continuous dials.
+// Stereo Spread is a strip knob now (the spc-1797562717247 wave replaced the
+// tapA On/Off toggle -- scales::c1Spread, identity 0..1 storage). The resync
+// path (updateStripKnobValues) iterates the SAME table, so build + resync +
+// labels + readouts can't drift (the bbdDelay MAJOR-1 lesson).
 static std::vector<EffectParams> c1ChorusStripSpecs(const ChainItem& b) {
   std::vector<EffectParams> list;
   auto add = [&](const KnobScale* scale, const char* param, const char* label,
@@ -3009,7 +3008,7 @@ static std::vector<EffectParams> c1ChorusStripSpecs(const ChainItem& b) {
       help::Key::effectInput);
   add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
       help::Key::effectOutput);
-  add(&scales::fraction01(), "c1ChorusLevel", "Level", b.c1ChorusLevel,
+  add(&scales::fraction01(), "c1ChorusLevel", "Gain", b.c1ChorusLevel,
       help::Key::c1ChorusLevel);
   add(&scales::fraction01(), "c1ChorusIntensity", "Intensity",
       b.c1ChorusIntensity, help::Key::c1ChorusIntensity);
@@ -3017,6 +3016,8 @@ static std::vector<EffectParams> c1ChorusStripSpecs(const ChainItem& b) {
       b.c1ChorusVibDepth, help::Key::c1ChorusVibDepth);
   add(&scales::c1VibRateHz(), "c1ChorusVibRate", "Vib Rate",
       b.c1ChorusVibRate, help::Key::c1ChorusVibRate);
+  add(&scales::c1Spread(), "c1ChorusStereoSpread", "Spread",
+      b.c1ChorusStereoSpread, help::Key::c1ChorusStereoSpread);
   return list;
 }
 
@@ -3110,10 +3111,11 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // no voice enables).
     kMaxKnobs = 14;
   } else if (b.isEffect && b.effectKind == "c1Chorus") {
-    // C-1 Chorus: 3 trio + 4 dials = 7 knobs in the single-row strip (the
-    // default layout branch); Stereo Spread rides the tapA header toggle
-    // (refreshModeLine), NOT the grid -- c1ChorusStripSpecs is the source.
-    kMaxKnobs = 7;
+    // C-1 Chorus: 3 trio + 5 dials = 8 knobs in the single-row strip (the
+    // default layout branch; the delay/tremolo 8-knob precedent). Stereo
+    // Spread is a grid knob now (the spc-1797562717247 wave replaced the
+    // tapA toggle) -- c1ChorusStripSpecs is the source.
+    kMaxKnobs = 8;
   } else if (b.isEffect && b.effectKind == "studioChorus") {
     // Studio Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // studioChorusStrip branch in layoutStripKnobs handles the 2x7 layout,
@@ -3162,10 +3164,10 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // labels + readouts can't drift (the studioComp MAJOR-1 lesson).
     list = bbdDelayStripSpecs(b);
   } else if (b.isEffect && b.effectKind == "c1Chorus") {
-    // C-1 Chorus strip face (7 knobs, one row): c1ChorusStripSpecs() is the
+    // C-1 Chorus strip face (8 knobs, one row): c1ChorusStripSpecs() is the
     // single source of that order (the bbdDelay m03636 pattern) -- Stereo
-    // Spread is excluded here (it rides the tapA header toggle: no dual
-    // control).
+    // Spread is the 8th knob now (the spc-1797562717247 wave replaced the
+    // tapA toggle).
     list = c1ChorusStripSpecs(b);
   } else if (b.isEffect) {
     // Parity law (m01128): strip face == full gallery face. The trio is
@@ -3394,6 +3396,23 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       st.knobs()[4]->setAlpha(0.4f);
     }
   }
+  // C-1 Chorus: grey out the mode-inactive dials on every (re)build (the
+  // Germanium precedent just above; refreshModeLine re-applies on the
+  // in-place mode-menu refresh -- the both-places rule). Chorus leaves the
+  // Vibrato dials inert; Vibrato supersedes Intensity and mutes the dry,
+  // which makes Stereo Spread behaviorally inert (spec spc-1797562658291).
+  if (b.isEffect && b.effectKind == "c1Chorus") {
+    const int mode = juce::jlimit(
+        0, C1Chorus::kNumModes - 1, (int)std::lround(b.c1ChorusMode));
+    const bool vib = (mode == C1Chorus::Vibrato);
+    for (auto& k : st.knobs()) {
+      const auto lbl = k->knobLabel();
+      const bool dim = vib ? (lbl == "Intensity" || lbl == "Spread")
+                           : (lbl == "Vib Depth" || lbl == "Vib Rate");
+      k->setEnabled(!dim);
+      k->setAlpha(dim ? theme::kDisabledOpacity : 1.0f);
+    }
+  }
 }
 
 void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
@@ -3486,9 +3505,11 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
   } else if (b.isEffect && b.effectKind == "c1Chorus") {
     // C-1 strip face: resync EVERY knob from the SAME spec list the build
     // uses (c1ChorusStripSpecs -- the bbdDelay pattern), so build + resync +
-    // labels + readouts can't drift. The Spread header toggle resyncs its own
-    // state in refreshModeLine (the bbdDelay rule: it runs right after this
-    // call on the in-place refresh path).
+    // labels + readouts can't drift. Stereo Spread is a grid knob now (the
+    // spc-1797562717247 wave removed the tapA toggle), so this loop owns its
+    // resync too; the mode-inactive grey-out re-applies in refreshModeLine
+    // (the bbdDelay rule: it runs right after this call on the in-place
+    // refresh path).
     const auto specs = c1ChorusStripSpecs(b);
     for (size_t i = 0; i < specs.size(); ++i) {
       const bool identity =
@@ -3639,8 +3660,6 @@ void NodeView::layoutStripKnobs() {
         px += 2 * 44 + 6;  // /2 + Fat hold the header slot (the 2026-12 mode wave dropped the Chor/Vib pair -- the mode menu picks it)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdChorus")
         px += 44 + 6;      // Clean holds the header slot (the bcChorus branch below lays it out)
-      if (blk0 && blk0->isEffect && blk0->effectKind == "c1Chorus")
-        px += 76 + 6;      // the Spread toggle holds the header slot (widened for "Spread: On/Off"; the c1 branch below lays it out)
       if (blk0 && blk0->isEffect && blk0->effectKind == "bbdDelay")
         px += 3 * 44 + 6;
       if (blk0 && blk0->isEffect && blk0->effectKind == "retroreverb")
@@ -3697,8 +3716,6 @@ void NodeView::layoutStripKnobs() {
     const bool june = blk && blk->isEffect && blk->effectKind == "juneChorus";
     const bool bcChorus =
         blk && blk->isEffect && blk->effectKind == "bbdChorus";
-    const bool c1Chorus =
-        blk && blk->isEffect && blk->effectKind == "c1Chorus";
     const bool uni = blk && blk->isEffect && blk->effectKind == "uniMod";
     const bool eb = blk && blk->isEffect && blk->effectKind == "echoBoost";
     const bool drive =
@@ -3731,12 +3748,6 @@ void NodeView::layoutStripKnobs() {
       // bounds (overlapping the bar after a kind switch) -- the preset bar
       // shifts right around it (the +44+6 slot shift above).
       st.tapA().setBounds(14 + nameW + 8, 23, 44, 22);
-    } else if (c1Chorus) {
-      // C-1 Chorus: the Stereo Spread toggle (the bbdChorus Clean slot,
-      // widened to 76 px for the "Spread: On/Off" text; refreshModeLine owns
-      // its label/state/onClick). The preset bar shifts right around it (the
-      // +76+6 entry above).
-      st.tapA().setBounds(14 + nameW + 8, 23, 76, 22);
     } else if (rev) {
       juce::TextButton* tbs[2] = {&st.tapA(), &st.tapB()};
       const int tx = 14 + nameW + 8;
