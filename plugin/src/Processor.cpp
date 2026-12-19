@@ -522,9 +522,16 @@ int TONE3000Processor::studioCompressorLatencyChainSamples() {
     for (int s = 0; s < kNumLanes; ++s)
       for (const auto& block : lanes[static_cast<std::size_t>(s)])
         if (block != nullptr && block->loaded && block->enabled &&
-            block->type == ChainBlockType::EFFECT &&
-            block->effectKind == EffectKind::StudioCompressor)
-          laneSum[s] += block->studioCompressor.latencySamples();
+            block->type == ChainBlockType::EFFECT) {
+          // Studio Compressor: 0 in zero-latency mode, the classic path's true
+          // latency with High Quality on. Stress-8: 0 in the Clean / 80Hz HPF
+          // characters, the 4x oversampler's true latency in the Dist
+          // characters. Both read the engine, not a hardcoded table.
+          if (block->effectKind == EffectKind::StudioCompressor)
+            laneSum[s] += block->studioCompressor.latencySamples();
+          else if (block->effectKind == EffectKind::Stress8)
+            laneSum[s] += block->stress8.latencySamples();
+        }
   }
   const int sides = stereoEnabled.load(std::memory_order_relaxed)
                         ? std::max(laneSum[laneIndex(ChainSide::Left)],
@@ -897,6 +904,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.juneChorus.prepare(chainRate);
   block.bbdChorus.prepare(chainRate);
   block.c1Chorus.prepare(chainRate);
+  block.stress8.prepare(chainRate);
   block.rackDelay.prepare(chainRate);
   block.rackReverb.prepare(chainRate);
   block.springReverb.prepare(chainRate);
@@ -1512,6 +1520,7 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
       block->outputMeterDbR.store(-60.0f);
       block->studioCompGrMeterDb.store(0.0f);  // GR idle: no reduction while parked
       block->fetGrMeterDb.store(0.0f);         // (same for the FET Compressor)
+      block->stress8GrMeterDb.store(0.0f);     // (same for the Stress-8)
       if (block->spectrum.isEnabled())
         block->spectrum.pushSamples(buffer.getReadPointer(0),
                                     numChannels > 1 ? buffer.getReadPointer(1) : nullptr,
@@ -1964,6 +1973,15 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->c1Chorus.process(buffer);
         // No mode trim -- the 2 modes share one signal path (level-parity by
         // construction; see ChainBlock.h's C-1 note).
+      }
+      else if (block->effectKind == EffectKind::Stress8) {
+        block->stress8.process(buffer);
+        // Meter exposure: the engine's GR is -60..0 dB (0 = idle); ship the
+        // negated REDUCTION AMOUNT (0..60) on the block's meter atomic so the
+        // UI store's 0-dB clip latch never fires on it (getMeterLevels reads
+        // it as the block payload's "gr").
+        block->stress8GrMeterDb.store(
+            juce::jmax(0.0f, -block->stress8.gainReductionDb()));
       }
       else if (block->effectKind == EffectKind::RackDelay) {
         block->rackDelay.process(buffer);

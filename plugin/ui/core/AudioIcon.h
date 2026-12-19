@@ -94,6 +94,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::OceanReverb) return custom_icons::kFxOceanReverb;  // dedicated ocean-wave art
   if (kind == EffectKind::FetCompressor) return audio_icons::kFetCompressor;  // the FET-compressor art (same as the COMP's FET mode)
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressor;  // the generic compressor art (no dedicated studio icon yet)
+  if (kind == EffectKind::Stress8) return audio_icons::kStress8;  // the dedicated hardware-faceplate compressor art (2026-12 testing wave)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbd;  // the analog bucket-brigade delay stomp
   if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorus;  // the dedicated ce-chorus art
@@ -171,6 +172,7 @@ inline const char* audioNodeIconFor(EffectKind kind, int delayMode, int compMode
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbdNode;  // the analog bucket-brigade delay node
   if (kind == EffectKind::RackDelay) return audio_icons::kRackDelayNode;  // the dedicated 80s studio-rack delay node
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressorNode;  // the generic compressor node art (no dedicated studio icon yet)
+  if (kind == EffectKind::Stress8) return audio_icons::kStress8Node;  // the dedicated Stress-8 faceplate node art
   return nullptr;
 }
 
@@ -202,6 +204,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "retroreverb") return audio_icons::kReverbNode;
   if (kind == "rackreverb") return audio_icons::kRackReverbNode;
   if (kind == "studioCompressor") return audio_icons::kCompressorNode;
+  if (kind == "stress8") return audio_icons::kStress8Node;  // the dedicated Stress-8 faceplate node art
   if (kind == "studioreverb") return audio_icons::kReverbNode;
   if (kind == "chorus") return custom_icons::kFxChorus;
   if (kind == "juneChorus") return audio_icons::kJuneChorusNode;  // the two-voice crossing-waves node art

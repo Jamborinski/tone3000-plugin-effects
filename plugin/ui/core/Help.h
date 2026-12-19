@@ -105,6 +105,15 @@ enum class Key {
   // standard block-level blend, not a c1 key).
   addEffectC1Chorus, effectC1Chorus, c1ChorusLevel, c1ChorusIntensity,
   c1ChorusVibDepth, c1ChorusVibRate, c1ChorusStereoSpread,
+  // Stress-8 (the stereo compressor). Block Mix rides effectMix like every
+  // other block, so there is no stress8Mix key of its own. The COLOR and
+  // DYNAMICS axes ride the header's two-axis mode selector (no keys of their
+  // own); the stereo Link control left the product (the engine links by
+  // default), so its key is gone too.
+  addEffectStress8, effectStress8, stress8InputGain, stress8InputTrim, stress8Threshold, stress8Attack,
+  stress8Release, stress8OutputGain, stress8Ratio, stress8DetectorMode, stress8Hpf,
+  stress8EqLowGain, stress8EqLowFreq, stress8EqMidGain, stress8EqMidFreq,
+  stress8EqMidQ, stress8EqHighGain, stress8EqHighFreq,
 };
 
 // The (touch-reworded when applicable) copy for a key.

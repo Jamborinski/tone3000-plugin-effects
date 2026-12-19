@@ -661,6 +661,64 @@ const DefaultPin kDefaultPins[] = {
      [](const t3k::ui::ChainItem& it) {
        return static_cast<double>(it.fetPreset);
      }},
+    // Stress-8: the fresh-insert defaults across every mirror (the
+    // C1Chorus/FetCompressor pattern -- the ChainBlock row, the
+    // ProcessorState load fallback and the ChainState parse fallback).
+    // Stress-8 sits in addEffectBlock's fully-wet mixNormalized list
+    // (ProcessorChain.cpp), so the mix pin guards that list the way the
+    // AmpTremolo row above does. The input-side pins are the 2026-12 input
+    // redesign's contract: the trim centres on 0 dB and the Gain drive
+    // inserts at +14 dB (loudness at defaults is deliberately NOT unity).
+    {EffectKind::Stress8, "stress8", "stress8InputTrim", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8InputTrim; }},
+    {EffectKind::Stress8, "stress8", "stress8InputGain", stress8::kS8GainDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.stress8InputGain; }},
+    {EffectKind::Stress8, "stress8", "stress8Threshold", 0.55,
+     [](const t3k::ui::ChainItem& it) { return it.stress8Threshold; }},
+    {EffectKind::Stress8, "stress8", "stress8Attack", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8Attack; }},
+    {EffectKind::Stress8, "stress8", "stress8Release", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8Release; }},
+    {EffectKind::Stress8, "stress8", "stress8OutputGain", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8OutputGain; }},
+    // Legacy save-compat field: the engine ALWAYS links; the face defaults
+    // to 1.0 (linked) and no control writes it any more.
+    {EffectKind::Stress8, "stress8", "stress8StereoLink", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.stress8StereoLink; }},
+    {EffectKind::Stress8, "stress8", "stress8Hpf", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.stress8Hpf; }},
+    {EffectKind::Stress8, "stress8", "stress8Ratio", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.stress8Ratio);
+     }},
+    {EffectKind::Stress8, "stress8", "stress8DetectorMode", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.stress8DetectorMode);
+     }},
+    {EffectKind::Stress8, "stress8", "stress8AudioMode", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.stress8AudioMode);
+     }},
+    {EffectKind::Stress8, "stress8", "stress8DynamicsMode", 0.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.stress8DynamicsMode);
+     }},
+    {EffectKind::Stress8, "stress8", "stress8EqLowGain", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqLowGain; }},
+    {EffectKind::Stress8, "stress8", "stress8EqLowFreq", 0.465,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqLowFreq; }},
+    {EffectKind::Stress8, "stress8", "stress8EqMidGain", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqMidGain; }},
+    {EffectKind::Stress8, "stress8", "stress8EqMidFreq", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqMidFreq; }},
+    {EffectKind::Stress8, "stress8", "stress8EqMidQ", 0.143,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqMidQ; }},
+    {EffectKind::Stress8, "stress8", "stress8EqHighGain", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqHighGain; }},
+    {EffectKind::Stress8, "stress8", "stress8EqHighFreq", 0.667,
+     [](const t3k::ui::ChainItem& it) { return it.stress8EqHighFreq; }},
+    {EffectKind::Stress8, "stress8", "mix", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.params.mix; }},
 };
 
 // The row value for one param key off a live processor's chain state.

@@ -118,6 +118,10 @@ function(t3k_add_native_ui target)
         "${T3K_UI_DIR}/../include/effects/vibrato"
         "${T3K_UI_DIR}/../include/effects/phaser"
         "${T3K_UI_DIR}/../include/effects/autowah"
+        # Stress-8: KnobScale.h (and the UI's Stress-8 readouts) include the
+        # ranges/DSP headers bare -- the same dirs the plugin build adds
+        # (plugin/CMakeLists.txt include/effects/stress8).
+        "${T3K_UI_DIR}/../include/effects/stress8"
         "${T3K_UI_DIR}/../include/effects/rackdelay"
         "${T3K_UI_DIR}/../include/effects/rackreverb"
         "${T3K_UI_DIR}/../include/effects/retroreverb"

@@ -275,6 +275,14 @@ inline constexpr const char* kSpaces =
 inline constexpr const char* kSpringReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 12.5c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 17c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/></svg>)svg";
 
+// Stress-8: a compact hardware compressor faceplate -- the ratio-position LED
+// row across the top (generic dots, the NUKE position one step larger), the
+// GR meter window with its needle at right, the redline indicator dots, the
+// four-knob control row and the small mix knob at the far right. No text of
+// any kind (the house de-brand rule: hardware-inspired, never a logo).
+inline constexpr const char* kStress8 =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="5.2" width="20.4" height="13.6" rx="1.4"/><circle cx="4.6" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="6.05" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="7.5" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="8.95" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="10.4" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="11.85" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="13.3" cy="8.3" r="0.55" fill="#ffffff" stroke="none"/><circle cx="14.8" cy="8.3" r="0.72" fill="#ffffff" stroke="none"/><rect x="16.6" y="7" width="4.2" height="2.9" rx="0.5" stroke-width="1.4"/><path d="M17.7 9.3 19.9 7.7" stroke-width="1.2"/><circle cx="17.3" cy="11.6" r="0.5" fill="#ffffff" stroke="none"/><circle cx="18.7" cy="11.6" r="0.5" fill="#ffffff" stroke="none"/><circle cx="4.6" cy="15.3" r="1.45" stroke-width="1.5"/><path d="M4.6 15.3 5.45 14.45" stroke-width="1.2"/><circle cx="7.75" cy="15.3" r="1.45" stroke-width="1.5"/><path d="M7.75 15.3 8.6 14.45" stroke-width="1.2"/><circle cx="10.9" cy="15.3" r="1.45" stroke-width="1.5"/><path d="M10.9 15.3 11.75 14.45" stroke-width="1.2"/><circle cx="14.05" cy="15.3" r="1.45" stroke-width="1.5"/><path d="M14.05 15.3 14.9 14.45" stroke-width="1.2"/><circle cx="19.2" cy="15.3" r="1.05" stroke-width="1.5"/><path d="M19.2 15.3 19.85 14.65" stroke-width="1.2"/></svg>)svg";
+
 inline constexpr const char* kTapeDelay =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.55" fill="#ffffff" stroke="none"/><path d="M8.3 11.7 Q12 13.1 15.7 11.7" stroke-width="1.6"/><circle cx="12" cy="17" r="1.5" fill="#ffffff" stroke="none"/></svg>)svg";
 
@@ -585,6 +593,11 @@ inline constexpr const char* kSpacesNode =
 
 inline constexpr const char* kSpringReverbNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 12.5c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/><path d="M3.5 17c1.3-2.4 2.7-2.4 4 0s2.7 2.4 4 0 2.7-2.4 4 0 2.7 2.4 4 0 2.5-2.4 3.5 0"/></svg>)svg";
+
+// Stress-8 node art: the same faceplate at node scale (LED row + GR window +
+// the knob row; the fine pointer ticks drop out at ~30px).
+inline constexpr const char* kStress8Node =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5.6" width="20" height="12.8" rx="1.4"/><circle cx="5.2" cy="8.9" r="0.6" fill="#ffffff" stroke="none"/><circle cx="7.2" cy="8.9" r="0.6" fill="#ffffff" stroke="none"/><circle cx="9.2" cy="8.9" r="0.6" fill="#ffffff" stroke="none"/><circle cx="11.2" cy="8.9" r="0.6" fill="#ffffff" stroke="none"/><circle cx="13.2" cy="8.9" r="0.75" fill="#ffffff" stroke="none"/><rect x="16.2" y="7.5" width="4.2" height="2.8" rx="0.5" stroke-width="1.4"/><path d="M17.3 9.7 19.5 8.1" stroke-width="1.2"/><circle cx="6" cy="14.9" r="1.35" stroke-width="1.5"/><circle cx="10.2" cy="14.9" r="1.35" stroke-width="1.5"/><circle cx="14.4" cy="14.9" r="1.35" stroke-width="1.5"/><circle cx="19" cy="14.9" r="1" stroke-width="1.5"/></svg>)svg";
 
 inline constexpr const char* kTapeDelayNode =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="18" height="17" rx="2"/><circle cx="8.3" cy="9.5" r="2.2"/><circle cx="15.7" cy="9.5" r="2.2"/><circle cx="8.3" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/><circle cx="15.7" cy="9.5" r="0.8" fill="#ffffff" stroke="none"/><circle cx="12" cy="17" r="1.7" fill="#ffffff" stroke="none"/></svg>)svg";

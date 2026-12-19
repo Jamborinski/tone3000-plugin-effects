@@ -9,6 +9,10 @@
 #include <string>
 #include <vector>
 
+// The Stress-8 law table (the single spelling of the factory default faces --
+// the same framework-free header KnobScale.h reads).
+#include "Stress8Ranges.h"
+
 namespace t3k::ui {
 
 // The lanes of the chain, in signal order: `head` (shared, ahead of a
@@ -388,6 +392,33 @@ struct ChainItem {
   double c1ChorusVibRate = 0.5;      // 0..1 -> 0.5..8 Hz vibrato rate
   double c1ChorusStereoSpread = 1.0; // 0..1 continuous L/R spread (default 1 = hard dry-left/wet-right)
   int c1ChorusMode = 0;              // 0..C1Chorus::kNumModes-1 (Chorus family 0/2/3/4, Vibrato family 1/5/6/7)
+  // Stress-8 (EffectKind::Stress8): stereo compressor. All params normalised
+  // 0..1; the engine maps to real units (mirrors ChainBlock.h defaults; the
+  // 2026-12 input redesign: trim centred at 0 dB, drive inserts at +14 dB).
+  // The block Mix stays the standard block-level params.mix -- NOT a stress8
+  // field.
+  double stress8InputGain = stress8::kS8GainDefaultFace;  // 0..1 -> drive 0..+30 dB (factory default +14 dB; the "Gain" knob)
+  double stress8Threshold = 0.55;    // 0..1 -> threshold -40..0 dBFS (0.55 = -18 dBFS)
+  double stress8Attack = 0.5;        // 0..1 -> attack 0.05..30 ms (log)
+  double stress8Release = 0.5;       // 0..1 -> release 50..3500 ms (log)
+  double stress8Hpf = 0.0;           // 0..1 -> audio HPF: 0 = Off, (0..1] -> 20..500 Hz log
+  double stress8OutputGain = 0.5;    // 0..1 -> makeup -24..+24 dB
+  double stress8EqLowGain = 0.5;     // 0..1 -> low shelf -12..+12 dB
+  double stress8EqLowFreq = 0.465;   // 0..1 -> 30..400 Hz log (~100 Hz)
+  double stress8EqMidGain = 0.5;     // 0..1 -> mid peak -12..+12 dB
+  double stress8EqMidFreq = 0.5;     // 0..1 -> 200..5000 Hz log (1 kHz)
+  double stress8EqMidQ = 0.143;      // 0..1 -> 0.5..4.0 (~1.0)
+  double stress8EqHighGain = 0.5;    // 0..1 -> high shelf -12..+12 dB
+  double stress8EqHighFreq = 0.667;  // 0..1 -> 2000..16000 Hz log (~8 kHz)
+  // The input trim (the "Input" knob): applied FIRST, ahead of the drive.
+  double stress8InputTrim = stress8::kS8InputTrimDefaultFace;  // 0..1 -> trim -24..+24 dB (0.5 = 0 dB)
+  int stress8Ratio = 0;              // 0..Stress8DSP::kNumRatios-1 (1:1 .. NUKE)
+  int stress8DetectorMode = 0;       // 0..Stress8DSP::kNumDetectorModes-1
+  int stress8AudioMode = 0;          // 0..Stress8DSP::kNumAudioModes-1 (COLOR axis)
+  int stress8DynamicsMode = 0;       // 0..Stress8DSP::kNumDynamicsModes-1 (DYNAMICS axis)
+  // LEGACY: the engine links the stereo detector by default; kept for state
+  // compatibility only (nothing feeds it to the engine).
+  double stress8StereoLink = 1.0;
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high

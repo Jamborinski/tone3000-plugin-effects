@@ -494,6 +494,9 @@ target_sources(${PROJECT_NAME}
         include/effects/c1chorus/C1Chorus.h
         include/effects/c1chorus/C1Denormals.hpp
         src/effects/c1chorus/C1Chorus.cpp
+        include/effects/stress8/Stress8DSP.h
+        include/effects/stress8/Stress8Ranges.h
+        src/effects/stress8/Stress8DSP.cpp
         include/effects/rackdelay/WetDelayBuffer.h
         src/effects/rackdelay/WetDelayBuffer.cpp
         include/effects/rackdelay/RackDelay.h
@@ -627,6 +630,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/tapeecho
 ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbdchorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/c1chorus
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/stress8
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod

@@ -1399,9 +1399,9 @@ struct DragScrollerTests : juce::UnitTest {
           // `return "Cabinet";`) -- pinned as-is, not a typo here.
           {"Chorus", "Tremolo", "Amp Tremolo", "Cabinet", "Cabinet", "C-1 Chorus",
            "Studio Chorus", "Uni-Mod", "Vibrato", "Phaser", "Auto Wah"},
-          {"Compressor", "FET Compressor", "Studio Compressor"},
+          {"Compressor", "FET Compressor", "Studio Compressor", "Stress-8"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 7, 11, 3, 4, 2};  // Modulation 10->11 (c1Chorus)
+      const int expectedCount[7] = {2, 5, 7, 11, 4, 4, 2};  // Dynamics 3->4 (stress8); Modulation 10->11 (c1Chorus)
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1425,7 +1425,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 34);  // OLD pin was 33 (pre-c1Chorus)
+      expect(total == 35);  // OLD pin was 34 (pre-stress8)
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1435,11 +1435,11 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 34 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 35 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 33 leaves (32 until
-      // autowah landed -- OLD count was 32), each leaf a
+      // the gallery's AddTile menu: seven categories, 35 leaves (34 until
+      // stress8 landed -- OLD count was 34), each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1466,7 +1466,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 34);  // OLD pin was 33 (pre-c1Chorus)
+      expect(total == 35);  // OLD pin was 34 (pre-stress8)
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)

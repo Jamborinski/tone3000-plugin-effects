@@ -191,6 +191,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // band left of the mode selector (full tiles only; created in the ctor).
   std::unique_ptr<GrMeter> grMeter_;
 
+  // Stress-8 only: the DYNAMICS-axis popup selector beside the COLOR combo
+  // (the header's second mode axis; Feed / FET / Program / Lift / AtMod).
+  // Full tiles only; the node strip's mode menu carries the same axis.
+  juce::TextButton dynPopup_;
+
   // Compressor only: PUNCH parallel-blend toggle (sits right of the power button).
   juce::TextButton mbcToggle_;
 

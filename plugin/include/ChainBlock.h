@@ -34,6 +34,7 @@
 #include "effects/junechorus/JuneChorus.h"
 #include "effects/bbdchorus/BbdChorus.h"
 #include "effects/c1chorus/C1Chorus.h"
+#include "effects/stress8/Stress8DSP.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -59,7 +60,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8 };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -93,6 +94,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Phaser) return "phaser";
   if (kind == EffectKind::AutoWah) return "autowah";
   if (kind == EffectKind::C1Chorus) return "c1Chorus";
+  if (kind == EffectKind::Stress8) return "stress8";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -128,6 +130,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "phaser") return EffectKind::Phaser;
   if (s == "autowah") return EffectKind::AutoWah;
   if (s == "c1Chorus") return EffectKind::C1Chorus;
+  if (s == "stress8") return EffectKind::Stress8;
   return EffectKind::Delay;
 }
 
@@ -729,6 +732,13 @@ struct ChainBlock {
   // FetCompressor::process(), read by the UI via getMeterLevels() (the "gr"
   // field of a block's payload). Inert for every other kind.
   std::atomic<float> fetGrMeterDb{0.0f};
+
+  // Stress-8 gain reduction -- the same REDUCTION-AMOUNT domain and plumbing
+  // as studioCompGrMeterDb above (0 = idle, up to 60; the negated engine GR,
+  // which is -60..0). Written by the audio thread right after Stress8DSP::
+  // process(), read by the UI via getMeterLevels() (the "gr" field of a
+  // block's payload). Inert for every other kind.
+  std::atomic<float> stress8GrMeterDb{0.0f};
 
   // Per-block 6-band EQ: on the wet signal after the model by default
   // (before Out Gain and the mix), or between the input gain and the model
@@ -1524,6 +1534,55 @@ struct ChainBlock {
             static_cast<float>(c1ChorusVibRate),
             static_cast<float>(c1ChorusStereoSpread)};
   }
+  // Stress-8 (EffectKind::Stress8): the 'Stress-8' stereo compressor -- a
+  // driven input stage into an always-on soft clipper, a level detector with
+  // eight detector shapes, five dynamics laws, a soft-knee gain law (eight
+  // ratios up to a brickwall), a tunable audio-path HPF, six saturation
+  // colors and a three-band post EQ (see effects/stress8/Stress8DSP.h). All
+  // params normalised 0..1 faces; the engine's setParams() does the real-unit
+  // mapping (input trim -24..+24 dB, drive 0..+30 dB, threshold -40..0 dBFS,
+  // attack 0.05..30 ms, release 50..3500 ms, HPF 20..500 Hz, makeup -24..+24
+  // dB, EQ bands +/-12 dB). The stereo detector is linked by default (the
+  // M/S detector shape is the per-side exception). Defaults are the 2026-12
+  // input redesign's: the Input trim centres on 0 dB, the Gain drive inserts
+  // at +14 dB (kS8GainDefaultFace -- loudness at defaults is deliberately not
+  // pinned to unity). ORDER MUST MATCH Stress8DSP::Params (positional).
+  double stress8InputGain = stress8::kS8GainDefaultFace;  // 0..1 -> drive 0..+30 dB (factory default +14 dB; the "Gain" knob)
+  double stress8Threshold = 0.55;   // 0..1 -> threshold -40..0 dBFS (0.55 = -18 dBFS)
+  double stress8Attack = 0.5;       // 0..1 -> attack 0.05..30 ms (log)
+  double stress8Release = 0.5;      // 0..1 -> release 50..3500 ms (log)
+  int stress8Ratio = 0;             // 0..Stress8DSP::kNumRatios-1 (1:1 .. NUKE)
+  int stress8DetectorMode = 0;      // 0..Stress8DSP::kNumDetectorModes-1
+  int stress8AudioMode = 0;         // 0..Stress8DSP::kNumAudioModes-1 (header COLOR axis)
+  int stress8DynamicsMode = 0;      // 0..Stress8DSP::kNumDynamicsModes-1 (header DYNAMICS axis)
+  double stress8Hpf = 0.0;          // 0..1 -> audio HPF: 0 = Off, (0..1] -> 20..500 Hz log
+  double stress8OutputGain = 0.5;   // 0..1 -> makeup -24..+24 dB
+  double stress8EqLowGain = 0.5;    // 0..1 -> low shelf -12..+12 dB
+  double stress8EqLowFreq = 0.465;  // 0..1 -> 30..400 Hz log (~100 Hz)
+  double stress8EqMidGain = 0.5;    // 0..1 -> mid peak -12..+12 dB
+  double stress8EqMidFreq = 0.5;    // 0..1 -> 200..5000 Hz log (1 kHz)
+  double stress8EqMidQ = 0.143;     // 0..1 -> 0.5..4.0 (~1.0)
+  double stress8EqHighGain = 0.5;   // 0..1 -> high shelf -12..+12 dB
+  double stress8EqHighFreq = 0.667; // 0..1 -> 2000..16000 Hz log (~8 kHz)
+  // The input trim (the "Input" knob): applied FIRST, ahead of the drive --
+  // append-only tail mirroring Stress8DSP::Params::inputTrim.
+  double stress8InputTrim = stress8::kS8InputTrimDefaultFace;  // 0..1 -> trim -24..+24 dB (0.5 = 0 dB)
+  // LEGACY state: the engine links the stereo detector by default (the Link
+  // control left the product in the 2026-12 testing wave). The field stays so
+  // older saved states load; nothing feeds it to the engine.
+  double stress8StereoLink = 1.0;
+  Stress8DSP::Params stress8Params() const {
+    // ORDER MUST MATCH Stress8DSP::Params exactly (positional):
+    // {inputGain, threshold, attack, release, ratio, detectorMode, audioMode,
+    //  hpf, outputGain, eqLowGain, eqLowFreq, eqMidGain, eqMidFreq, eqMidQ,
+    //  eqHighGain, eqHighFreq, inputTrim, dynamicsMode}.
+    return {stress8InputGain, stress8Threshold, stress8Attack,
+            stress8Release, stress8Ratio, stress8DetectorMode,
+            stress8AudioMode, stress8Hpf, stress8OutputGain,
+            stress8EqLowGain, stress8EqLowFreq, stress8EqMidGain,
+            stress8EqMidFreq, stress8EqMidQ, stress8EqHighGain,
+            stress8EqHighFreq, stress8InputTrim, stress8DynamicsMode};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -2212,6 +2271,7 @@ struct ChainBlock {
   JuneChorus juneChorus;
   BbdChorus bbdChorus;
   C1Chorus c1Chorus;
+  Stress8DSP stress8;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;

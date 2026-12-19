@@ -16,6 +16,9 @@
 // truth its wrapper (setParams) AND these mode-aware readouts read (see
 // ScModeRanges.h; framework-free, no engine internals).
 #include "ScModeRanges.h"
+// Stress8Ranges.h; same framework-free contract, feeds the Stress-8 choice-axis
+// readouts so the knob labels and the engine share ONE spelling.
+#include "Stress8Ranges.h"
 
 namespace t3k::ui {
 
@@ -145,6 +148,132 @@ inline const KnobScale& scLatencyMode() {
   }();
   return s;
 }
+
+// ---- Stress-8 stereo compressor -------------------------------------------
+// The continuous faces (input drive, attack, release) store the normalised
+// 0..1 face and display the real unit; the storage contract is the identity
+// face (same class as gainDb), so the block param and the knob agree exactly.
+// The three choice axes are detent cycles whose stored value is the plain int
+// index the engine reads; the readout names the choice from the shared
+// Stress8Ranges tables so the labels can never drift from the DSP.
+
+// Builds a detent cycle over `count` positions: toStored/fromStored carry the
+// stored int (0 .. count-1), the display map is 0 .. count-1, and the readout
+// calls nameOf(i). Mirrors the scLatencyMode / studioDelayStyle detent law.
+inline KnobScale s8DetentScale(int count, const char* (*nameOf)(int)) {
+  const int n = count - 1;
+  auto idx = [n](double v) { int i = (int)std::lround(v * n); return i < 0 ? 0 : (i > n ? n : i); };
+  KnobScale c;
+  c.toDisplay = [n](double v) { return std::lround(v * n); };
+  c.fromDisplay = [n](double d) { return d / n; };
+  c.toStored = [idx](double v) { return (double)idx(v); };
+  c.fromStored = [n](double d) { return d / n; };
+  c.format = [nameOf, n](double v) {
+    int i = (int)std::lround(v * n);
+    return juce::String(nameOf(i < 0 ? 0 : (i > n ? n : i)));
+  };
+  c.editText = c.format;
+  c.steps = count;
+  return c;
+}
+
+// Gain drive: normalised 0..1, displayed 0 .. +30 dB (identity storage). The
+// factory default face is +14 dB (stress8::kS8GainDefaultFace -- the 2026-12
+// input redesign; the drive is a normalized operating point -- the engine
+// divides the drive's small-signal gain out of the audio path, so the
+// defaults render unity). The In (input TRIM) knob (the other input-side
+// control) reuses gainDb(): the same -24..+24 dB identity law with 0 dB at
+// the centre face.
+inline const KnobScale& stress8InputGain() {
+  static const KnobScale s = [] {
+    KnobScale k = linear(0, 30, "dB", 1);
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Threshold: normalised 0..1, displayed -40 .. 0 dBFS (identity storage;
+// 0.55 = the -18 dBFS reference).
+inline const KnobScale& stress8Threshold() {
+  static const KnobScale s = [] {
+    KnobScale k = linear(-40, 0, "dB", 1);
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Attack: normalised 0..1, displayed on the log law 0.05 .. 30 ms.
+inline const KnobScale& stress8Attack() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return stress8::s8AttackMs(n); },
+                       [](double d) { return d <= 0.05 ? 0.0 : std::log(d / 0.05) / std::log(30.0 / 0.05); },
+                       "ms", 2);
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Release: normalised 0..1, displayed on the log law 50 .. 3500 ms.
+inline const KnobScale& stress8Release() {
+  static const KnobScale s = [] {
+    KnobScale k = make([](double n) { return stress8::s8ReleaseMs(n); },
+                       [](double d) { return d <= 50.0 ? 0.0 : std::log(d / 50.0) / std::log(3500.0 / 50.0); },
+                       "ms", 1);
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    return k;
+  }();
+  return s;
+}
+
+// Ratio: 8 detents (1:1 .. NUKE), stored as the 0..7 int the engine reads.
+inline const KnobScale& stress8Ratio() {
+  static const KnobScale s = s8DetentScale(stress8::kS8NumRatios, stress8::s8RatioName);
+  return s;
+}
+
+// Detector mode: 4 detents (Clean / SC HPF / Band Emph / Both).
+inline const KnobScale& stress8DetectorMode() {
+  static const KnobScale s = s8DetentScale(stress8::kS8NumDetectorModes, stress8::s8DetectorModeName);
+  return s;
+}
+
+// Audio-path HPF: the bottom face is Off; any face above it reads the log
+// 20..500 Hz law (the Rack Delay "HP 80 Hz" readout style).
+inline const KnobScale& stress8Hpf() {
+  static const KnobScale s = [] {
+    KnobScale k;
+    k.toDisplay = [](double n) { return stress8::s8HpfHz(n); };
+    k.fromDisplay = [](double d) { return stress8::s8HpfFace(d); };
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    k.format = [](double n) {
+      const double hz = stress8::s8HpfHz(n);
+      return hz <= 0.0 ? juce::String("Off")
+                       : juce::String(hz, 0) + " Hz";
+    };
+    k.editText = [](double n) {
+      const double hz = stress8::s8HpfHz(n);
+      return hz <= 0.0 ? juce::String("0") : juce::String(hz, 0);
+    };
+    return k;
+  }();
+  return s;
+}
+// The COLOR and DYNAMICS axes are no longer knob scales: they ride the
+// header's two-axis mode selector (the Color column names the 6 colors, the
+// Dynamics column the 5 gain-computer laws). The output makeup reuses
+// gainDb() (-24..+24 dB, identity storage); the post-EQ knobs reuse the
+// Studio Compressor scales (eqGainDb / eqLowFreqHz / eqMidFreqHz /
+// eqMidQ / eqHighFreqHz -- the same laws the engine's Stress8Ranges rows
+// pin). The stereo Link control left the product (the engine links the
+// stereo detector by default).
 
 // The StudioDelay STYLE: 3 detents (Single / Stereo / MS), stored as the
 // 0/1/2 int the engine reads. The knob clicks between the three + the readout

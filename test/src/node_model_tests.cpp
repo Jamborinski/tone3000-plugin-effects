@@ -80,10 +80,12 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   // OLD pin was 31u), then to 33 when autowah landed in Modulation (right
   // after phaser -- 2026-12-15, the dedicated envelope-filter wave; OLD pin
   // was 32u), then to 34 when c1Chorus landed in Modulation (right after
-  // bbdChorus -- 2026-12-17, the C-1 Chorus wave; OLD pin was 33u). The
-  // order IS the menu contract, shared with the gallery's AddTile menu.
+  // bbdChorus -- 2026-12-17, the C-1 Chorus wave; OLD pin was 33u), then to
+  // 35 when stress8 landed in Dynamics (right after studioCompressor -- the
+  // Stress-8 stereo-compressor wave; OLD pin was 34u). The order IS the menu
+  // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 34u);
+  ASSERT_EQ(p.size(), 35u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -112,12 +114,13 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[25].toStdString(), "compressor");
   EXPECT_EQ(p[26].toStdString(), "fetCompressor");
   EXPECT_EQ(p[27].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[28].toStdString(), "overdrive");
-  EXPECT_EQ(p[29].toStdString(), "imperator");
-  EXPECT_EQ(p[30].toStdString(), "timotheos");
-  EXPECT_EQ(p[31].toStdString(), "echoBoost");
-  EXPECT_EQ(p[32].toStdString(), "namamp");
-  EXPECT_EQ(p[33].toStdString(), "cabinet");
+  EXPECT_EQ(p[28].toStdString(), "stress8");
+  EXPECT_EQ(p[29].toStdString(), "overdrive");
+  EXPECT_EQ(p[30].toStdString(), "imperator");
+  EXPECT_EQ(p[31].toStdString(), "timotheos");
+  EXPECT_EQ(p[32].toStdString(), "echoBoost");
+  EXPECT_EQ(p[33].toStdString(), "namamp");
+  EXPECT_EQ(p[34].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
@@ -129,6 +132,7 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_STREQ(Model::paletteLabel("studioreverb"), "Studio Reverb");
   EXPECT_STREQ(Model::paletteLabel("bbdDelay"), "BBD Delay");
   EXPECT_STREQ(Model::paletteLabel("studioCompressor"), "Studio Comp");
+  EXPECT_STREQ(Model::paletteLabel("stress8"), "Stress-8");
   EXPECT_STREQ(Model::paletteLabel("uniMod"), "Uni-Mod");
   EXPECT_STREQ(Model::paletteLabel("imperator"), "Imperator");
   EXPECT_STREQ(Model::paletteLabel("timotheos"), "Timotheos");

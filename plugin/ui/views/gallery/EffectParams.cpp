@@ -652,6 +652,63 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::scLatencyMode(), "studioCompressorLatencyMode", "Mode",
          b.studioCompressorLatencyMode, help::Key::studioCompressorLatencyMode},
     };
+  if (k == "stress8")
+    return {
+        // Stress-8 stereo compressor (see Stress8DSP.h). The 2026-12 input
+        // redesign split the input side: In (the trim, applied FIRST,
+        // -24..+24 dB, 0 dB at the centre) + Gain (the drive, 0..+30 dB,
+        // factory default +14 dB -- a normalized operating point, the
+        // defaults render unity), then Thr / Ratio / Atk / Rel / Makeup /
+        // HPF / the three EQ gains / Detector, then the four EQ tuning knobs
+        // (strip-only, the studioCompressor pattern). The COLOR and DYNAMICS
+        // axes ride the header's two-axis mode selector (the Color column --
+        // Clean / Dist 2 / Dist 3 / Grit / Transformer / Class A -- and the
+        // Dynamics column -- Feed / FET / Program / Lift / AtMod), and the
+        // stereo Link control left the product (the engine links the stereo
+        // detector by default). The readouts show each control's
+        // native domain (dB, ms, Hz, detent names) via the Stress-8 + shared
+        // EQ scales in KnobScale.h -- not a generic %. Block Mix rides the
+        // standard block-level blend (effectMix), so there is no stress8 mix
+        // entry here. The tile face binds the FIRST eleven entries (the
+        // Detector + the four EQ tuning knobs are node-strip-only).
+        {&scales::gainDb(), "stress8InputTrim", "In", b.stress8InputTrim,
+         help::Key::stress8InputTrim},
+        {&scales::stress8InputGain(), "stress8InputGain", "Gain", b.stress8InputGain,
+         help::Key::stress8InputGain},
+        {&scales::stress8Threshold(), "stress8Threshold", "Thr", b.stress8Threshold,
+         help::Key::stress8Threshold},
+        {&scales::stress8Ratio(), "stress8Ratio", "Ratio", static_cast<double>(b.stress8Ratio),
+         help::Key::stress8Ratio},
+        {&scales::stress8Attack(), "stress8Attack", "Atk", b.stress8Attack,
+         help::Key::stress8Attack},
+        {&scales::stress8Release(), "stress8Release", "Rel", b.stress8Release,
+         help::Key::stress8Release},
+        {&scales::gainDb(), "stress8OutputGain", "Makeup", b.stress8OutputGain,
+         help::Key::stress8OutputGain},
+        {&scales::stress8Hpf(), "stress8Hpf", "HPF", b.stress8Hpf,
+         help::Key::stress8Hpf},
+        // The gallery row packs three EQ cells side by side at the 7-col
+        // face's 30-px pitch, so the gain labels take the shortest form that
+        // stays collision-free even at the adaptive fit's 10-px floor (the
+        // "Lo EQ" family intersects its neighbours there); the node strip's
+        // roomier rows carry "Low EQ" etc.
+        {&scales::eqGainDb(), "stress8EqLowGain", "Low", b.stress8EqLowGain,
+         help::Key::stress8EqLowGain},
+        {&scales::eqGainDb(), "stress8EqMidGain", "Med", b.stress8EqMidGain,
+         help::Key::stress8EqMidGain},
+        {&scales::eqGainDb(), "stress8EqHighGain", "Hi", b.stress8EqHighGain,
+         help::Key::stress8EqHighGain},
+        {&scales::stress8DetectorMode(), "stress8DetectorMode", "Detector", static_cast<double>(b.stress8DetectorMode),
+         help::Key::stress8DetectorMode},
+        {&scales::eqLowFreqHz(), "stress8EqLowFreq", "Lo Freq", b.stress8EqLowFreq,
+         help::Key::stress8EqLowFreq},
+        {&scales::eqMidFreqHz(), "stress8EqMidFreq", "Mid Freq", b.stress8EqMidFreq,
+         help::Key::stress8EqMidFreq},
+        {&scales::eqMidQ(), "stress8EqMidQ", "Mid Q", b.stress8EqMidQ,
+         help::Key::stress8EqMidQ},
+        {&scales::eqHighFreqHz(), "stress8EqHighFreq", "Hi Freq", b.stress8EqHighFreq,
+         help::Key::stress8EqHighFreq},
+    };
   if (k == "studioreverb")
     return {
         // 25-voice modelled studio reverb (see StudioReverb.h). The mode

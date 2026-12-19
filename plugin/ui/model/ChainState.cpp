@@ -420,6 +420,42 @@ ChainItem parseItem(const juce::var& v) {
     item.c1ChorusMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(C1Chorus::kNumModes) - 1.0,
         num(v["params"], "c1ChorusMode", 0)));
+    // Stress-8 (EffectKind::Stress8): the 17-carrier load (mirrors the
+    // ChainBlock.h + Stress8DSP.h NSDMI defaults -- the 2026-12 input
+    // redesign's trim 0 dB centre / drive +14 dB; the block Mix rides the
+    // standard params.mix path, not a stress8 key).
+    item.stress8InputGain = juce::jlimit(0.0, 1.0, num(v["params"], "stress8InputGain", stress8::kS8GainDefaultFace));
+    item.stress8Threshold = juce::jlimit(0.0, 1.0, num(v["params"], "stress8Threshold", 0.55));
+    item.stress8Attack = juce::jlimit(0.0, 1.0, num(v["params"], "stress8Attack", 0.5));
+    item.stress8Release = juce::jlimit(0.0, 1.0, num(v["params"], "stress8Release", 0.5));
+    item.stress8Hpf = juce::jlimit(0.0, 1.0, num(v["params"], "stress8Hpf", 0.0));
+    item.stress8OutputGain = juce::jlimit(0.0, 1.0, num(v["params"], "stress8OutputGain", 0.5));
+    item.stress8EqLowGain = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqLowGain", 0.5));
+    item.stress8EqLowFreq = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqLowFreq", 0.465));
+    item.stress8EqMidGain = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqMidGain", 0.5));
+    item.stress8EqMidFreq = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqMidFreq", 0.5));
+    item.stress8EqMidQ = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqMidQ", 0.143));
+    item.stress8EqHighGain = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqHighGain", 0.5));
+    item.stress8EqHighFreq = juce::jlimit(0.0, 1.0, num(v["params"], "stress8EqHighFreq", 0.667));
+    // The input trim (append-only carrier): a pre-redesign save carries no key
+    // -> it parses at the 0 dB centre face.
+    item.stress8InputTrim = juce::jlimit(0.0, 1.0, num(v["params"], "stress8InputTrim", stress8::kS8InputTrimDefaultFace));
+    // LEGACY carrier: the engine always links; loaded for state completeness.
+    item.stress8StereoLink = juce::jlimit(0.0, 1.0, num(v["params"], "stress8StereoLink", 1.0));
+    item.stress8Ratio = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Stress8DSP::kNumRatios) - 1.0,
+        num(v["params"], "stress8Ratio", 0)));
+    item.stress8DetectorMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Stress8DSP::kNumDetectorModes) - 1.0,
+        num(v["params"], "stress8DetectorMode", 0)));
+    item.stress8AudioMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Stress8DSP::kNumAudioModes) - 1.0,
+        num(v["params"], "stress8AudioMode", 0)));
+    // The dynamics axis (append-only carrier): a pre-wave-2 save carries no
+    // key -> it parses at Feed (the classic feedforward law).
+    item.stress8DynamicsMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(Stress8DSP::kNumDynamicsModes) - 1.0,
+        num(v["params"], "stress8DynamicsMode", 0)));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.

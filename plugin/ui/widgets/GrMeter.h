@@ -1,10 +1,10 @@
-// Studio Compressor + FET Compressor gain-reduction meter: a horizontal
-// amount bar (0..kMaxAmountDb, idle = dark) with a decaying peak-hold tick,
-// fed by the MeterStore id from MeterStore::blockGrId (the reduction AMOUNT
-// in dB, 0 = idle — see ChainBlock::studioCompGrMeterDb /
-// ChainBlock::fetGrMeterDb). Colours come from the
-// level-meter family's ramp (core/MeterScale.h) so it reads as part of the
-// DbMeter/DotMeter family.
+// Studio Compressor / FET Compressor / Stress-8 gain-reduction meter: a
+// horizontal amount bar (0..kMaxAmountDb, idle = dark) with a decaying
+// peak-hold tick, fed by the MeterStore id from MeterStore::blockGrId (the
+// reduction AMOUNT in dB, 0 = idle — see ChainBlock::studioCompGrMeterDb /
+// ChainBlock::fetGrMeterDb / ChainBlock::stress8GrMeterDb). Colours come
+// from the level-meter family's ramp (core/MeterScale.h) so it reads as part
+// of the DbMeter/DotMeter family.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>

@@ -86,10 +86,11 @@ juce::var MockSignal::meters(const juce::var& chain) {
     for (const auto& item : *items) {
       if (item["kind"].toString() == "effect"
           && (item["effectKind"].toString() == "studioCompressor"
-              || item["effectKind"].toString() == "fetCompressor")) {
+              || item["effectKind"].toString() == "fetCompressor"
+              || item["effectKind"].toString() == "stress8")) {
         // Gain reduction riding the same poll as the levels (the real
-        // backend ships "gr" for Studio Compressor and FET Compressor
-        // blocks): the player's
+        // backend ships "gr" for Studio Compressor, FET Compressor and
+        // Stress-8 blocks): the player's
         // level above a -20 dBFS "threshold" drives ~1.5 dB of reduction
         // per dB over, so the tile's GR meter moves with the notes.
         const float gr = juce::jmin(60.0f,

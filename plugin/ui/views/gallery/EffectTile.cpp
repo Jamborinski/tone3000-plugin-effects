@@ -345,7 +345,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
-                                : (block.effectKind == "volume" ? 1 : 3)))))))))),
+                                : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : 3))))))))))),
       compact_(size <= gallery::kStereoTileSize),
       // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
       // ([Link] when kEchoBoostShowLink) row fits the 224-px tile's y=44 band
@@ -451,10 +451,20 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   // built and sync'd but never added.
   const bool noTrioFace =
       (block_.effectKind == "wave" || block_.effectKind == "volume");
+  // Stress-8 (2026-12 input redesign): the generic In rail stays OFF the
+  // face -- the effect carries its OWN Input (trim) + Gain (drive) knobs, so
+  // the block-level In would be a confusing second input (the user's ask).
+  // The generic Out rail STAYS: it is the block-level overall output trim,
+  // distinct from the effect's Makeup knob (the user's "missing Out as an
+  // overall volume" call). Mix stays too: it is the wet/dry blend, not a
+  // gain stage.
+  const bool noInRail = (block_.effectKind == "stress8");
   if (!noTrioFace) {
     addAndMakeVisible(mix_);
-    addAndMakeVisible(input_);
-    // 2026-10-17 PLT face v2: Dwell/In re-shown in row 2 col 1 (always visible now).
+    if (!noInRail) {
+      // 2026-10-17 PLT face v2: Dwell/In re-shown in row 2 col 1 (always visible now).
+      addAndMakeVisible(input_);
+    }
     addAndMakeVisible(output_);
   }
   // The add-order slot map (mirrors wireEffectKnobs' knobAt): param i lives
@@ -1201,6 +1211,56 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     }
   }
 
+  if (block_.effectKind == "stress8" && !compact_) {
+    // Stress-8's header carries TWO mode axes: the COLOR combo (the
+    // Clean / Dist 2 / Dist 3 / Grit / Transformer / Class A list -- the
+    // studioCompressor combo pattern) and the DYNAMICS popup (Feed / FET /
+    // Program / Lift / AtMod -- the gain-computer law; dynPopup_). The GR
+    // meter takes the band's free left side (the studioCompressor split --
+    // the engine's gain reduction rides the block payload's "gr" through the
+    // MeterStore poll). Full tiles only, like the siblings.
+    for (int m = 0; m < Stress8DSP::kNumAudioModes; ++m)
+      modeCombo_.addItem(juce::String(stress8::s8AudioModeName(m)), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, Stress8DSP::kNumAudioModes - 1, block_.stress8AudioMode) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "stress8AudioMode", (double)m);
+        this->block_.stress8AudioMode = m;
+      }
+    };
+    modeCombo_.setHelpText("Stress-8 COLOR axis (Clean / Dist 2 / Dist 3 / Grit / Transformer / Class A)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(true);
+    dynPopup_.setButtonText(juce::String(stress8::s8DynamicsModeName(
+        juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1, block_.stress8DynamicsMode))));
+    dynPopup_.setClickingTogglesState(false);
+    dynPopup_.setHelpText("Stress-8 DYNAMICS axis (Feed / FET / Program / Lift / AtMod)");
+    dynPopup_.onClick = [this] {
+      juce::PopupMenu menu;
+      for (int d = 0; d < Stress8DSP::kNumDynamicsModes; ++d)
+        menu.addItem(d + 1, juce::String(stress8::s8DynamicsModeName(d)),
+                     true, block_.stress8DynamicsMode == d);
+      menu.showMenuAsync(
+          juce::PopupMenu::Options().withTargetComponent(&dynPopup_),
+          [this](int result) {
+            if (result <= 0) return;
+            const int d = result - 1;
+            this->services().chain.setBlockParam(blockId(), "stress8DynamicsMode", (double)d);
+            block_.stress8DynamicsMode = d;
+            dynPopup_.setButtonText(juce::String(stress8::s8DynamicsModeName(d)));
+          });
+    };
+    addAndMakeVisible(dynPopup_);
+    dynPopup_.setVisible(true);
+    grMeter_ = std::make_unique<GrMeter>(this->services().meters,
+                                         MeterStore::blockGrId(block_.blockId));
+    addAndMakeVisible(*grMeter_);
+    grMeter_->setVisible(true);
+  }
+
   if (block_.effectKind == "studioreverb") {
     // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
@@ -1642,6 +1702,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isSpringReverb = block_.effectKind == "springReverb";
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
+  const bool isStress8 = block_.effectKind == "stress8";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
   const bool isStudioChorus = block_.effectKind == "studioChorus";
@@ -1671,6 +1732,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isSpringReverb ? "Spring Reverb"
            : isOceanReverb ? "Ocean Reverb"
            : isFetCompressor ? "FET Compressor"
+           : isStress8 ? "Stress-8"
            : isAmpTrem ? "Amp Tremolo"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
@@ -1691,6 +1753,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isStudioCompressor ? help::Key::effectStudioCompressor
                   : isStudioReverb ? help::Key::effectStudioReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
+                  : isStress8 ? help::Key::effectStress8
                   : (isTrem || isAmpTrem) ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -1726,6 +1789,15 @@ void EffectTile::setBlock(const ChainItem& block) {
   if (block_.effectKind == "bbdChorus") {
     // Resync the Clean gain-stage toggle from the block.
     bbdTogClean_.setToggleState(block_.bbdChorusClean >= 0.5, juce::dontSendNotification);
+  }
+  if (block_.effectKind == "stress8") {
+    // Resync BOTH header mode axes from the block (the node strip's mode
+    // menu can change them under the tile).
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, Stress8DSP::kNumAudioModes - 1, block_.stress8AudioMode) + 1,
+        juce::dontSendNotification);
+    dynPopup_.setButtonText(juce::String(stress8::s8DynamicsModeName(
+        juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1, block_.stress8DynamicsMode))));
   }
   if (block_.effectKind == "echoBoost") {
     // Resync the two cycle strips + the Link toggle from the block.
@@ -2764,6 +2836,8 @@ void EffectTile::resized() {
   const bool retroReverbFull = retroReverb && !compact_;
   const bool studioCompressor = block_.effectKind == "studioCompressor";
   const bool studioCompressorFull = studioCompressor && !compact_;
+  const bool stress8 = (block_.effectKind == "stress8");
+  const bool stress8Full = stress8 && !compact_;
   const bool studioReverb = block_.effectKind == "studioreverb";
   const bool studioReverbFull = studioReverb && !compact_;
   const bool juneChorusFull = (block_.effectKind == "juneChorus") && !compact_;
@@ -2798,6 +2872,14 @@ void EffectTile::resized() {
     if (grMeter_ != nullptr)
       grMeter_->setBounds(4, 44, W - 14 - 120 - 10 - 4, 26);
     typeCycle_.setBounds(66, 4, 44, 20);
+  } else if (stress8Full) {
+    // The two header mode axes: the COLOR combo (6 names) on the right, the
+    // DYNAMICS popup (5 names) to its left (the studioReverb spaceToggle_
+    // precedent); the GR meter takes the band's free left side.
+    modeCombo_.setBounds(W - 14 - 96, 44, 96, 26);
+    dynPopup_.setBounds(W - 14 - 96 - 6 - 60, 44, 60, 26);
+    if (grMeter_ != nullptr)
+      grMeter_->setBounds(4, 44, W - 14 - 96 - 6 - 60 - 10 - 4, 26);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
@@ -3020,7 +3102,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : 3))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : (stress8Full ? 7 : 3)))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law); Stress-8 is 7-col (the In trim + Gain drive + the generic Out rail joined the face; Out rides row 1 col 3)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -3080,6 +3162,22 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Atk
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Makeup
     knobE_.setBounds(x, row1Y, colW, knobH);               // Rel
+  } else if (stress8Full) {
+    // 7-col Stress-8 face: row 1 = Mix | In(A) | Out | Gain(B) | Thr(C) |
+    // Ratio(D) | Atk(E) -- the ps list binds slots in order (In, Gain, Thr,
+    // Ratio, Atk, Rel, Makeup, HPF, Low, Med, Hi -> A, B, C, D, E, sig, mod,
+    // F, G, H, I). The Detector + the four EQ tuning knobs are node-strip-
+    // only (the 224px tile has no third row -- the studioCompressor pattern);
+    // the audio character rides the header combo. The generic Out rail (the
+    // block-level overall output trim) sits in col 3 right behind In -- the
+    // trio order; row 2 carries Rel + Makeup + the EQ row.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // In (trim)
+    output_.setBounds(x, row1Y, colW, knobH); x += colW;   // Out (block rail)
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Gain (drive)
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thr
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
+    knobE_.setBounds(x, row1Y, colW, knobH);               // Atk
   } else if (studioReverbFull) {
     // 6-col studioreverb face: row 1 = Mix | Decay | Pre | Size | Diffuse |
     // LoCut (the core shape group on the top row; the rest of the 12 knobs
@@ -3222,6 +3320,15 @@ void EffectTile::resized() {
     knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time / Drive
     knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Feedback, Fb / Tone, Bass
     knobC_.setBounds(x, row1Y, colW, knobH);               // Offset, Tone / p2
+  } else if (stress8 && compact_) {
+    // 3-col compact Stress-8: row 1 = Mix | In | Gain ON the 3-col grid.
+    // The default else's unconditional `x += colW` phantom column would
+    // push Gain (and everything after it) past the 160-px edge, so the
+    // compact face gets its own placement; Thr rides row 2 with the Out
+    // rail (the row-2 tail below).
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // In (trim)
+    knobB_.setBounds(x, row1Y, colW, knobH);               // Gain (drive)
   } else {
     mix_.setBounds(x, row1Y, colW, knobH); x += colW;
     if (convFull)
@@ -3250,9 +3357,11 @@ void EffectTile::resized() {
   // empty in Mod mode), Out (full delay)] / [Fb, (Mod in Mod mode else
   // unique), Out (compact delay)] / [p3, p4, Out] / [p2, Out].
   x = 4;
-  if (!convFull) {
+  if (!convFull && !stress8) {
     // Dwell/In on row 2 (full reverb re-shown it after the Mix move); the
-    // full conv tile parks Dwell on row 1, so row 2 starts at Width.
+    // full conv tile parks Dwell on row 1, so row 2 starts at Width. The
+    // Stress-8 face carries no In rail (its own Input trim + Gain drive
+    // knobs); the generic Out rail still ends the row.
     input_.setBounds(x, row2Y, colW, knobH);
     x += colW;
   }
@@ -3288,6 +3397,19 @@ void EffectTile::resized() {
     sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Knee
     knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi EQ
     modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Drive
+  } else if (stress8Full) {
+    // 7-col Stress-8 face row 2: Rel(sig) | Makeup(mod) | HPF(F) | Low(G)
+    // | Med(H) | Hi(I) | [empty] -- the ps list binds slots in order; Out
+    // moved to row 1's col 3 (right behind In), and the In rail stays off
+    // (the effect carries its own In trim + Gain drive). The empty slot
+    // keeps the row's rhythm.
+    sigKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Rel
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;  // Makeup
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;    // HPF
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;    // Low EQ
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // Med EQ
+    knobI_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi EQ
+    x += colW;                                             // empty slot (Out rides row 1 now)
   } else if (studioReverbFull) {
     // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out
     // (the ps list binds slots in order; In/Out bracket the row).
@@ -3438,7 +3560,8 @@ void EffectTile::resized() {
   } else {
     knobC_.setBounds(x, row2Y, colW, knobH); x += colW;
   }
-  output_.setBounds(x, row2Y, colW, knobH);
+  if (!stress8Full)
+    output_.setBounds(x, row2Y, colW, knobH);  // Stress-8 full parks Out on row 1 (col 3, behind In)
   if (convFullTile) {
     convPlot_.setBounds(4, 50, W - 8, 40);
   }
@@ -3488,6 +3611,7 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "echoBoost" ? "Echo Boost"
       : effectKind == "imperator" ? "Imperator"
       : effectKind == "timotheos" ? "Timotheos"
+      : effectKind == "stress8" ? "Stress-8"
       : "Chorus";
 }
 

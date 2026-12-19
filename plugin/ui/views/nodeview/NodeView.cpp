@@ -409,6 +409,58 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   return rev[juce::jlimit(0, 5, m)];
 }
 
+// Stress-8's two header axes, one hover line per menu row (the modeBlurb
+// law: the bottom help line must change per entry). COLOR = the 6 saturation
+// characters (stress8AudioMode), DYNAMICS = the 5 gain-computer laws
+// (stress8DynamicsMode); engine truth from Stress8DSP's shaper + gain-law
+// tables. The openModeMenu axisItem lambda attaches these as
+// ContextMenu::Item::helpText (the Rack Delay makeItem pattern). The em
+// dashes are UTF-8: decode through CharPointer_UTF8 -- the bare
+// juce::String(const char*) ctor is ASCII-only and mojibakes them on the
+// Windows hint bar (the pullCabinetPreview CharPointer_UTF8 law, m03344).
+static juce::String stress8AxisBlurb(const std::string& axisParam, int m) {
+  static const char* color[Stress8DSP::kNumAudioModes] = {
+      "No shaper stage — pure gain reduction, zero coloration and zero latency",
+      "Asymmetric tanh drive — a squared bias makes second-harmonic warmth dominate",
+      "Symmetric tanh clipping — odd-order harmonics, tighter and more aggressive",
+      "Crossover-crackle saturation — aggressive odd/even clipping",
+      "Hysteresis-style core saturation — even-order thickness; the low end lifts when quiet and sags under drive",
+      "Smooth fifth-order saturation — dense odd-harmonic color under a soft limit and a stabilizing smoother"};
+  static const char* dyn[Stress8DSP::kNumDynamicsModes] = {
+      "Classic feedforward compression — smooth, transparent gain reduction with a soft knee",
+      "Fast attack-and-recovery clamping — a tight knee snaps transients down and back",
+      "Program-dependent release — the deeper the reduction, the slower the recovery; an optical-style glide",
+      "Upward compression — quiet passages lifted, loud parts untouched",
+      "A slow 0.5 Hz LFO modulates the envelope speeds — the gain breathes with a gentle pump"};
+  if (axisParam == "stress8DynamicsMode")
+    return juce::String(juce::CharPointer_UTF8(
+        dyn[juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1, m)]));
+  return juce::String(juce::CharPointer_UTF8(
+      color[juce::jlimit(0, Stress8DSP::kNumAudioModes - 1, m)]));
+}
+
+// The Detector knob's per-detent hover line (the studioReverbSpaceTooltip
+// pattern: the house hover tooltip IS the component's help text, so the knob
+// carries the one-liner for the detent it is CURRENTLY set to; the
+// rebuildStripKnobs + updateStripKnobValues both-places rule keeps it in
+// step). Engine truth: the stress8DetectorMode help text + Stress8DSP's
+// detector path.
+static juce::String stress8DetectorTooltip(int detent) {
+  static const char* t[Stress8DSP::kNumDetectorModes] = {
+      "Clean — full-band detection; the detector listens to everything, flat",
+      "SC HPF 100Hz — a 100 Hz high-pass on the sidechain; heavy lows trigger less",
+      "Band Emph 6kHz — a +6 dB presence peak at 6 kHz in the detector; cymbals and shine steer the gain",
+      "Both — the sidechain high-pass and the presence peak together; lows eased, brightness weighted",
+      "SC LPF — a 250 Hz low-pass on the sidechain; bass-heavy triggers, bright material passes",
+      "RMS — the envelope follows the signal's energy, not its peaks; smoother metering",
+      "M/S — mid/side detection with a gain per side; a side transient no longer ducks the mid",
+      "Feedback — the detector taps the post-gain output; an auto-leveling law that settles gentler"};
+  // UTF-8 decode law (see stress8AxisBlurb): the table's em dashes are
+  // multi-byte; the ASCII-only juce::String(const char*) ctor mojibakes them.
+  return juce::String(juce::CharPointer_UTF8(
+      t[juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1, detent)]));
+}
+
 // The reverb TYPE row's blurb (mode 5's six subtypes carry their own;
 // the other modes' single self-type reuses the mode character).
 static juce::String reverbTypeBlurb(int m, int t) {
@@ -1015,6 +1067,8 @@ public:
   void setStudioDelayFace(bool f) { studioDelayFace_ = f; }
   bool studioCompFace() const { return studioCompFace_; }
   void setStudioCompFace(bool f) { studioCompFace_ = f; }
+  bool stress8Face() const { return stress8Face_; }
+  void setStress8Face(bool f) { stress8Face_ = f; }
   juce::Label& cabIrB() { return cabIrB_; }
   juce::TextButton& settingsExport() { return settingsExport_; }
   // NAM Amp face chrome: the Load-NAM button, the EQ-position toggle, the
@@ -1204,6 +1258,7 @@ private:
   KernelPlot cabPlotB_;
   bool studioDelayFace_ = false;  // the StudioDelay 20-knob 2-row face (m02102)
   bool studioCompFace_ = false;   // the StudioCompressor 10-knob 2-row face
+  bool stress8Face_ = false;      // the Stress-8 18-knob 2-row face (2026-12)
   juce::Label cabIrB_;
   // Conv IR chrome: Load IR + Export (both right of the CONVOLUTION
   // mode bar; Start/End/curves live on the face / curve bands).
@@ -1785,7 +1840,8 @@ void NodeView::resized() {
           || selB->effectKind == "studioCompressor"
           || selB->effectKind == "tapeEcho"
           || selB->effectKind == "rackDelay"
-          || selB->effectKind == "rackreverb")
+          || selB->effectKind == "rackreverb"
+          || selB->effectKind == "stress8")
       && strip_->isVisible();
   const int srBand = srStrip ? kh + 26 : 0;  // 26 = the row gap in layoutStripKnobs
   // June Chorus face: 14 knobs in 2 rows of 7 (the juneChorusStrip branch) —
@@ -2696,6 +2752,26 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     // second chain's reverb-family branch, whose tb state this kind must
     // assert itself (the final else's tb.setVisible(false) never runs for it).
     st.typeB().setVisible(false);
+  } else if (k == "stress8") {
+    // Stress-8: the mode line carries BOTH header mode axes -- the active
+    // COLOR and the active DYNAMICS law (the mode button's two-column menu
+    // picks them; the gallery tile's header combo + dynamics popup are the
+    // same axes). The GR bar joins the mode line (the
+    // studioCompressor / fetCompressor pattern): repoint it at THIS block's
+    // store id and reveal it. The strip carries no header toggles, so the bar
+    // takes the header row unshifted. The type button stays hidden --
+    // stress8 is listed in the second chain's shared preset-bar branch, whose
+    // tb state this kind must assert itself (the fetCompressor precedent).
+    modeLine = juce::String(stress8::s8AudioModeName(
+                   juce::jlimit(0, Stress8DSP::kNumAudioModes - 1,
+                                b.stress8AudioMode))) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) +
+               juce::String(stress8::s8DynamicsModeName(
+                   juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1,
+                                b.stress8DynamicsMode)));
+    st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
+    st.grMeter().setVisible(true);
+    st.typeB().setVisible(false);
   } else {
     modeLine = "Tone";
   }
@@ -2810,7 +2886,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
              || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay"
-             || k == "fetCompressor") {
+             || k == "fetCompressor" || k == "stress8") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one carries the Default row (the 2026-12-15
     // default-preset law wave gave it a factory table -- before that its
@@ -3033,6 +3109,71 @@ static std::vector<EffectParams> bbdDelayStripSpecs(const ChainItem& b) {
   return list;
 }
 
+// Stress-8 strip face (18 knobs, TWO ROWS OF 9 -- the stress8Face branch in
+// layoutStripKnobs): SINGLE SOURCE OF TRUTH for the strip's visual slot order
+// (the studioCompStripSpecs pattern). Both NodeView::rebuildStripKnobs (build)
+// and NodeView::updateStripKnobValues (resync) iterate THIS table, so the
+// build order and the resync order cannot drift apart.
+//
+// Visual layout (row-major, 9 + 9):
+// row 1 = Mix | In | Out | Gain | Thr | Ratio | Atk | Rel | Makeup;
+// row 2 = HPF | Low EQ | Med EQ | Hi EQ | Detector | Lo Freq | Mid Freq |
+//         Mid Q | Hi Freq.
+//
+// The generic Out rail is back (the user's "missing Out as an overall volume"
+// call): it is the block-level output trim, distinct from the effect's Makeup
+// knob -- the studioComp trio-prepend pattern, minus In. The In rail stays
+// OFF (the effect carries its own In trim + Gain drive knobs, so the
+// block-level In would be a confusing second input -- the gallery tile drops
+// it too). The 2026-12 input redesign split the input side: In = trim
+// (-24..+24 dB, applied FIRST), Gain = drive (0..+30 dB, factory default
+// +14 dB). The audio character rides the header mode menu (modeTable's
+// stress8 entry); the GR meter rides the header row (refreshModeLine).
+static std::vector<EffectParams> stress8StripSpecs(const ChainItem& b) {
+  std::vector<EffectParams> list;
+  auto add = [&](const KnobScale* scale, const char* param, const char* label,
+                 double raw, help::Key hk) {
+    list.push_back(EffectParams{scale, param, label, raw, hk});
+  };
+  add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+  add(&scales::gainDb(), "stress8InputTrim", "In", b.stress8InputTrim,
+      help::Key::stress8InputTrim);
+  add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+      help::Key::effectOutput);
+  add(&scales::stress8InputGain(), "stress8InputGain", "Gain",
+      b.stress8InputGain, help::Key::stress8InputGain);
+  add(&scales::stress8Threshold(), "stress8Threshold", "Thr",
+      b.stress8Threshold, help::Key::stress8Threshold);
+  add(&scales::stress8Ratio(), "stress8Ratio", "Ratio",
+      static_cast<double>(b.stress8Ratio), help::Key::stress8Ratio);
+  add(&scales::stress8Attack(), "stress8Attack", "Atk", b.stress8Attack,
+      help::Key::stress8Attack);
+  add(&scales::stress8Release(), "stress8Release", "Rel",
+      b.stress8Release, help::Key::stress8Release);
+  add(&scales::gainDb(), "stress8OutputGain", "Makeup", b.stress8OutputGain,
+      help::Key::stress8OutputGain);
+  add(&scales::stress8Hpf(), "stress8Hpf", "HPF", b.stress8Hpf,
+      help::Key::stress8Hpf);
+  add(&scales::eqGainDb(), "stress8EqLowGain", "Low EQ", b.stress8EqLowGain,
+      help::Key::stress8EqLowGain);
+  add(&scales::eqGainDb(), "stress8EqMidGain", "Med EQ", b.stress8EqMidGain,
+      help::Key::stress8EqMidGain);
+  add(&scales::eqGainDb(), "stress8EqHighGain", "Hi EQ", b.stress8EqHighGain,
+      help::Key::stress8EqHighGain);
+  add(&scales::stress8DetectorMode(), "stress8DetectorMode", "Detector",
+      static_cast<double>(b.stress8DetectorMode),
+      help::Key::stress8DetectorMode);
+  add(&scales::eqLowFreqHz(), "stress8EqLowFreq", "Lo Freq",
+      b.stress8EqLowFreq, help::Key::stress8EqLowFreq);
+  add(&scales::eqMidFreqHz(), "stress8EqMidFreq", "Mid Freq",
+      b.stress8EqMidFreq, help::Key::stress8EqMidFreq);
+  add(&scales::eqMidQ(), "stress8EqMidQ", "Mid Q", b.stress8EqMidQ,
+      help::Key::stress8EqMidQ);
+  add(&scales::eqHighFreqHz(), "stress8EqHighFreq", "Hi Freq",
+      b.stress8EqHighFreq, help::Key::stress8EqHighFreq);
+  return list;
+}
+
 // C-1 Chorus strip face (8 knobs, ONE row -- the default layout branch lays
 // it out, the delay/tremolo 8-knob precedent): trio + the 5 continuous dials.
 // Stereo Spread is a strip knob now (the spc-1797562717247 wave replaced the
@@ -3072,6 +3213,7 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
   // row-2 knobs looked missing at non-testbed widths).
   st.setStudioDelayFace(false);
   st.setStudioCompFace(false);
+  st.setStress8Face(false);
   // The cap must reach the gallery's full-conv face (3 trio + 9) — a tighter
   // cap silently drops trailing knobs (2026-10-17: 10 hid reverb LoCut
   // territory, user m00896). Dense strips shrink the face so 12 fit (task #9).
@@ -3140,6 +3282,19 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // hardwired to 100%).
     kMaxKnobs = 18;
     st.setStudioCompFace(true);
+  } else if (b.isEffect && b.effectKind == "stress8") {
+    // Stress-8: Mix + the generic Out rail + 16 effect knobs = 18 in a 2-row
+    // strip of 9 (row 1: Mix/In/Out/Gain/Thr/Ratio/Atk/Rel/Makeup, row 2:
+    // HPF/Low EQ/Med EQ/Hi EQ/Detector/Lo Freq/Mid Freq/Mid Q/Hi Freq --
+    // stress8StripSpecs() is the single source of that order). The generic
+    // OUT rail is back (the block-level overall output trim -- the user's
+    // "missing Out as an overall volume" call); the IN rail stays off (the
+    // effect carries its own In trim + Gain drive knobs -- the gallery
+    // tile drops In too). The audio character rides the header mode menu
+    // (modeTable) and the GR meter the header row (refreshModeLine). The
+    // stress8Face branch in layoutStripKnobs handles the 9 + 9 layout.
+    kMaxKnobs = 18;
+    st.setStress8Face(true);
   } else if (b.isEffect && b.effectKind == "juneChorus") {
     // June Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // juneChorusStrip branch in layoutStripKnobs handles the logical
@@ -3200,6 +3355,12 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // is excluded here: it rides the header row as a toggle button
     // (refreshModeLine), keeping the strip at trio + 15 = 18 = kMaxKnobs.
     list = studioCompStripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "stress8") {
+    // Stress-8 strip face (18 knobs, 2 rows of 9): stress8StripSpecs() is the
+    // single source of that order -- the resync path
+    // (updateStripKnobValues) iterates the SAME table, so build + resync +
+    // labels + readouts can't drift (the studioComp MAJOR-1 lesson).
+    list = stress8StripSpecs(b);
   } else if (b.isEffect && b.effectKind == "bbdDelay") {
     // BBD Delay strip face (15 knobs, 2 rows): bbdDelayStripSpecs() is the
     // single source of that order -- the resync path
@@ -3458,6 +3619,23 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
       k->setAlpha(dim ? theme::kDisabledOpacity : 1.0f);
     }
   }
+  // Stress-8: the Detector knob's hover tooltip names the detent it is
+  // CURRENTLY set to (the studioReverbSpaceTooltip pattern -- the house hover
+  // tooltip is the component's help text). updateStripKnobValues re-applies
+  // it on the in-place refresh path (the both-places rule: the fresh-pick
+  // path calls rebuildStripKnobs WITHOUT updateStripKnobValues, so both must
+  // own the tooltip or a fresh pick leaves the generic detector help text).
+  if (b.isEffect && b.effectKind == "stress8") {
+    const auto specs = stress8StripSpecs(b);
+    for (size_t i = 0; i < specs.size() && i < st.knobs().size(); ++i) {
+      if (specs[i].param == "stress8DetectorMode") {
+        st.knobs()[i]->setHelpText(stress8DetectorTooltip(
+            juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1,
+                         b.stress8DetectorMode)));
+        break;
+      }
+    }
+  }
 }
 
 void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
@@ -3561,6 +3739,24 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
           (specs[i].scale == &scales::percent() ||
            specs[i].scale == &scales::gainDb());
       setv(i, specs[i].scale, specs[i].raw, identity);
+    }
+  } else if (b.isEffect && b.effectKind == "stress8") {
+    // Stress-8 strip face: resync EVERY knob from the SAME stress8StripSpecs
+    // table the build uses (the studioComp pattern), so build + resync +
+    // labels + readouts can't drift.
+    const auto specs = stress8StripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+      // The Detector knob's hover tooltip follows the detent it is CURRENTLY
+      // set to (rebuildStripKnobs owns the fresh-pick side -- the
+      // both-places rule), so a drag or a preset load can't stale it.
+      if (specs[i].param == "stress8DetectorMode" && i < knobs.size())
+        knobs[i]->setHelpText(stress8DetectorTooltip(
+            juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1,
+                         b.stress8DetectorMode)));
     }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
@@ -4095,11 +4291,11 @@ void NodeView::layoutStripKnobs() {
       st.knobs()[i]->setBounds(sx0 + (2 + i) * cW, row1Y, cW, kh);
     for (int i = 0; i < 7; ++i)  // row 2: knobs 5-11 in columns 0-6
       st.knobs()[5 + i]->setBounds(sx0 + i * cW, row2Y, cW, kh);
-  } else if (st.studioCompFace() && n >= 10) {
-    // StudioCompressor (18 knobs): 2 rows of 9 — row 1 the trio + Thr..Knee,
-    // row 2 the re-seated EQ set (Sag | SC HP | the 3-band EQ gains | the
-    // tuning knobs; studioCompStripSpecs is the single source of that order).
-    // Same grid math as the n>=12 branch below.
+  } else if ((st.studioCompFace() || st.stress8Face()) && n >= 10) {
+    // StudioCompressor (18 knobs) / Stress-8 (18 knobs): 2 rows of 9 — row 1
+    // the first nine slots, row 2 the rest (studioCompStripSpecs /
+    // stress8StripSpecs are the single sources of those orders). Same grid
+    // math as the n>=12 branch below.
     const int perRow = 9;
     const int row1Y = knobTop;
     const int row2Y = row1Y + kh + 26;
@@ -4587,6 +4783,18 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                           [](int m) {
                             return juce::String(FetCompressor::circuitModeName(m));
                           }};
+  // Stress-8: the COLOR axis (the six saturation characters) is the kind's
+  // simple-list mode axis -- a menu param outside paramsFor (the gallery tile
+  // carries the same axis as its header combo; the DYNAMICS axis rides the
+  // same menu as a second column -- see openModeMenu's stress8 branch).
+  // The names come from the engine's law table (stress8::s8AudioModeName);
+  // the selection rides the stress8AudioMode param through setBlockParam --
+  // no re-seed needed (the engine's setParams is stateless per call).
+  if (kind == "stress8")
+    return ModeTableEntry{Stress8DSP::kNumAudioModes, "stress8AudioMode",
+                          [](int m) {
+                            return juce::String(stress8::s8AudioModeName(m));
+                          }};
   return std::nullopt;
 }
 }  // namespace
@@ -4661,6 +4869,41 @@ void NodeView::openModeMenu() {
     return it;
   };
   const auto anchor = strip_->modeB().getLocalBounds().getTopLeft();
+  if (k == "stress8") {
+    // Stress-8: the TWO header mode axes as a Rack-Delay-style two-column
+    // family menu -- COLOR (the 6 saturation characters, stress8AudioMode)
+    // and DYNAMICS (the 5 gain-computer laws, stress8DynamicsMode). Neither
+    // axis is a preset loader: the plain setBlockParam is the whole action.
+    // Two columns -> default row metrics (148px).
+    auto axisItem = [this, id](const std::string& axisParam, int m,
+                               const char* name) -> ContextMenu::Item {
+      ContextMenu::Item it;
+      it.label = name;
+      it.help = help::Key::nodeMode;
+      // Per-row hover text (the Rack Delay makeItem rule): the help line
+      // says what THIS mode does, not the generic axis text.
+      it.helpText = stress8AxisBlurb(axisParam, m);
+      it.onSelect = [this, id, axisParam, m] {
+        services_.chain.setBlockParam(id, axisParam, (double)m);
+      };
+      return it;
+    };
+    std::vector<ContextMenu::Column> cols;
+    ContextMenu::Column colorCol;
+    colorCol.header = "Color";
+    for (int m = 0; m < Stress8DSP::kNumAudioModes; ++m)
+      colorCol.items.push_back(
+          axisItem("stress8AudioMode", m, stress8::s8AudioModeName(m)));
+    cols.push_back(std::move(colorCol));
+    ContextMenu::Column dynCol;
+    dynCol.header = "Dynamics";
+    for (int d = 0; d < Stress8DSP::kNumDynamicsModes; ++d)
+      dynCol.items.push_back(
+          axisItem("stress8DynamicsMode", d, stress8::s8DynamicsModeName(d)));
+    cols.push_back(std::move(dynCol));
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
   if (k == "rackreverb") {
     // The 21 modes as an 8-column family menu (uneven heights OK). Plate is
     // split into the COMB plates (Plate 1 / Warm Plate 8) and the TANK/modal
@@ -5372,6 +5615,35 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"fetMid", b.fetMid},
         {"fetPresence", b.fetPresence},
         {"fetSat", b.fetSat},
+    };
+  if (b.effectKind.toStdString() == "stress8")
+    return {
+        // Mode wave (2026-12): stress8AudioMode FIRST (the house rule: the
+        // mode axis leads the capture) -- the engine's setParams is stateless
+        // per call (no re-seed law to order around), but the mode still leads
+        // so a recall re-creates the character before the faces land. The
+        // DYNAMICS axis rides right behind it (the header's second mode
+        // axis). Key order mirrors the presetFactoryTable stress8 rows. The
+        // legacy
+        // stress8StereoLink is NOT captured (the engine always links).
+        {"stress8AudioMode", (double)b.stress8AudioMode},
+        {"stress8DynamicsMode", (double)b.stress8DynamicsMode},
+        {"stress8InputTrim", b.stress8InputTrim},
+        {"stress8InputGain", b.stress8InputGain},
+        {"stress8Threshold", b.stress8Threshold},
+        {"stress8Attack", b.stress8Attack},
+        {"stress8Release", b.stress8Release},
+        {"stress8Ratio", (double)b.stress8Ratio},
+        {"stress8DetectorMode", (double)b.stress8DetectorMode},
+        {"stress8Hpf", b.stress8Hpf},
+        {"stress8OutputGain", b.stress8OutputGain},
+        {"stress8EqLowGain", b.stress8EqLowGain},
+        {"stress8EqLowFreq", b.stress8EqLowFreq},
+        {"stress8EqMidGain", b.stress8EqMidGain},
+        {"stress8EqMidFreq", b.stress8EqMidFreq},
+        {"stress8EqMidQ", b.stress8EqMidQ},
+        {"stress8EqHighGain", b.stress8EqHighGain},
+        {"stress8EqHighFreq", b.stress8EqHighFreq},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -6282,6 +6554,80 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"fetSat", pr.sat},
       };
       out.push_back(std::move(row));
+    }
+    return out;
+  }
+  if (kind == "stress8") {
+    // The Stress-8 factory set: Default (the exact fresh-insert NSDMI -- the
+    // 2026-12-15 default-preset law) + five playing positions (Vocal Comp /
+    // Drum Bus / Slow Opto / Nuke Limit / Grit Rhythm / Clean Lift -- six
+    // named rows under Default). Names are product language only. Key order
+    // mirrors presetCapture's stress8 branch (the mode axis leads). Applying
+    // a row drives every value through setBlockParam; the engine's setParams
+    // is stateless per call, so there is no re-seed law to order around.
+    struct Stress8Preset {
+      const char* name;
+      double audioMode, dynamicsMode;
+      double inputTrim, inputGain, threshold, attack, release, ratio;
+      double detectorMode, hpf, makeup;
+      double eqLowGain, eqLowFreq, eqMidGain, eqMidFreq, eqMidQ;
+      double eqHighGain, eqHighFreq;
+    };
+    static const Stress8Preset kStress8Presets[] = {
+        // Default: the EXACT fresh-insert NSDMI (the 2026-12 input redesign:
+        // trim 0 dB centre, drive +14 dB, thr -18 dBFS, makeup 0, HPF Off,
+        // EQ flat, 1:1; both mode axes at their first entry).
+        {"Default",     0.0, 0.0, 0.5, stress8::kS8GainDefaultFace, 0.55, 0.50, 0.50, 0.0, 0.0, 0.00, 0.50,
+                        0.465, 0.50, 0.500, 0.143, 0.50, 0.667},
+        // Vocal Comp: 4:1 over -20 dBFS, SC HPF detection, a ~90 Hz HPF, a
+        // gentle low cut + presence lift.
+        {"Vocal Comp",  0.0, 0.0, 0.5, 0.00, 0.50, 0.45, 0.55, 3.0, 1.0, 0.467, 0.55,
+                        0.45, 0.465, 0.500, 0.500, 0.143, 0.55, 0.667},
+        // Drum Bus: 10:1 over -16 dBFS, band-emphasised detection, a ~35 Hz
+        // HPF, flat EQ -- the glue position.
+        {"Drum Bus",    0.0, 0.0, 0.5, 0.10, 0.60, 0.60, 0.45, 5.0, 2.0, 0.174, 0.50,
+                        0.50, 0.465, 0.500, 0.500, 0.143, 0.50, 0.667},
+        // Slow Opto: the 10:1 dual-stage release at its slowest, a deep
+        // threshold, a touch of low lift.
+        {"Slow Opto",   0.0, 0.0, 0.5, 0.00, 0.45, 0.75, 0.70, 5.0, 0.0, 0.069, 0.52,
+                        0.55, 0.465, 0.500, 0.500, 0.143, 0.50, 0.667},
+        // Nuke Limit: brickwall over -30 dBFS, both detector shapes, hot
+        // drive -- the limiter position.
+        {"Nuke Limit",  0.0, 0.0, 0.5, 0.15, 0.25, 0.20, 0.35, 7.0, 3.0, 0.252, 0.45,
+                        0.50, 0.465, 0.500, 0.500, 0.143, 0.50, 0.667},
+        // Grit Rhythm: 3:1 into Dist 2 with a presence peak -- the drive bus.
+        {"Grit Rhythm", 1.0, 0.0, 0.5, 0.20, 0.60, 0.40, 0.50, 2.0, 0.0, 0.341, 0.50,
+                        0.50, 0.465, 0.550, 0.500, 0.143, 0.50, 0.667},
+        // Clean Lift: gentle 2:1 with a ~130 Hz HPF and a positive makeup --
+        // the transparent lift.
+        {"Clean Lift",  0.0, 0.0, 0.5, 0.00, 0.70, 0.50, 0.50, 1.0, 1.0, 0.581, 0.60,
+                        0.55, 0.465, 0.500, 0.500, 0.143, 0.55, 0.667},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kStress8Presets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"stress8AudioMode", p.audioMode},
+          {"stress8DynamicsMode", p.dynamicsMode},
+          {"stress8InputTrim", p.inputTrim},
+          {"stress8InputGain", p.inputGain},
+          {"stress8Threshold", p.threshold},
+          {"stress8Attack", p.attack},
+          {"stress8Release", p.release},
+          {"stress8Ratio", p.ratio},
+          {"stress8DetectorMode", p.detectorMode},
+          {"stress8Hpf", p.hpf},
+          {"stress8OutputGain", p.makeup},
+          {"stress8EqLowGain", p.eqLowGain},
+          {"stress8EqLowFreq", p.eqLowFreq},
+          {"stress8EqMidGain", p.eqMidGain},
+          {"stress8EqMidFreq", p.eqMidFreq},
+          {"stress8EqMidQ", p.eqMidQ},
+          {"stress8EqHighGain", p.eqHighGain},
+          {"stress8EqHighFreq", p.eqHighFreq},
+      };
+      out.push_back(std::move(pr));
     }
     return out;
   }

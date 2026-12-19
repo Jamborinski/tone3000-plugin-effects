@@ -161,6 +161,9 @@ std::vector<Shot> shots() {
       {"ampTremolo", gallery::kTileSize,
        "amp tremolo defaults (Style rides the node-strip mode menu, not the face)",
        [] { return effectItem("ampTremolo"); }, noKernel, false},
+      {"stress8", gallery::kTileSize,
+       "Stress-8 defaults (faceplate icon; header carries the audio-character combo + GR meter)",
+       [] { return effectItem("stress8"); }, noKernel, false},
       {"delay-shift", gallery::kTileSize, "delay shifted (Tape mode, 750 ms, Fb 65%)",
        [] {
          auto i = effectItem("delay");

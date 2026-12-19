@@ -654,7 +654,8 @@ juce::var MockBackend::getMeterLevels() {
           blocks->setProperty(item["blockId"].toString(), obj({{"in", -22}, {"out", -16}}));
         } else if (item["kind"].toString() == "effect"
                    && (item["effectKind"].toString() == "studioCompressor"
-                       || item["effectKind"].toString() == "fetCompressor")) {
+                       || item["effectKind"].toString() == "fetCompressor"
+                       || item["effectKind"].toString() == "stress8")) {
           // Frozen mid-compression state for the deterministic shots (the
           // live path is MockSignal): shotGrDb_ dB of reduction (14 by
           // default, like the real backend's "gr" field; TileShot --gr

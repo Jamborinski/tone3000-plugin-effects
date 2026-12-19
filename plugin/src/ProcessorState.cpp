@@ -493,6 +493,27 @@ blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       blockState.setProperty("c1ChorusVibDepth", block.c1ChorusVibDepth, nullptr);
       blockState.setProperty("c1ChorusVibRate", block.c1ChorusVibRate, nullptr);
       blockState.setProperty("c1ChorusStereoSpread", block.c1ChorusStereoSpread, nullptr);
+      // Stress-8 (EffectKind::Stress8) -- the 16-carrier positional pack (the
+      // save contract; ORDER mirrors Stress8DSP::Params).
+      blockState.setProperty("stress8InputGain", block.stress8InputGain, nullptr);
+      blockState.setProperty("stress8Threshold", block.stress8Threshold, nullptr);
+      blockState.setProperty("stress8Attack", block.stress8Attack, nullptr);
+      blockState.setProperty("stress8Release", block.stress8Release, nullptr);
+      blockState.setProperty("stress8Ratio", block.stress8Ratio, nullptr);
+      blockState.setProperty("stress8DetectorMode", block.stress8DetectorMode, nullptr);
+      blockState.setProperty("stress8AudioMode", block.stress8AudioMode, nullptr);
+      blockState.setProperty("stress8DynamicsMode", block.stress8DynamicsMode, nullptr);
+      blockState.setProperty("stress8Hpf", block.stress8Hpf, nullptr);
+      blockState.setProperty("stress8OutputGain", block.stress8OutputGain, nullptr);
+      blockState.setProperty("stress8EqLowGain", block.stress8EqLowGain, nullptr);
+      blockState.setProperty("stress8EqLowFreq", block.stress8EqLowFreq, nullptr);
+      blockState.setProperty("stress8EqMidGain", block.stress8EqMidGain, nullptr);
+      blockState.setProperty("stress8EqMidFreq", block.stress8EqMidFreq, nullptr);
+      blockState.setProperty("stress8EqMidQ", block.stress8EqMidQ, nullptr);
+      blockState.setProperty("stress8EqHighGain", block.stress8EqHighGain, nullptr);
+      blockState.setProperty("stress8EqHighFreq", block.stress8EqHighFreq, nullptr);
+      blockState.setProperty("stress8InputTrim", block.stress8InputTrim, nullptr);
+      blockState.setProperty("stress8StereoLink", block.stress8StereoLink, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -1129,6 +1150,33 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       block.c1ChorusVibDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusVibDepth", 0.5)));
       block.c1ChorusVibRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusVibRate", 0.5)));
       block.c1ChorusStereoSpread = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("c1ChorusStereoSpread", 1.0)));
+      // Stress-8 (EffectKind::Stress8): the 17-carrier load (the save contract;
+      // missing key -> factory default = backward compat). The load fallbacks
+      // carry the 2026-12 input redesign's defaults (trim 0 dB centre, drive
+      // +14 dB).
+      block.stress8InputGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8InputGain", stress8::kS8GainDefaultFace)));
+      block.stress8Threshold = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8Threshold", 0.55)));
+      block.stress8Attack = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8Attack", 0.5)));
+      block.stress8Release = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8Release", 0.5)));
+      block.stress8Ratio = juce::jlimit(0, Stress8DSP::kNumRatios - 1, static_cast<int>(blockState.getProperty("stress8Ratio", 0)));
+      block.stress8DetectorMode = juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1, static_cast<int>(blockState.getProperty("stress8DetectorMode", 0)));
+      block.stress8AudioMode = juce::jlimit(0, Stress8DSP::kNumAudioModes - 1, static_cast<int>(blockState.getProperty("stress8AudioMode", 0)));
+      block.stress8DynamicsMode = juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1, static_cast<int>(blockState.getProperty("stress8DynamicsMode", 0)));
+      block.stress8Hpf = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8Hpf", 0.0)));
+      block.stress8OutputGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8OutputGain", 0.5)));
+      block.stress8EqLowGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqLowGain", 0.5)));
+      block.stress8EqLowFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqLowFreq", 0.465)));
+      block.stress8EqMidGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqMidGain", 0.5)));
+      block.stress8EqMidFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqMidFreq", 0.5)));
+      block.stress8EqMidQ = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqMidQ", 0.143)));
+      block.stress8EqHighGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqHighGain", 0.5)));
+      block.stress8EqHighFreq = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8EqHighFreq", 0.667)));
+      // LEGACY carrier: the engine always links; the field loads for state
+      // completeness only.
+      block.stress8StereoLink = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8StereoLink", 1.0)));
+      // The input trim (append-only carrier): a pre-redesign save carries no
+      // key -> it loads at the 0 dB centre face.
+      block.stress8InputTrim = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8InputTrim", stress8::kS8InputTrimDefaultFace)));
       // RackDelay (EffectKind::RackDelay): the continuous 10..1500 ms time
       // (0..1) plus feedback/drive/HP/Dark/bits. The load fallbacks carry the
       // CURRENT factory defaults (house rule: match ChainBlock.h + RackDelay.h;
@@ -1472,6 +1520,10 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // over the saved values (the two modes share one signal path, but the
       // latch must still be clean before audio resumes).
       block.c1Chorus.setParamsFromState(block.c1ChorusParams());
+      // Stress-8: no mode latch (ratio / detector / audio are plain choice
+      // axes), so the plain setParams() is the whole restore -- the engine
+      // clamps + re-derives every coefficient from the restored faces.
+      block.stress8.setParams(block.stress8Params());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // the Smooth entry preset does NOT re-fire over a saved state (loading

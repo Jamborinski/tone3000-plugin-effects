@@ -123,6 +123,14 @@ struct KindSpec {
   // swept with the same cluster + pairwise-audibility law as toggleParam.
   // Trailing field so the positional rows above stay untouched.
   const char* toggleParam2 = nullptr;
+  // A SECOND integer-mode axis outside paramsFor (Stress-8's DYNAMICS
+  // column): swept with the same synthesized intModeAxis law as the first
+  // axis. `axis2Companions` ride EVERY render of this axis -- Stress-8's
+  // dynamics laws only bend the gain computer, which the factory 1:1 ratio
+  // detent hard-bypasses, so the axis sweeps at a compressing ratio.
+  const char* intModeAxis2 = nullptr;
+  int modeCount2 = 0;
+  std::vector<std::pair<std::string, double>> axis2Companions;
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -271,6 +279,30 @@ const std::vector<KindSpec>& kindTable() {
       // Pass A sweeps it at mode 0).
       {EffectKind::AutoWah, "autowah", "AutoWah", true, "autowahMode", 4, 1,
        96000, 0.5, false, false, false, false, "autowahDirection", true, nullptr},
+      // Stress-8: the stereo compressor with TWO header mode axes -- the
+      // COLOR axis stress8AudioMode (0..5: Clean / Dist 2 / Dist 3 / Grit /
+      // Transformer / Class A) and the DYNAMICS axis stress8DynamicsMode
+      // (0..4: Feed / FET / Program / Lift / AtMod). Both are menu params
+      // outside paramsFor: the COLOR axis rides the synthesized intModeAxis
+      // (all 6 colors pairwise-audible at defaults -- the shapers sit
+      // post-compressor, so they render even at the 1:1 factory ratio; the
+      // shaped modes' boundedness rides the seeded
+      // Stress8Test.DistCharactersAreBoundedAndFinite pin). The DYNAMICS
+      // axis rides intModeAxis2 with the 10:1 ratio companion (its laws only
+      // bend the gain computer, which 1:1 hard-bypasses). Detector stays a
+      // paramsFor detent knob; the envelope-side knobs (Attack/Release/
+      // DetectorMode/Threshold) ride the companionTable's compressing-ratio
+      // companion -- the factory ratio detent 0 is the 1:1 hard bypass. The
+      // 2026-12 input redesign's two input-side knobs (Input trim -24..+24
+      // dB, applied first; Gain drive 0..+30 dB, factory default +14 dB) are
+      // direct-gain controls: they move the level at EVERY ratio (the 1:1
+      // bypass only gates the gain law), so they need no companion row.
+      // Link left the product (the engine links the stereo detector by
+      // default); its liveness rides the seeded
+      // Stress8Test.AlwaysLinkedStereoDucksTheQuietChannel pin.
+      {EffectKind::Stress8, "stress8", "Stress8", true, "stress8AudioMode", 6, 1,
+       kRenderLen, 0.5, false, false, false, false, nullptr, true,
+       nullptr, "stress8DynamicsMode", 5, {{"stress8Ratio", 5.0}}},
   };
   return t;
 }
@@ -297,6 +329,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "rackDelay") b.rackDelayMode = mode;
   else if (std::string(kindString) == "tapeEcho") b.tapeEchoMode = mode;
   else if (std::string(kindString) == "ampTremolo") b.ampTremoloStyle = mode;
+  else if (std::string(kindString) == "stress8") b.stress8AudioMode = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -340,6 +373,24 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // gain/pan multiply silence until blend is turned on.
       {"cabLevelB", {{"cabBlend", 1.0}}},
       {"cabPanB", {{"cabBlend", 1.0}}},
+      // Stress-8 envelope-side knobs: the factory ratio detent 0 is the 1:1
+      // HARD BYPASS (Stress8DSP.cpp gainLaw: ratioR_ <= 1.0 returns 1.0), so
+      // at defaults the detector envelope AND the THRESHOLD knob gate nothing
+      // (the knee moves with the threshold, but a 1:1 law never bends).
+      // The sweep turns a compressing ratio (detent 5 = 10:1) on per the
+      // cabLevelB/cabBlend precedent -- the envelope side is only audible
+      // while the gain law actually bends.
+      {"stress8Attack", {{"stress8Ratio", 5.0}}},
+      {"stress8Release", {{"stress8Ratio", 5.0}}},
+      {"stress8DetectorMode", {{"stress8Ratio", 5.0}}},
+      {"stress8Threshold", {{"stress8Ratio", 5.0}}},
+      // Stress-8 post EQ: the freq/Q dials only move a band when its gain
+      // leaves 0 dB (the SmoothBand true-bypasses at |gain| <= 0.05 dB), so
+      // they ride the gain companion per the StudioCompressor EQ rows above.
+      {"stress8EqLowFreq", {{"stress8EqLowGain", 0.8}}},
+      {"stress8EqMidFreq", {{"stress8EqMidGain", 0.8}}},
+      {"stress8EqMidQ", {{"stress8EqMidGain", 0.8}}},
+      {"stress8EqHighFreq", {{"stress8EqHighGain", 0.8}}},
       // Delay BPM/subdivision only drive the time in note mode
       // (ProcessorChain.cpp:2965/2970: delayTimeMs = noteDurationMs(bpm, subdiv)
       // only when delaySynced).
@@ -705,20 +756,26 @@ void sweepParam(const KindSpec& spec, const EffectParams& p, int mode,
 }
 
 void sweepModes(const KindSpec& spec, const EffectParams& modeParam,
-                std::vector<std::string>& failures) {
+                std::vector<std::string>& failures,
+                const std::vector<std::pair<std::string, double>>& extraCompanions = {},
+                int countOverride = 0) {
+  // countOverride: the second integer axis (KindSpec intModeAxis2) sweeps its
+  // OWN modeCount; the first axis keeps spec.modeCount.
+  const int count = countOverride > 0 ? countOverride : spec.modeCount;
   std::vector<std::vector<float>> renders;
-  for (int m = 0; m < spec.modeCount; ++m) {
+  for (int m = 0; m < count; ++m) {
     std::vector<std::pair<std::string, double>> ov;
     ov.emplace_back(modeParam.param.toStdString(),
-                    knobToStored(*modeParam.scale, spec.modeCount > 1
-                                           ? static_cast<double>(m) / (spec.modeCount - 1)
+                    knobToStored(*modeParam.scale, count > 1
+                                           ? static_cast<double>(m) / (count - 1)
                                            : 0.0));
+    for (const auto& [cp, cv] : extraCompanions) ov.emplace_back(cp, cv);
     renders.push_back(renderKind(spec, ov));
   }
   auto reps = clusterRenders(std::move(renders));
   if (reps.size() < 2) {
     failures.push_back(std::string(spec.name) + ":" + modeParam.param.toStdString() +
-                       "  DEAD: all " + std::to_string(spec.modeCount) +
+                       "  DEAD: all " + std::to_string(count) +
                        " modes bit-identical");
     std::cout << "  [modes] " << spec.name << "  FLAGGED (all modes identical)\n";
     return;
@@ -732,7 +789,7 @@ void sweepModes(const KindSpec& spec, const EffectParams& modeParam,
                            " inaudible (maxdiff " + std::to_string(d) + ")");
     }
   std::cout << "  [modes] " << spec.name << "  " << reps.size() << "/"
-            << spec.modeCount << " distinct modes\n";
+            << count << " distinct modes\n";
 }
 
 // A 0/1 toggle param (not a paramsFor knob): sweep the stored values {0,1}
@@ -805,6 +862,18 @@ void sweepKindModeAxis(const KindSpec& spec, std::vector<std::string>& failures)
     };
     const EffectParams mp{&s, spec.modeParam, "Mode", 0.0, t3k::ui::help::Key::nodeMode};
     sweepModes(spec, mp, failures);
+  }
+  // The SECOND integer-mode axis (Stress-8's DYNAMICS column): same
+  // synthesized law + its companions (the axis only bends the gain computer,
+  // so it rides a compressing ratio).
+  if (spec.intModeAxis2 != nullptr) {
+    t3k::ui::KnobScale s;
+    const int n = spec.modeCount2;
+    s.toStored = [n](double v) {
+      return static_cast<double>(std::lround(v * (n - 1)));
+    };
+    const EffectParams mp{&s, spec.intModeAxis2, "Mode2", 0.0, t3k::ui::help::Key::nodeMode};
+    sweepModes(spec, mp, failures, spec.axis2Companions, spec.modeCount2);
   }
 }
 
@@ -929,6 +998,7 @@ T3K_SWEEP_KIND_TEST(UniMod)
 T3K_SWEEP_KIND_TEST(Vibrato)
 T3K_SWEEP_KIND_TEST(Phaser)
 T3K_SWEEP_KIND_TEST(AutoWah)
+T3K_SWEEP_KIND_TEST(Stress8)
 
 // PER-MODE liveness split (sweep-split wave): RackReverb's sweepAllModes full
 // coverage was ONE indivisible ~202.5 s TEST that pinned the default tier's

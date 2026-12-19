@@ -78,6 +78,11 @@ const Kind kKindRackReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("rackre
 // generic compressor node art -- like the FET comp sharing the family colour
 // with its own icon. It is a compressor, just an 8-character studio engine.
 const Kind kKindStudioCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("studioCompressor"), "Studio Comp"};
+// Stress-8: the compressor family colour (cyan = dynamics, shared with the
+// studio / FET comps) with the generic compressor node art -- it is a
+// compressor, just a stereo engine with a driven input, detector-shape and
+// audio-character axes.
+const Kind kKindStress8 = {juce::Colour(64, 224, 208), nodeKindGlyph("stress8"), "Stress-8"};
 // Studio Reverb: the reverb family colour (like the spring/ocean reverbs
 // sharing the reverb colour with their own icons) with the plain reverb node
 // art -- it is a reverb, just a 25-voice modelled studio engine.
@@ -124,6 +129,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "retroreverb") return kKindRetroReverb;
   if (effectKind == "rackreverb") return kKindRackReverb;
   if (effectKind == "studioCompressor") return kKindStudioCompressor;
+  if (effectKind == "stress8") return kKindStress8;
   if (effectKind == "studioreverb") return kKindStudioReverb;
   if (effectKind == "chorus") return kKindChorus;
   if (effectKind == "tremolo") return kKindTremolo;
