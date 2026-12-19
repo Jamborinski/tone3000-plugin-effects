@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:38056771eee684c11f9fdf9b57582f259bdd668fafabd47fcadc18d6aa3832e2",
+  "pageVersion": "sha256:156c40f993545b073267c84720ce2f291f2a3b37b8e37d1827ef6d311f793f78",
   "claims": [
     {
       "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
-      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 33 EffectKinds (ChainBlock.h:62 — the enum ends …Vibrato, Phaser, AutoWah, C1Chorus; C1Chorus appended 2026-12-17 after AutoWah; earlier growth: 32 with AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native JUCE UI; third-party attributions ship in THIRD-PARTY-NOTICES.md; wiki text is brand-free except the sanctioned measurement-provenance surface (the c1-chorus page and commit bodies).",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 34 EffectKinds (ChainBlock.h:63 — the enum ends …AutoWah, C1Chorus, Stress8; Stress8 appended 2026-12-18 after C1Chorus; earlier growth: 33 with C1Chorus, 32 with AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost).",
       "evidence": [
         {
           "resource": "repo://README.md#L3-L3",
           "version": "repo-lines-v1:sha256:8727fbd6d44e318eaec1b5010ebcbd7b12a03edc9edff912da24617769f0fdbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQyYTMyMWM3YWUzYzRhMjBmODExOTVjMWE1NzQ2ZTNmOTRkNjkzMGQ0MjdmZTQxNzBjMGUzZmRkM2E3ZmU5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlhMzgwMDhiYjk1MThkNTYwYTY2MzA5OWRkMjI1OGU3YzNjNTJhOGU5MTI1YzE3MGM0MDMwZWZjNjVlYmQyZCJ9"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L62-L62",
-          "version": "repo-lines-v1:sha256:88fabee5d9a69db5d2d378c11f4c8520ea2a8a2de1598bf59d9977f65b15becb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODhmYWJlZTVkOWE2OWRiNWQyZDM3OGMxMWY0Yzg1MjBlYTJhOGEyZGUxNTk4YmY1OWQ5OTc3ZjY1YjE1YmVjYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L63-L63",
+          "version": "repo-lines-v1:sha256:01fffb8d897f8739f51f1ec27ac754285a04a9d248f01f235cccccd27659e2ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFmZmZiOGQ4OTdmODczOWY1MWYxZWMyN2FjNzU0Mjg1YTA0YTlkMjQ4ZjAxZjIzNWNjY2NjZDI3NjU5ZTJhYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFmZmZiOGQ4OTdmODczOWY1MWYxZWMyN2FjNzU0Mjg1YTA0YTlkMjQ4ZjAxZjIzNWNjY2NjZDI3NjU5ZTJhYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         }
       ]
     },
@@ -51,6 +51,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-18T04:49:35.592Z"
+    "at": "2026-12-19T05:17:49.516Z"
   }
 }

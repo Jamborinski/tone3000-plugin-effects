@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8464e1a930d65d4957d10ec0322a49d1367dff681106874505e953607e04aa71",
+  "claims": [
+    {
+      "id": "claim_80da0a423793448fa0de206498aa46fc",
+      "statement": "Stress-8 is a feedforward level-detector compressor around a driven input stage: input -> IN drive -> always-on soft clipper -> split into the detector (clone of the driven/clipped input through optional SC HPF and band-emphasis, level follower with dual-stage program-dependent release, soft-knee gain law) and the audio path (clipped input * gain * driveNorm -> optional HPF -> color shaper -> 3-band post EQ -> makeup); the stereo detector is linked by default (one envelope from the louder channel, one applied gain) and the M/S detector shape is the per-side-gain exception.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8DSP.h#L10-L107",
+          "version": "repo-lines-v1:sha256:4cb425e5bd973a478772cf0693d717132b054298a637497c872a73dd4672d614:eyJzZWxlY3RlZExpbmVDb3VudCI6OTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImVhZjIyY2YwNzMyNTkyYzI0NzE0MWNiZTYxZWZhMTEwMTI2MTJmNWEzMTIyYjlhZjliYmFmNTJmNTcyNGQxOTQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjJmN2E5NzRkODk5NWU2NzlhN2Y3OWU5YTNhOTUyMWI3NTM0Mjc5NDM1YTQyZWNhNDJmYmIxMzFkYzQ0MGY0ZTAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNiMTE4NDExMzhiZTY5MGVlZjY0Y2VlYTQwZmFjZDFkODc3YTQyYWNiZDVmODY5MDFmMmU2ZTllYzljNzlkMzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcxYmEwNDYyYjI1NzYyNjM2MzBjNjlkNDZkODA1ZTcyY2Y3Y2Q5Zjc3ZTFjMThmNmFiZTcwYjRjY2M4ZTA2NmUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d98cb8789c154f7c9725a471b958e818",
+      "statement": "Stress8Ranges.h is the framework-free single spelling of every face-to-unit law: the engine, the processor state and the UI readouts (via KnobScale) all read the same laws, the discrete-choice ints are the append-only save contract, and static_asserts pin the table endpoints to the engine's parameter bounds so a drifted law fails the build.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8Ranges.h#L1-L20",
+          "version": "repo-lines-v1:sha256:799cb59d6834b4682e80e9ef010866af537be39b9521686b3b1de9cb73b2ff45:eyJzZWxlY3RlZExpbmVDb3VudCI6MjAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNkYzQ5NmNlNzEzZDBkMTg4Yjg1YjJjNzlhZDJiZjAwNWE5M2M3Y2E0NTMwMjJmZWFjYWRmNmEyZTBjNjViMDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjUyNGZlZGM4NTc3ODY2OWI2NTU5NDIzZDZjM2RlMTdjMjNiMWM2NzgxYTYyNGQ5MzZhYTIzMDFhNGNkNTI2ZGQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY4ZTkyODM2NDYyMGEyYTFhYWFlNmRlMTQ3ZmEwYTIyMzk2OGFjM2Y3NmMyMGVjZWE3ZGM0YjdkOTI2OWRiMzQifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8Ranges.h#L203-L236",
+          "version": "repo-lines-v1:sha256:cfd1085182cebe854f7a442b1934fcfb0cb8d94fe723ba518baa80dfcd80ba1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjlhOTg3ZTJjYjM1MTExMzc4NDliMzNiYTJlZWFjOTUwNzEwMzk3ODVhYTZlMjY3ZDVjN2IyYTBlZjgyNzk0ZDAiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjRmN2UzODI5NGYzN2JlZjIwMDE2MWUzYzY2OWZjNjRhNjViNWQ5Yjc4MTZmNzAwMWQzYzNkYjkzZjI1N2FiNzQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjoyLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZmMjYyNGNlNTgyYjJmNzAyYWRlNTAwYzI4ZTA2NTdjMmU3ODZjZmZmOWZlNTczYWZjZDJkNTliZDVmYjUwNDgifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L181-L215",
+          "version": "repo-lines-v1:sha256:cd5c95bee1b91f596279f4ede7ae41599bb1bcd2dd5c56aaa20fb1e5de2603f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MzUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ0MzAzYWNmNDFlMWUxMzk0MjJjNDQxYWQyZmY3NjA2NGM3NzhiMjc5MTVhMDc2N2I0YjkyYWI3NGFlNmFhMmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyYTYyMWQ1YjQ2ZTM4NjJlOWQ1M2EyZTQxZjA3NzUwYzFjMDA0M2IzZDE0MmU5MWVlZjEzNGE5YzJhNGE5YWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjgyMWZlMmJhM2VkMjMyZmFlMjQxYjc4YWEyNTgzMDhmNDRlMjZlNmEzM2YxNTdjMWU1OTRiYjExZmFkZWM2YzYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ1NzFhYzA3YmMxMGUwYzMzMGUyNmU0YWJhZjc5MTViNDVmZDJhYWZlODQ2NWYwZTg1OWEwZDFiYTJmNGEwY2UifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_796084ff36864bf79d61af50f3f0b7e4",
+      "statement": "The Gain drive is an operating point, not a level lift: the audio path is divided by the drive's small-signal gain (driveNorm_) so the quiet-signal output is drive-independent and the defaults render unity (pinned by a loudness regression test), while the detector keeps the driven level so higher drive engages compression harder; each shaped color additionally runs a per-mode pre-drive into the waveshaper and a per-mode output level-match trim so mode switches do not jump in volume.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8DSP.h#L50-L70",
+          "version": "repo-lines-v1:sha256:936717ee1a624500a10de24f4a9c226d56cccabae91e20f09174de44f1204db2:eyJzZWxlY3RlZExpbmVDb3VudCI6MjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI1MmFjYzExNmM4NWUxYmI0MmU3NDVkZWM5MDFmNjViMTA5MjA1YTI0ZWMzYjNhN2UxZmRiOTJhNTFhMzdkYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZWM5YTNhZTAyODAzMDc5NmJmYzM0Y2QyY2Y5MzkyNWM0ZDk3MTNjZjI5MDEzNDkyYmQxN2RjNDVjZDI4MWMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjBlZmRlMGE0NmYyNzVhYmE5ZWQ3M2MyNzUwMDViOTZjYzJkNGJlYTIxMTEzMjJjMWViNTZiN2NhMmZiYWMwMjUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwYzc0ZmE4YzJmN2FlMjE3ZDA5NDdmYmJjMzg4YTA2MzA4MDgxMjAwNTUxMDBiMzEyZWY2YjBkNzc3NDg0N2YifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8Ranges.h#L62-L70",
+          "version": "repo-lines-v1:sha256:f67d5e97a4bdb3603ed1c2bcbf3a5541a104b460ec0860e0a8bcbe9d8ecdb5c3:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjA4MTQzZGZjNDhjZTdhODMxMmVjYzUzYTI0ZWUwNDExOWIzZTdiMWRjYjJhNGI4OTE0NGRjNTYxNzEyYjhmNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjg5ZWNhMmU3N2Y1Y2ViZmZmYmFiYzczYTc0NTA4ZDk2ZjJiNTBjNjE2YTQ3ZDhkNmY1YTc0ZDQzNzIyZWFjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM1YzJjYTI3MjNkOWQyNWU3ZDQ2OWQ3YzhlNmFkZjc1ZDljYTg4MjcwYjNhMDJhZjAxZDM4NDVjYWVkZDE0NyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0c216fac1b694161b33cc1894b9867d5",
+      "statement": "Stress-8 exposes four choice axes as append-only int indices: an 8-step ratio table {1,2,3,4,6,10,20,100} displayed 1:1..20:1/NUKE, 8 detector shapes (4 sidechain-filter detents plus the mutually-exclusive SC LPF/RMS/M-S/Feedback topology detents), 6 color modes where every index >= 1 engages the 4x-oversampled shaper (and reports non-zero latency; Clean is latency-free), and 5 dynamics laws (Feed/FET/Program/Lift/AtMod) that re-derive the gain computer.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/stress8/Stress8Ranges.h#L126-L186",
+          "version": "repo-lines-v1:sha256:0f000f0f4a778a362dcf7bc653fa72b65773ae4f2bb1f53c4652188b1c8a85f5:eyJzZWxlY3RlZExpbmVDb3VudCI6NjEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjZlOTI0ZTE2Y2NmNjkzNjRmMTgxNGY4OWUzZjNmMWZhZDQzZmUyM2EwNGMyMGRhZmZkNjlhYTg0ZWU5OTg5ODAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNWVhMDBiMDlkNTlkNmI3MTlmYzFiZTBmZmJjYzFhMTZjYmM1MWQxNzg0YjE0NTIzMWEwYzVkYTUzNzZmY2UiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg0Yzk1NGE0Nzg2YTE4ODk5YmNiZTYwNDczNDQzNGFhYzNhMmJmN2VkMmM2NWZiZmNiODkwNGVlYTc3YmJjYzkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRjZDA1MmIzYjUxM2JiNmE5MjAxZDRhZWVjNGMyMTM2MGFmNjJlZWVhZWUwZWM4ZjFhNjAwZmY1NzdmNmMzNTkifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_2cf16b94a096486ca9418d5a36e382ee",
+      "statement": "Stress-8 metering and latency follow a lock-free contract: the engine exposes GR as a -60..0 dB relaxed atomic (0 = idle) plus peak-dBFS in/out levels read directly from the UI thread; the processor stores the negated reduction amount (0..60) on the block's stress8GrMeterDb so the UI store's 0-dB clip latch never fires on it; latencySamples() reports the 4x oversampler's filter latency and the chain sums it into the block's reported latency.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L738-L741",
+          "version": "repo-lines-v1:sha256:662b7a6800371ef76c680ce5d589f2dc0982b2f47c7a40cb53268b23ab3c247a:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ3OThkZGU1MzAzNzVkZThhZjllNDI3NzhjMmEwMmQ3YmNjY2UxNWI1ZWQ0NDg5ODcxM2MxYWM1MjJjZDU4MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyZWYwZDIxNjBlNDIyZDUwNzc1Yjg0MWUzZjU5Yjg2NWEwYzdhYTEwMTA3OTEzOGYzMzdmNTRiZWM3YjJlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTAxOWQxZDUwMjUzMzhjZjg0YzRkOWI2YTYwNTliMzNmOTdmN2QzNjIzNDE4MjcxNTIwYzEzMmQxN2Q0Nzk1NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTMzNWI1MGRhNDc0YWVlYTE4YThiM2QxYzkwYmFhYWNkODdiNDc4ZTBiZjRkNjQ2Yjg0YjhlMmM0OGZkZTBmMCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L1977-L1985",
+          "version": "repo-lines-v1:sha256:9a80e90a35170150a3161fdaabea77870dc636167880ab3edb558399550f168b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk4OTE3ZTUzN2ExODNhMTAwNGM4MzQ3NGYwZTU2OTJmMjAxMWE0NTA0YTAzYzIxZDUzNDI5ZWU3MGFiM2VlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI2MmY2MGQ4NTkwYTU3OWNmNDZmOGQ2NzM3OGM0YzU3MmI5NjJjZWNjZGI5MGM3YTVmN2I0MmI5NjA3ODJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGMxODM1YzI3ZmUzZjc0NTg2N2ZiMTZkNTIyODQzZmFmMTQ3YzNlNDY5MjNiZmJmYWRjMDEyZmE1ZjRjMThjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDExNTAxNGFhOWYwZjIwYzJmNGJmNWRjYWNlNjdiNGFjNDRiYTQ0NDBlNWNiOGEzMzBjMzk1MTllNjBjZmZhMCJ9"
+        },
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L532-L533",
+          "version": "repo-lines-v1:sha256:55580c17c8f0ca66038d0d1bd228d6061cbf79fbb1889d979e477534f45507e9:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRlMTUzMWNjNGY5ZTc1NGZhYzc2ZGViYTMxZGI5YjZjZDhhNWM1YTY5NTk1ZmQ3ZDdlMGRhYzU3NTAyMzA5YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzNhOGY2Mjg0YTcyZjQzYTgxMWY3OTUyYTk2YTY1MWY4N2ExOGJmNzVkYWIyZmFlNmU5MTNkMTQ2NmI3ZTA3NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDJiZjBlYTE2MjE1ZDA0YTlhYTM3ODE2ZjExYmY2ZjNlY2RlNmIxNGMzYTNhNzU3ZDc0NmU2YmRhYmNhNTIxNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTBjMGNhNmQ3NzU5YTkyZWM3NTQ3MTcwYTBhNTQ4YzMwNWRjZGZhY2JkNWU0YjcwMjg0NzM0N2E0ODVmNWIzNCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_97828972ab6041bfaa6471f55720b73f",
+      "statement": "Stress-8 persists every parameter as a stress8* block property (eight continuous faces plus the ratio/detector/color/dynamics ints), and the fresh-insert NSDMI in ChainBlock.h must match Stress8DSP::Params positionally; the factory default faces are pinned once in Stress8Ranges.h and shared with the UI model.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L1549-L1560",
+          "version": "repo-lines-v1:sha256:8e942b20a86884cecd913976bd4e36216e7cf10ee5c6354ef44a13d9ac334509:eyJzZWxlY3RlZExpbmVDb3VudCI6MTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZGM0YzE5OTcwYWM5ZDA3NGNhOWJkYmUxMjUwYjFjMzQ2YWQyMzgwYmYwNTIxOGI0ODNkMTM5MzlhYzVjMDUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImRkZjQ4MWViZDFlYTQ5ODRhNjcyN2Q5ODc1YTQ5Yjg4N2ViNGZmZDU1YWZhNWI4NGJiYWM3ZjVkMTcxMTRhNjgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjNlZjIyNTM5NDViMDVjMmYzOGI5YjlhMGI4NGQ1YjBmNTM4ZGYyZDRjMGMzNTM3YjcwZDI4OWNhMGMzMGQzYzUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImY1M2M3MWFjOWZmNjA2MzNjMjkzZmZjMzk3ZTA0ZWY1M2FiNGUwNTBhMDdmM2MxZmM5NWNlODZmMzVlNDFhMGUifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L498-L515",
+          "version": "repo-lines-v1:sha256:7576d211cee5091b7114c49ddc418f5167378a4ff958d7480614e235a544e9cb:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY2YTY1ZThhYmZjYzcwMjcwM2U2OTNiYjIzODNkYWUyNDM1OTUzZDdhZjdkZjM4MmYzNjhhZmJiMzkyMWI0NDgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjEwNjYxMGY3OGUwYmVhMjVmZjkzOTgzNjc3ZjZlYTVhMTdhYmIxZDRjNDM3NTYzYTdmNWUzZGQyNGZmNjk3MjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhjYzdmMjgxZTVhZTlkZTEwMjE3YTYwZWUxYjRhYTA2MWMzNjM2OGFjN2ZiMDA3MjcwM2UyZTEwODJmNGRjYjIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ5YTc3NTkyYWExNTcxYWQ4NzRlZjFmZjQ2NjYzMDMxMjUwNDQxMGNmNTc2Y2FkNDRiYTYwY2FmMzY4YjRmN2UifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/model/ChainState.h#L12-L14",
+          "version": "repo-lines-v1:sha256:e406e38fe0030d212f09fd7371e9914b70c4666a1e553545eb3c5519a333aab9:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQzMmIyOThjNWJmNGU4MDk5YzViZTZjMWQzZWFkNTZmOWM5MzUwM2VhZTg2NzI5OTZjNDNmMzg4OGEwNTkwMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGVhOGVjZjZlYmM3ZThjOGQxYzg0ZTY3YjkyMjFhOGYyM2FhOGNlYmYxZTBjNWNlMTMwNmI2YmU3ODNiMGE0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWVjNDYwZDFjNWNjYTMxNWMyYTJmYmVhOGM5N2JiM2EzYzBlZTg3Njg0NGUzMmZlY2MzODJmYjdlN2MwODI5MiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGYwYjQxZTQ1YzdlMGMxMGNhNjAzMjQ4OGE4YTBlOTE2ZmU4MGMzNjM4YjFkMTBiYzYyYTJiN2I2YzRlNjA1NSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9b43f95b4ed44563923630d9cc222c3a",
+      "statement": "Stress-8 ships a 7-row factory preset set (Default + Vocal Comp + Drum Bus + Slow Opto + Nuke Limit + Grit Rhythm + Clean Lift) whose Default row is the exact fresh-insert NSDMI per the Default-row law; applying a row drives every value through setBlockParam and the engine's setParams is stateless per call, so there is no re-seed law to order around.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L6559-L6611",
+          "version": "repo-lines-v1:sha256:504118f233ffedad4b70d86f834377b3f85d4ba517ce2581cfb459c85774d19c:eyJzZWxlY3RlZExpbmVDb3VudCI6NTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI3ZTU3ODhkNWQ5ZDczZDI0YTgxZGJjMGE1YTc0YmZhODJjOWMzYjNhZjk5ZTUyYWY3OTZlOTBiNDY4YThhM2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMmQxNWEwOGQ0ZWNlZWEyOWRkYjJlNzIxNmZjZmQyOGEwZWYxNWI0ZTEzM2NhOGU2OWRiN2EyOGYzNWRmMzgiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjAyOWI1Zjg5ZDFkYjJhNDcyOGQxY2Y4MTBiODAwOGYyNDY1OTM3NDQzNWZkOTI0MjM0NjllYjBjOWFmNjBmYTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI5ZjkzODVmMjY2M2UwNTZhOWI2Nzk5OTQwOGFjZDY4YzA5N2NmY2M4OTBiN2Y0YzRmYTExMTc4ZmE0Mzg2MzAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_7a4c43b9b2ac4859bc3a7b87c8c37993",
+      "statement": "Stress-8's test battery is 34 TESTs in one Stress8Test suite (test/src/stress8_tests.cpp), extended by the family rows: the all-params sweep entry sweeps the COLOR axis (6) x DYNAMICS axis (5) with the attack/release/detector sweeps gated on stress8Ratio = 5 so compression is engaged, the chain-load restore tests pin the stress8* property round-trip, and the node-model palette pin carries 35 kinds with stress8 at p[28].",
+      "evidence": [
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp#L283-L305",
+          "version": "repo-lines-v1:sha256:c48932ac25ce65bc4f77e8ae7f2d250d76a6b0b2e9b683048b585a73fea58607:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdiYmI4ZDEwMmVjODE2MjFmNTk1MDVmMWViYzRkNGVmZWViMzg5YTIzMzUxY2YzMjEzYTU4OWRkOGIyYzk4M2YiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjNlM2VkYWVlYzhkMmYzNzFmNDk4YTNlNzBmOWM4ZWYxMTFkNDI0YzE5ZWI4MTVlMTVhODhkZTI1NmJjMzg4YmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjZlOWY4YWY1MWE1YTRkYTBiNzQ5MDc1ZDMyNmQ0Y2FiYWY3YTE3MmViNDk3NWE4ZGQ4ZDM2ZjliZGNlZDhlM2EiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE0Yjc1MjM5NzQzZmRhZmNmMWNkODE4Nzc2NDk2YjA3OWZiMzQwM2RjMzk5MmVjNDVhYzBkMWE3ZGVmZGU5OTUifQ"
+        },
+        {
+          "resource": "repo://test/src/node_model_tests.cpp#L84-L135",
+          "version": "repo-lines-v1:sha256:27a162073bfefb301ef0ea277bf71635b8894bb998d2a95e4962157ca8b88668:eyJzZWxlY3RlZExpbmVDb3VudCI6NTIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY1OGViM2Q2MjRhNzcyMzk3MGRiNGRhMThkZGRhM2U1OWU1ODZhY2QyYzQ1MWEyMzRlNGY5MzIwNjBhNTg4MDkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjczOTdiOTkzNTdiNGIzN2VlNDM2OTVmMjE1M2NmYjAzNTQwY2YwZDMyOTNkMjY4MzU2YjI0YzU5NzFkYjAwM2EiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjY4ODIwOGVkZDYwMmE1MDU1NGVhZTQ1Nzk4YjliYWRiYTJjODEyZWQ2Zjc1MDIxNTlmYmM3ZDI2MzZmZDM1MGQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ4NWM0NmYxNjg4MzBmODI3OTY2MWNiNTIzODViYzQ0MmUxNjE1MjYyM2EwNWZlZGZkMGViZjNhZjQ3NmExN2QifQ"
+        },
+        {
+          "resource": "repo://test/src/stress8_tests.cpp#L1-L40",
+          "version": "repo-lines-v1:sha256:2999e0e41644d47a5736392d4cdfb3fde0b94493d0c69e805183e637e95a24ce:eyJzZWxlY3RlZExpbmVDb3VudCI6NDAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA4ZTllODMxYmQ2YzA4NDJiYTczOTQ5N2Y1YjU3NTNlNDAzNjYwZTIxZGU3NTZhODFkMmNlNzJjNDdlMWNmNTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImJkMDNlY2RlYmI1ZGMwYTA2OGRkZTBjM2ZmNTE5YWYxMjBjMTg1MGVkMWUxZmEyOGM5Y2Q3NTI0MGY1MTc1YjEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjowLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjU0YWZiZmE1OTQ1ZDEwOTUxMGM5ZWFjYTM5ZTdiODVkNzlkNmQxMWY0YTdmMWI5MjdmZTgxYTk1ODBlYjExNTQifQ"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-19T05:17:49.516Z"
+  }
+}

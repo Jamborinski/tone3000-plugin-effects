@@ -1,13 +1,11 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 33 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 34 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
-openwiki_generated: true
-generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T04:49:35.592Z
+    at: 2026-12-19T05:17:49.516Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -29,8 +27,6 @@ sources:
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
     resource: repo://plugin/include/effects/timotheos/Timotheos.h
-  - id: openwiki-source-19f8a1586a6047af686d90f9
-    resource: repo://plugin/src/effects/c1chorus/C1Chorus.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-a8540157acb6ebd19a0b793f
@@ -49,16 +45,17 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
+generated: { by: "closeout", at: "2026-12-19T05:17:49.516Z" }
 ---
 
 # Effects systems map
 
-The **33 EffectKinds**, their families, engine directories, and wiki
+The **34 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:62`:
+`plugin/include/ChainBlock.h:63`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
@@ -66,16 +63,17 @@ enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
   RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
-  AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus };
+  AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8 };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. New kinds are APPENDED AT THE END: `C1Chorus` (2026-12-17,
-kind string `"c1Chorus"` in both map directions, `ChainBlock.h:95`/`:130`)
-is the newest tail entry, after `AutoWah` (2026-12-15, kind string
-`"autowah"` at `ChainBlock.h:94`/`:129`). Every kind has an engine
-directory under `plugin/include/effects/` (e.g. `studio_delay/`,
+never reorders. New kinds are APPENDED AT THE END: `Stress8` (2026-12-18,
+kind string `"stress8"` in both map directions, `ChainBlock.h:97`/`:133`)
+is the newest tail entry, after `C1Chorus` (2026-12-17, kind string
+`"c1Chorus"` in both map directions, `ChainBlock.h:96`/`:132`), which
+follows `AutoWah` (2026-12-15, kind string `"autowah"`). Every kind has an
+engine directory under `plugin/include/effects/` (e.g. `studio_delay/`,
 `bbdchorus/`, `rackdelay/`, `tremolo/`, `overdrive/`, `amptremolo/` —
 header-only; `vibrato/` — `Vibrato.h` + `VDenormals.hpp` with the
 implementation in `plugin/src/effects/vibrato/Vibrato.cpp`; `phaser/` —
@@ -84,33 +82,38 @@ implementation in `plugin/src/effects/vibrato/Vibrato.cpp`; `phaser/` —
 `AWDenormals.hpp` with the implementation in
 `plugin/src/effects/autowah/AutoWah.cpp`; `c1chorus/` — `C1Chorus.h` +
 `C1Denormals.hpp` with the implementation in
-`plugin/src/effects/c1chorus/C1Chorus.cpp`).
+`plugin/src/effects/c1chorus/C1Chorus.cpp`; `stress8/` — `Stress8DSP.h` +
+`Stress8Ranges.h` with the implementation in
+`plugin/src/effects/stress8/Stress8DSP.cpp`).
 
 **Dispatch law (the fallback trap):** the process dispatch in
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
-engine (`block->tremolo.process(buffer)`). Every kind — new ones
-included — needs an explicit `else if (block->effectKind == …)` branch
-BEFORE that fallback; `C1Chorus` rides at `Processor.cpp:1963` (its
-`prepare` arm at `:899` — the peak-meter store that used to ride its
-process arm was removed with the meter in `0b514c17`), `AutoWah` rides at `Processor.cpp:1944` (its `prepare`
-arm at `:896`), `Phaser` rides at `Processor.cpp:1942` (its `prepare` arm
-`:895`), `Vibrato` rides at `Processor.cpp:1940` (its `prepare` at `:894`),
-`AmpTremolo` at `:1997` (prepare `:869`). A new
+engine (`block->tremolo.process(buffer)`). Every kind — new ones included —
+needs an explicit `else if (block->effectKind == …)` branch BEFORE that
+fallback; `Stress8` rides at `Processor.cpp:1977` (its `prepare` arm at
+`:907`), `C1Chorus` rides at `Processor.cpp:1963` (its `prepare` arm at
+`:899` — the peak-meter store that used to ride its process arm was removed
+with the meter in `0b514c17`), `AutoWah` rides at `Processor.cpp:1944` (its
+`prepare` arm at `:896`), `Phaser` rides at `Processor.cpp:1942` (its
+`prepare` arm `:895`), `Vibrato` rides at `Processor.cpp:1940` (its
+`prepare` at `:894`), `AmpTremolo` at `:1997` (prepare `:869`). A new
 kind without an explicit branch silently renders through Tremolo.
 
 **Add-menu law:** both add menus build from ONE shared table
 (`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
-Reverb, Modulation, Dynamics, Drive, Amp) holding 34 leaves: the 33
+Reverb, Modulation, Dynamics, Drive, Amp) holding 35 leaves: the 34
 EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
 `EffectKind`). A kind missing from every category is not addable; the
 UiTestbed inventory pins assert the counts per category
-(`{2, 5, 7, 11, 3, 4, 2}` at `SelfTests.cpp:1403`, Modulation now 11; the
-palette pin is 34 at `node_model_tests.cpp` with `c1Chorus` at p[19] right
-after bbdChorus, old pins 33/32/31/30 recorded in
-the in-test comment). Vibrato, Phaser, AutoWah and C1Chorus each have dedicated help
-keys (`addEffectVibrato`, `addEffectPhaser`, `addEffectAutoWah`,
-`addEffectC1Chorus` — C-1 is the 11th Modulation leaf, right after
-bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy yet).
+(`{2, 5, 7, 11, 4, 4, 2}` at `SelfTests.cpp:1404`, Dynamics now 4 with
+`Stress-8` the fourth leaf, total 35; the palette pin is 35 at
+`node_model_tests.cpp` with `stress8` at p[28] right after studioChorus,
+old pins 34/33/32/31/30 recorded in the in-test comment). Vibrato, Phaser,
+AutoWah, C1Chorus and Stress8 each have dedicated help keys
+(`addEffectVibrato`, `addEffectPhaser`, `addEffectAutoWah`,
+`addEffectC1Chorus`, `addEffectStress8` — Stress-8 is the 4th Dynamics
+leaf, right after studioCompressor); AmpTremolo still reuses the Tremolo
+add-help key (no dedicated copy yet).
 
 ## Delay family
 
@@ -145,6 +148,7 @@ bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy 
 | Compressor | `compressor/` (five laws) | [compressor](compressor.md) |
 | FetCompressor | `fetcompressor/` | [compressor](compressor.md) |
 | StudioCompressor | `studiocompressor/` (eight characters, MC-2-class multi-comp engine) | [studio-compressor](studio-compressor.md) |
+| Stress8 | `stress8/` (dual-axis dynamics compressor — six oversampled color modes × five dynamics laws, eight detector shapes, tunable HPF + 3-band post EQ, 7-row factory preset set; added 2026-12-18) | [stress-8](stress-8.md) |
 
 ## Reverb family
 
@@ -167,16 +171,16 @@ bbdChorus); AmpTremolo still reuses the Tremolo add-help key (no dedicated copy 
 
 All three expose `Clip` (Open/Soft/Hard) and `Supply` (9V/12V/18V) as
 `CycleToggle` strips in the gallery tile and node view. Timotheos clip is a
-**storage/display permutation**: display order Open/Soft/Hard maps to stored
-ints 1/2/0 through mirrored swap tables in `EffectTile.cpp`
-(`kTimotheosClipStored`/`kTimotheosClipCellOfStored`, `EffectTile.cpp:73-74`)
-and `NodeView.cpp` (the mode line routes through the same tables), so the
-save contract and the clip-order fidelity pins never move. Timotheos `Supply`
-scales the saturation rail window (`supplyRailSlope = 0.148`,
-`plugin/src/effects/timotheos/Timotheos.cpp`): peak amplitude rises
-monotonically 3.196 (9V) < 4.615 (12V) < 6.033 (18V) at Drive 4.0, and the
-scaling factor is exactly 1 at the first stop, so a default project renders
-bit-identically before and after the param existed.
+**storage/display permutation**: display order Open/Soft/Hard maps to
+stored ints 1/2/0 through mirrored swap tables in `EffectTile.cpp`
+(`kTimotheosClipStored`/`kTimotheosClipCellOfStored`,
+`EffectTile.cpp:73-74`) and `NodeView.cpp` (the mode line routes through
+the same tables), so the save contract and the clip-order fidelity pins
+never move. Timotheos `Supply` scales the saturation rail window
+(`supplyRailSlope = 0.148`, `plugin/src/effects/timotheos/Timotheos.cpp`):
+peak amplitude rises monotonically 3.196 (9V) < 4.615 (12V) < 6.033 (18V)
+at Drive 4.0, and the scaling factor is exactly 1 at the first stop, so a
+default project renders bit-identically before and after the param existed.
 
 ## Tone & utility
 

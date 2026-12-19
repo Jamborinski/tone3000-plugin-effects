@@ -10,7 +10,7 @@
 - [Cloud services & config](cloud-services.md)
 - [Compressor (generic laws) & FetCompressor](compressor.md) - The generic five-law compressor host (VCA/Tube/Opto/FET/Vari-Mu), Studio Delay's in-loop borrows of those laws, and the standalone FetCompressor effect — its three-axis circuit/detect/preset system (8 circuit modes, 5-detent Detect knob, 6 engine-pinned factory presets), the click-safety DSP audit fixes, and the append-only fetMode/fetDetect/fetPreset save contract.
 - [Effects DSP invariants](effects-invariants.md)
-- [Effects systems map](effects-map.md) - The 33 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation.
+- [Effects systems map](effects-map.md) - The 34 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation.
 - [IR convolution & model loading](ir-convolution.md) - The EffectKind::Convolution IR path — ConvolutionReverb and its shared BudgetConvolver spread-OLA tail engine — the cost-budget gates, the crossfade NaN incident, IR ground-truth channel rules, and the 2026-12-16 CPU-optimization series (baseline decomposition, measured nulls, the landed packed r2c route, ranked root causes).
 - [June Chorus](june-chorus.md)
 - [NAM engine & amp tone](nam-amp-tone.md) - NAM integration and the amp/capture workflow: .nam/.wav/.IR local and catalog loading, baked-latency/polarity compensation, load robustness, the local-load routing guards (species guard, swapTone EFFECT reject, picker filter, species-aware gear gate), and the amphead power-tone law.
@@ -22,6 +22,7 @@
 - [Spring, Ocean & Retro reverb families](reverb-families.md) - Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page.
 - [Spring Reverb System](spring-reverb.md) - The EffectKind::SpringReverb block: the 4-mode selector and its save contract, the character-pass laws, the musical modulation retune, the Classic 964db018 bit-identity gate, the Tape real-tank window, the Lush Hadamard FDN tank, the shared SpringTankMath.h law, the TapeEcho spring-return integration, and the CPU/test contracts.
 - [Stereo width & lanes](stereo-width-lanes.md)
+- [Stress-8 — dynamics compressor (dual-axis modes, presets, 3-band EQ)](stress-8.md) - The EffectKind::Stress8 stereo compressor block: feedforward detector engine, six oversampled color modes, five dynamics laws, the Stress8Ranges.h face-to-unit law table, unity normalization, metering/latency, persistence, UI surfaces, the 7-row factory preset set, and the 34-test battery.
 - [Studio Chorus](studio-chorus.md)
 - [Studio Compressor (multi-character)](studio-compressor.md)
 - [Studio Delay](studio-delay.md)

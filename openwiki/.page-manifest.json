@@ -37,11 +37,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:38056771eee684c11f9fdf9b57582f259bdd668fafabd47fcadc18d6aa3832e2",
-      "completedBy": "worker",
-      "completedRunId": "8ac9e7f8-84e3-48c1-95f8-4c2e78f32db6",
-      "gitHead": "61429bf0a419c839f33b33c9bde8a90a0a104bec",
-      "sourceFingerprint": "sha256:607b02d6ce3dd45ebdc5b93df59c56b4ac198ed3865c79ecc76f4a8fc0674a61"
+      "pageVersion": "sha256:156c40f993545b073267c84720ce2f291f2a3b37b8e37d1827ef6d311f793f78",
+      "completedBy": "closeout",
+      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
+      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
+      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
     },
     "/openwiki/systems/amp-tremolo.md": {
       "gitHead": "43975a16597643db06016b4a5cc3ca135a2633ef",
@@ -100,11 +100,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/compressor.md": {
+      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
+      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df",
       "pageVersion": "sha256:c2e78f6a625223562c493348d5252f2cda3f5b00d378bf0fee7ce608c1b92092",
       "completedBy": "unknown",
-      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136",
-      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
-      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df"
+      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136"
     },
     "/openwiki/systems/effects-invariants.md": {
       "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
@@ -114,11 +114,11 @@
       "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
     },
     "/openwiki/systems/effects-map.md": {
-      "gitHead": "61429bf0a419c839f33b33c9bde8a90a0a104bec",
-      "sourceFingerprint": "sha256:607b02d6ce3dd45ebdc5b93df59c56b4ac198ed3865c79ecc76f4a8fc0674a61",
-      "pageVersion": "sha256:1e0a20afb0219ad6b446a7f4fb4685527787c7ca9af5fad011047860528e7a17",
-      "completedBy": "worker",
-      "completedRunId": "8ac9e7f8-84e3-48c1-95f8-4c2e78f32db6"
+      "pageVersion": "sha256:52639520fac1adcb8e3012ff0526d28665a56de250d5ab5e579f070bb1108675",
+      "completedBy": "closeout",
+      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
+      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
+      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "5f3a28c46a0a0a1c1103c3cacfbff084d074b024",
@@ -156,11 +156,11 @@
       "completedRunId": "5848ebd5-96e3-4cfa-997d-bec984bd7aa9"
     },
     "/openwiki/systems/presets-persistence.md": {
+      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
+      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df",
       "pageVersion": "sha256:b105bb194eb33b4c581e1f5bd1ad742a4dc845e8a344013ed19a0bbe6d2f1d5b",
       "completedBy": "unknown",
-      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136",
-      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
-      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df"
+      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136"
     },
     "/openwiki/systems/rack-delay.md": {
       "gitHead": "e88b6ab093be828138327677ab41d9238470de03",
@@ -196,6 +196,13 @@
       "pageVersion": "sha256:5179b2bd5658d0ede2ccb22f04b524ec0f34c48fc40c7951b4c622900da99f85",
       "completedBy": "pi",
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
+    },
+    "/openwiki/systems/stress-8.md": {
+      "pageVersion": "sha256:8464e1a930d65d4957d10ec0322a49d1367dff681106874505e953607e04aa71",
+      "completedBy": "closeout",
+      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
+      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
+      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
     },
     "/openwiki/systems/studio-chorus.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
@@ -233,11 +240,11 @@
       "completedRunId": "d3fa61b0-b6f8-4e8f-b30d-22be44d025c3"
     },
     "/openwiki/systems/ui/node-view.md": {
+      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
+      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df",
       "pageVersion": "sha256:3a3f8957b2bf2d699ca02a4d8ad8837fe5f2bae2f4988bdec498140948054ddb",
       "completedBy": "unknown",
-      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136",
-      "gitHead": "e52e6373486a8a53dd80fdd4cd8316e237916ca6",
-      "sourceFingerprint": "sha256:ea55ffd6a911e1ac0acece11e444704c83e2022b53e990478996538d9b6e20df"
+      "completedRunId": "04560d6b-1abc-4e90-bde9-e76a0d27c136"
     },
     "/openwiki/systems/ui/page.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",

@@ -1,11 +1,11 @@
 ---
 type: "Reference"
 title: "Quickstart"
-openwiki_generated: true
-generated: { by: "worker", at: "2026-12-18T04:49:35.592Z" }
+description: "Build, run, test, and ship entry points for TONE 3000 — with this machine's constraints and the per-system task-routing map."
+tags: [quickstart, build, test, ship, routing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T04:49:35.592Z
+    at: 2026-12-19T05:17:49.516Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -19,6 +19,7 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
+generated: { by: "closeout", at: "2026-12-19T05:17:49.516Z" }
 ---
 
 # Quickstart
@@ -29,10 +30,11 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**33 EffectKinds**,
-`plugin/include/ChainBlock.h:62` — C1Chorus appended 2026-12-17, after
-AutoWah the day before; earlier growth: 32 with AutoWah, 31 with Phaser,
-28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost) with a native
+alongside a built-in effects suite (**34 EffectKinds**,
+`plugin/include/ChainBlock.h:63` — Stress8 appended 2026-12-18, after
+C1Chorus the day before; earlier growth: 33 with C1Chorus, 32 with
+AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos,
+and EchoBoost) with a native
 JUCE UI. Attributions for
 third-party code ship in `THIRD-PARTY-NOTICES.md`.
 
@@ -84,7 +86,12 @@ classic 512-stage BBD chorus ensemble — the 2026-12 eight-mode lineup
 single-intensity-knob law, vibrato dry-mute, hard dry-left/wet-right
 spread, continuous Spread knob; its kind-registry entry lives on effects-map, its
 carrier rows + backward-compat defaults and the factory Default/
-Classic/Ensemble/Spin rows on presets-persistence). **Preset-selector questions** — including the
+Classic/Ensemble/Spin rows on presets-persistence). **Stress-8 questions
+start at stress-8** (the dual-axis dynamics compressor — six oversampled
+color modes × five dynamics laws, eight detector shapes under one Detector
+detent knob, tunable HPF + 3-band post EQ, unity-at-defaults drive law, 7-row
+factory preset set; its kind-registry entry lives on effects-map, the GR
+meter / latency wiring on the stress-8 page's metering section). **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==
   exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
   rackDelay/studioreverb reachability repairs, and the rackReverb vint
