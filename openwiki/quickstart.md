@@ -5,7 +5,7 @@ description: "Build, run, test, and ship entry points for TONE 3000 — with thi
 tags: [quickstart, build, test, ship, routing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-19T05:17:49.516Z
+    at: 2026-12-20T17:29:24.114Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -19,7 +19,7 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-generated: { by: "closeout", at: "2026-12-19T05:17:49.516Z" }
+generated: { by: "pi", at: "2026-12-20T17:29:24.114Z" }
 ---
 
 # Quickstart
@@ -30,9 +30,10 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**34 EffectKinds**,
-`plugin/include/ChainBlock.h:63` — Stress8 appended 2026-12-18, after
-C1Chorus the day before; earlier growth: 33 with C1Chorus, 32 with
+alongside a built-in effects suite (**35 EffectKinds**,
+`plugin/include/ChainBlock.h:64` — AmpSpring appended 2026-12-20, after
+Stress8 2026-12-18, which followed C1Chorus the day before; earlier growth:
+34 with Stress8, 33 with C1Chorus, 32 with
 AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos,
 and EchoBoost) with a native
 JUCE UI. Attributions for
@@ -48,7 +49,11 @@ third-party code ship in `THIRD-PARTY-NOTICES.md`.
   cross-cutting law pages (effects-map, effects-invariants,
   stereo-width-lanes, presets-persistence, cloud-services). **Spring
   questions start at spring-reverb** (the 4-mode SpringReverb system);
-  the reverb-family overview lives on reverb-families. **Ocean
+  the reverb-family overview lives on reverb-families. **Vintage Spring
+  questions start at vintage-spring** (the model-based stereo spring-tank
+  DSP — 8 tank characters × 5 preamp voices × 3 mix modes, a bipolar Dwell
+  input, and a user drift modulator); the second spring block alongside
+  spring-reverb. **Ocean
   questions start at ocean-reverb** (the six-mode system — Hall/Tape/
   Gated/Shimmer/Surf/Swell (display names; enums kSpringBed/kTankBed and
   indices 4/5 unchanged) — on a 16-line Hadamard FDN wash;

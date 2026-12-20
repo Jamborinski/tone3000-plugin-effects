@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:74be4eddb4fa69f30441bdc8ff737dbf4ff769e4c71d48c372bbe3712cce1fa9",
+  "claims": [
+    {
+      "id": "claim_13cb334708f1473b8f90d3c6d758dba8",
+      "statement": "The Vintage Spring (AmpSpring) wet path runs, in order: bipolar Dwell input gain → a five-voice preamp stack (envelope sag → pre-EQ HPF/LPF → clipper) → a per-model excitation strike stage → a recirculating spring-tank delay line → a four-line wash bed → inter-channel spill → pre-delay → M/S width → optional subtractive ducking → a five-section post EQ → per-model and per-mix-mode loudness trims.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp",
+          "version": "repo-file-v1:sha256:63d695384662c4bfdfe43d061cc1a5e2dce22c91703c6024972898773daf4822"
+        }
+      ]
+    },
+    {
+      "id": "claim_992d0397e1d94566843bf7f614dc820e",
+      "statement": "The tank axis has eight models (kASNumModels = 8) as an append-only int save contract 0..7, displayed Zing/Drone/Clank/Bark/Glint/Tick/Tink/Surf, with Surf (slot 7, kASModelDefault = 7) the factory default; each model is a kTankRows cascade/damping/saturation row named for its measured cascade signature, and renaming a display name never moves a model.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringDSP.h#L147-L147",
+          "version": "repo-lines-v1:sha256:8e1966b0c47e5b3e692bf6d04af02b2c09580a00d0d264376993b2445797242f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUxOTY2YjBjNDdlNWIzZTY5MmJmNmQwNGFmMDJiMmMwOTU4MGEwMGQwZDI2NDM3Njk5M2IyNDQ1Nzk3MjQyZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOGUxOTY2YjBjNDdlNWIzZTY5MmJmNmQwNGFmMDJiMmMwOTU4MGEwMGQwZDI2NDM3Njk5M2IyNDQ1Nzk3MjQyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2Y5NDVjYjRhOWNkZGI3NTVkZDVkZWQ4YjY1ZWY0ZDhjODZmZjhjOGQ5ZWE4YjZmNmQ1ZTg4NDk2MmIzYjhlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiN2EyOTkyZGE1YjVjNDY3MDc5MzgxZjFlOWFlMGFjMjZiM2E4NjdjZjVmZTQ1NjM2MmNmYTRmNjA2Y2Q4N2RmZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        }
+      ]
+    },
+    {
+      "id": "claim_d8ac6aa82960402b80c01c706d187799",
+      "statement": "The preamp axis has five voices (kASNumPreampTypes = 5) with stored ints 0 = Tube and 1 = Germ as the two frozen original voices and 2 = Clean, 3 = FET, 4 = HiFi appended; the selector displays them in the order Clean/Tube/FET/Germ/HiFi through the kASPreampDisplayOrder = {2,0,3,1,4} swap table so saved states keep their stored ints, and Clean (stored 2, kASPreampTypeDefault = 2) is the factory default.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        }
+      ]
+    },
+    {
+      "id": "claim_c372129e2cc148eca8dc0b94d5cf86d2",
+      "statement": "There are three mix modes (kASNumMixModes = 3): Pre (the preamp distortion path only, with the tank/pre-delay/ducking stages bypassed and their state left untouched so switching back resumes mid-tail), Verb (the spring-tank reverb, Ducking knob inert), and Duck (Verb with the envelope-ducking stage engaged).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        }
+      ]
+    },
+    {
+      "id": "claim_504477acc4314eaeab31eebf0ed93317",
+      "statement": "The input-gain control displays as \"Dwell\" but keeps the internal key ampSpringDrive; its law kASDrive = Linear{−24, +24} is the house bipolar In convention (centre face = 0 dB, raw/un-normalized so a cut truly attenuates), it is wet-path-only (the dry passthrough is the raw input blended by the block Mix), and a marker-gated affine load migration preserves every saved dB across the law change from the block's earlier unipolar drive.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp",
+          "version": "repo-file-v1:sha256:63d695384662c4bfdfe43d061cc1a5e2dce22c91703c6024972898773daf4822"
+        }
+      ]
+    },
+    {
+      "id": "claim_7d68af3b2f83416c998ac7991785931f",
+      "statement": "A user Mod Rate/Mod Depth drift modulator adds a slow sine on the tank read offset layered on the fixed ~96 Hz transport modulation; the rate law is asModRateHz = face² · 8 Hz (kASModRateMaxHz = 8) and the depth law asModDepthMs = face · 2 ms (kASModDepthMaxMs = 2); both faces default to 0 (OFF), and ModOffIsByteIdentical pins the default-render digest so the mod is provably inert at the factory settings.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        },
+        {
+          "resource": "repo://test/src/amp_spring_tests.cpp",
+          "version": "repo-file-v1:sha256:739d09ef077b13354bde1d67207d64d4ac95fa33c343d417446aea953cb67dc8"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca390f34a2dd4df0a5241ef8a8342db7",
+      "statement": "The recirculating loop gain (self-feedback plus inter-channel spill at kSpillScale = 0.10) is held below unity at every frequency so no knob extreme can drive a limit cycle, and processBlock performs no heap allocation, locks, IO, or String construction (everything allocated in prepare), with renders invariant to block size/chunking and non-finite inputs sanitized at the engine boundary.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringDSP.h#L358-L358",
+          "version": "repo-lines-v1:sha256:bf51af9a0393f7b65687c0f771769a70aed58df2eb70a571622071725ac699a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1MWFmOWEwMzkzZjdiNjU2ODdjMGY3NzE3NjlhNzBhZWQ1OGRmMmViNzBhNTcxNjIyMDcxNzI1YWM2OTlhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1MWFmOWEwMzkzZjdiNjU2ODdjMGY3NzE3NjlhNzBhZWQ1OGRmMmViNzBhNTcxNjIyMDcxNzI1YWM2OTlhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODZjN2FmZjUyOTFjNzAyN2Q0Njk3MGJhM2NlYzdjYTNhOWZiZWUxZTU0ZWQwOTE3NGRlMjBjMjcxMWQyOTI5MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmU2MmM3NWUwNmFkNjgxNTI3ODc3YTRmNmQ5N2M5NzEyNzFlYTgyNDM4MWIzZTViM2RiOTA4YTg3N2YyNTVlNSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp",
+          "version": "repo-file-v1:sha256:63d695384662c4bfdfe43d061cc1a5e2dce22c91703c6024972898773daf4822"
+        }
+      ]
+    },
+    {
+      "id": "claim_2b9e54ed9fdc459b99dbb18971506925",
+      "statement": "The per-model output trims level-match all eight tank models on the BS.1770 K-weighted (perceptual) loudness bar — a gated K-LKFS spread of less than 0.3 dB at the factory operating point (A-weighted Leq and Z-weighted RMS are secondary checks) — and because the trim is an overall gain, matching never alters a model's spectral character; RealMaterialLoudnessMatchedAtDefaults pins this bar.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp",
+          "version": "repo-file-v1:sha256:63d695384662c4bfdfe43d061cc1a5e2dce22c91703c6024972898773daf4822"
+        },
+        {
+          "resource": "repo://test/src/amp_spring_tests.cpp",
+          "version": "repo-file-v1:sha256:739d09ef077b13354bde1d67207d64d4ac95fa33c343d417446aea953cb67dc8"
+        }
+      ]
+    },
+    {
+      "id": "claim_9cd2285503314978897394c02370bcc5",
+      "statement": "The post EQ has five sections (kPostSections = 5): a bipolar Mid peaking bell at 800 Hz, Q 1.0, swept −12..+12 dB; a unipolar Presence peak of 0..+6 dB at 2.8 kHz (a disjoint band and law from Mid, so the two do not overlap); an HPF of 20..800 Hz (face 0 = Off, log taper); an LPF of 300..18000 Hz (face 1 = Off, log taper); and a Volume output trim of −12..+12 dB (centre = 0 dB).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringDSP.h#L471-L471",
+          "version": "repo-lines-v1:sha256:47ae734570a8ef856d13fb43ab6d23e5c2fba3c9512cf02ec7e96d92cb854535:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdhZTczNDU3MGE4ZWY4NTZkMTNmYjQzYWI2ZDIzZTVjMmZiYTNjOTUxMmNmMDJlYzdlOTZkOTJjYjg1NDUzNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDdhZTczNDU3MGE4ZWY4NTZkMTNmYjQzYWI2ZDIzZTVjMmZiYTNjOTUxMmNmMDJlYzdlOTZkOTJjYjg1NDUzNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjJhY2RmODYyYWI5NWIxZDRiZGM3YzhlOGRlOWYwZDQ2M2Q2YzgyZjI3ZjZjMWZlNmMwYmM0NWQ5OWFlMmY1OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDc3YzU2NTJlMDU1ZjllZGI0OGJiNTZkMDliZTQxMTI2MDZhMTJkNjViNzAwNWU0N2VmODBkMjc0MTk0YzMyNCJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        }
+      ]
+    },
+    {
+      "id": "claim_cd74ac0ab46345729e7fd34e33694eae",
+      "statement": "AmpSpringTest comprises 38 tests covering the control laws, per-model decay and tension, loudness matching, the mod laws plus the byte-identity gate, the mix-mode contract, preamp voice harmonic order and persistence, width/pre-delay, chunking/clamping/non-finite/meters/no-alloc/stability invariants, the wash-bed/spill/LF-pair/ducking fills, and the artifact floors (low-end cleanliness, transient throb clamping, the flutter rate/sideband/determinism/click contract, and the multi-pitch/attack/metallic/ring-mod IMD thresholds).",
+      "evidence": [
+        {
+          "resource": "repo://test/src/amp_spring_tests.cpp",
+          "version": "repo-file-v1:sha256:739d09ef077b13354bde1d67207d64d4ac95fa33c343d417446aea953cb67dc8"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-20T17:29:24.114Z"
+  }
+}

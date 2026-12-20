@@ -37,11 +37,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:156c40f993545b073267c84720ce2f291f2a3b37b8e37d1827ef6d311f793f78",
-      "completedBy": "closeout",
-      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
-      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
-      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
+      "pageVersion": "sha256:c15908da0f9782a59004a40bb1a9e1bb32eb813603902245e6fb302838d56d33",
+      "completedBy": "pi",
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
     },
     "/openwiki/systems/amp-tremolo.md": {
       "gitHead": "43975a16597643db06016b4a5cc3ca135a2633ef",
@@ -114,11 +114,11 @@
       "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
     },
     "/openwiki/systems/effects-map.md": {
-      "pageVersion": "sha256:52639520fac1adcb8e3012ff0526d28665a56de250d5ab5e579f070bb1108675",
-      "completedBy": "closeout",
-      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
-      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
-      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
+      "pageVersion": "sha256:65865381b3bd0978c5e87eb782620375efb0eef005c0db3e400024565a2e3578",
+      "completedBy": "pi",
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "5f3a28c46a0a0a1c1103c3cacfbff084d074b024",
@@ -177,11 +177,11 @@
       "completedRunId": "a956909d-f72f-4369-9263-f14f31f1ada6"
     },
     "/openwiki/systems/reverb-families.md": {
-      "gitHead": "5be07eac41bf23e00c972072b526161be9680552",
-      "sourceFingerprint": "sha256:21cacead46137a85945bcef450720920d7578c247acbb89c148333605fad4c29",
-      "pageVersion": "sha256:db6829da24923485df472261bbe542593b31028d0c2f35c1dd506429bfb5afb6",
+      "pageVersion": "sha256:f51226c84c580def4fe7533964a3ddbc21cfe09cf225b983dddb7a101bf91d28",
       "completedBy": "pi",
-      "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
     },
     "/openwiki/systems/spring-reverb.md": {
       "gitHead": "20b2139a52443761c438d3a1acca5e45280b929b",
@@ -198,11 +198,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/systems/stress-8.md": {
+      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
+      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7",
       "pageVersion": "sha256:8464e1a930d65d4957d10ec0322a49d1367dff681106874505e953607e04aa71",
       "completedBy": "closeout",
-      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c",
-      "gitHead": "255ef719de435db7cf8cc5c8d7c49289cfaf7e87",
-      "sourceFingerprint": "sha256:4777e525994bdb74066fdc7e8710b2dd01b4862bda05f135fb65a119282abeb7"
+      "completedRunId": "b38c6414-2db8-4b82-9d18-7be35b513d1c"
     },
     "/openwiki/systems/studio-chorus.md": {
       "gitHead": "2e3ca48de936d62bf9cd0f35f77e05230adef538",
@@ -266,6 +266,13 @@
       "pageVersion": "sha256:93fdd4806dd9f1913a0e27e14d4ffe06f77c8cd02b42122d9e0a52a938868717",
       "completedBy": "pi",
       "completedRunId": "5848ebd5-96e3-4cfa-997d-bec984bd7aa9"
+    },
+    "/openwiki/systems/vintage-spring.md": {
+      "pageVersion": "sha256:74be4eddb4fa69f30441bdc8ff737dbf4ff769e4c71d48c372bbe3712cce1fa9",
+      "completedBy": "pi",
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
     }
   }
 }

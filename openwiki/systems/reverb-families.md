@@ -1,14 +1,18 @@
 ---
 type: "Reference"
 title: "Spring, Ocean & Retro reverb families"
-description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page."
+description: "Load-bearing laws for the SpringReverb, OceanReverb, and RetroReverb families: the XL two-trim level mechanics, and the 2026-12-09 audit-wave rules (island oversampling, saturateWet bound, lazy arming, denormal guard, test contract). OceanReverb now has its own dedicated page; Vintage Spring (AmpSpring), the model-based spring-tank block, is listed as a spring-family member and documented on its own page (vintage-spring.md)."
 tags: [reverb, retroreverb, springreverb, oceanreverb, dsp, laws]
 openwiki_generated: true
-generated: { by: "pi", at: "2026-12-18T00:12:50.485Z" }
+generated: { by: "pi", at: "2026-12-20T17:29:24.114Z" }
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-18T00:12:50.485Z
+    at: 2026-12-20T17:29:24.114Z
 sources:
+  - id: openwiki-source-e2fb14576702431774114c7c
+    resource: repo://plugin/include/ChainBlock.h
+  - id: openwiki-source-4b17dd880e1822767fea1e5b
+    resource: repo://plugin/include/effects/ampspring/AmpSpringRanges.h
   - id: openwiki-source-8888a3cc8005ad18b4b97700
     resource: repo://plugin/include/effects/retroreverb/RetroReverb.h
   - id: openwiki-source-3c5d7b43442b41cf58ee5629
@@ -21,6 +25,8 @@ sources:
     resource: repo://plugin/include/effects/retroreverb/xl/concert48.hpp
   - id: openwiki-source-08d05ba1a475b622ca12080a
     resource: repo://plugin/include/effects/retroreverb/xl/xl_engine_set.hpp
+  - id: openwiki-source-76bd8c9568ef6b3be61982f1
+    resource: repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp
   - id: openwiki-source-0863da961afe27f7704110e8
     resource: repo://plugin/src/effects/oceanreverb/OceanReverb.cpp
   - id: openwiki-source-c450b8608814ecdd909d165d
@@ -421,3 +427,26 @@ reverb_ceiling_p0_tests.cpp:251-252) and enforced at BENCHMARK tier
 (`script/test-dsp.sh`; ~90 µs reverb / ~180 µs spring per-block caps).
 Per-mode CPU guards: `SpringReverbModeCpuBaseline` /
 `SpringReverbModeCpuGuard` (reverb_ceiling_p0_tests.cpp:455/:491).
+
+## Vintage Spring (AmpSpring)
+
+**Vintage Spring** (kind `AmpSpring`, display name "Vintage Spring", added
+2026-12-20) is the second spring reverb block in the family — a
+**model-based stereo spring-tank DSP**, separate from the four-mode
+`SpringReverb` system above. Where SpringReverb selects one of four engine
+laws (Standard / Tape / Classic / Lush) via `springReverbMode`, Vintage
+Spring exposes **three selector axes**: **8 tank characters**
+(Zing / Drone / Clank / Bark / Glint / Tick / Tink / Surf — Surf is the
+factory default), **5 preamp voices** (Clean / Tube / FET / Germ / HiFi —
+Clean is the default), and **3 mix modes** (Pre = preamp distortion only,
+Verb = spring-tank reverb, Duck = the tank ducked by the dry signal). Its
+chain is a bipolar **Dwell** input gain (−24..+24 dB, 0 dB at centre) → a
+five-voice preamp stack → an excitation strike law → recirculating
+spring-tank lines (per-model damping + low-frequency structure) → a wash
+bed → inter-channel spill → M/S width → optional ducking → an
+HPF/LPF/Mid/Presence/Volume post section, with a user-controllable **Mod
+Rate / Depth** drift LFO (off at the factory) and K-weighted (BS.1770)
+loudness matching across all eight models. The full engine law, the
+ tank / preamp / mix save contracts, the stability + loudness invariants,
+and the 38-test behavioural contract live on the dedicated
+[vintage-spring](vintage-spring.md) page.

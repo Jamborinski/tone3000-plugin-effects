@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:db6829da24923485df472261bbe542593b31028d0c2f35c1dd506429bfb5afb6",
+  "pageVersion": "sha256:f51226c84c580def4fe7533964a3ddbc21cfe09cf225b983dddb7a101bf91d28",
   "claims": [
     {
       "id": "claim_829945d585c547d683fd5ee4e72297e5",
@@ -35,7 +35,7 @@
       "statement": "RetroReverb runs native 48 kHz integer engines but prepare(double sampleRate, int maxBlockFrames) accepts chain rates 48 kHz × {1,2,4,8}: at ×2/×4/×8 each buffer round-trips through the house ChainOversampler base-rate island (decimate → native engine → interpolate) with island capacity = base block × factor; chain rates outside that set stay dry passthrough with a DBG log (the pre-2026-12-09 silent disable was bug B1). Pinned by OversamplingIslandWetTail and OversamplingChainMatchesBaseRate.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L878-L883",
+          "resource": "repo://plugin/src/Processor.cpp#L889-L894",
           "version": "repo-lines-v1:sha256:bd739b1fdc194bd5559804400ac4c50e7129ce811334b302b72010c67081b332:eyJzZWxlY3RlZExpbmVDb3VudCI6NiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzBkODM3NjU2NjViYmUyM2YwNzJhZTllMjMzYjI3YTQzNjQ5ODZjY2NjYjA1ZThkNTZmNjMwODM4NTdmMGJjOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGI5ZWMyNzExMTgyZWFkMDBhZTUxZDIyODQ1MjZjYzM2YzJlYWEzMjgwMDZiYTk2YjM3YTkxYmJhMTg2ZmNlOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGQ1MDY2N2UwYWJlMTc0ODA3NjA3MGMyZGFhNTcxNTYyNjg3NTI3MjUxNWE3ZWU3MzlkZGE5OTcxMWEwMWEzNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmM1YTAzMDk1MjI3NTdkYTE4OTllMjllYjIxOTc5MTM5ZmNiOGM2NGZiNGZmODUzNDgxYjZmMTkwMTFjNmUzOCJ9"
         },
         {
@@ -95,7 +95,7 @@
           "version": "repo-lines-v1:sha256:c74cfc0bba03bd04b59abc274fcd631b46c0c81d7f8882747d767382c0bbef25:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzc0Y2ZjMGJiYTAzYmQwNGI1OWFiYzI3NGZjZDYzMWI0NmMwYzgxZDdmODg4Mjc0N2Q3NjczODJjMGJiZWYyNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTYwMDkxOGQ5NmM0ZThkNzhlYTk3NmFlNDAzMThlMmZjODIxNTIwODIxZmIxYzIyMjU1NTliNDhjZmQ1Njg5NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYWJhOTNiMWEwNWI5MzFjNTZiMDJmMDM5N2I0Nzk5MmJkZGVkMjA1ZWU5NTFmOTZiYTZiNjI3Mzc5OTE5NDhkMyJ9"
         },
         {
-          "resource": "repo://plugin/src/ProcessorState.cpp#L884-L888",
+          "resource": "repo://plugin/src/ProcessorState.cpp#L945-L949",
           "version": "repo-lines-v1:sha256:f07be2915bb0d3de8423122732083f13393b413cac1e29498e0176f990454e38:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjg3ZmEzNjFjMDA5NDk1NjUwZTI5M2ZhZmRiYzUzMWM5MTlmZjM0MDBjYzAzNjUwZjZhOTlmNmU4MTNmZTk0ZSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY4ZWJlY2Q0MDg2NDUwN2I2ZDdiNGNiNzY4YmQ3MGUwYWI5ZTc3ODk5MjIwZmNjYTVjNzdkNjZmNTE4ZDZlMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzRkNzU4ZWM1MGI4N2I3NzgzZmZlMzZlYTA3NmE0ZTdkMjcyOTBiMGQxNTAyM2M4ZDU0YWYzNmRjYTIxOTlmMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTI0MzA3ZGZjMTdiNzk0ZmI3MmNkZjA4ZDY0MzViNjQyNWM5MGY2MTc5NzM5OGE1NjM2MjY1N2MzMWM3YjdkNiJ9"
         },
         {
@@ -200,7 +200,7 @@
         },
         {
           "resource": "repo://plugin/src/ProcessorChain.cpp",
-          "version": "repo-file-v1:sha256:65c879e52d0a012ac75def9a8964f4df4529c43752950cdd03bc3e6fb20e5cbc"
+          "version": "repo-file-v1:sha256:0ef8bae7bd38c352355ffb7c3467e9e72566cfe1f8d37832d373335cfa41ba1b"
         },
         {
           "resource": "repo://plugin/src/effects/retroreverb/RetroReVerb.cpp",
@@ -235,10 +235,28 @@
           "version": "repo-file-v1:sha256:3a88f51b45705be2a3cd6d3547938eb3672a2ad9276363452598681abbbd8e29"
         }
       ]
+    },
+    {
+      "id": "claim_30566e3870094ab491ab7ea0a712f377",
+      "statement": "Vintage Spring (EffectKind AmpSpring, display name \"Vintage Spring\", added 2026-12-20) is a model-based stereo spring-tank reverb distinct from the four-mode SpringReverb block: it exposes three selector axes (8 tank characters Zing/Drone/Clank/Bark/Glint/Tick/Tink/Surf with Surf the factory default, 5 preamp voices Clean/Tube/FET/Germ/HiFi with Clean the default, 3 mix modes Pre/Verb/Duck), a bipolar Dwell input gain (−24..+24 dB, 0 dB at centre), a Mod Rate/Depth drift LFO that is off at the factory, and K-weighted (BS.1770) loudness matching across all eight tank models.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L64-L64",
+          "version": "repo-lines-v1:sha256:ac5e8bfc850a8b76a7b3f2752c3c8fa93ff8f17ed6dc48b4d9b6b0fe954891f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/ampspring/AmpSpringRanges.h",
+          "version": "repo-file-v1:sha256:ab493c80aeb4720dca9e111b0bb24d15960f59fcb9d7a530c3610408f1413b4c"
+        },
+        {
+          "resource": "repo://plugin/src/effects/ampspring/AmpSpringDSP.cpp",
+          "version": "repo-file-v1:sha256:63d695384662c4bfdfe43d061cc1a5e2dce22c91703c6024972898773daf4822"
+        }
+      ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-18T00:12:50.485Z"
+    "at": "2026-12-20T17:29:24.114Z"
   }
 }
