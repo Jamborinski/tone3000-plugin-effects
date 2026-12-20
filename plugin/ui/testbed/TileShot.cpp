@@ -164,6 +164,26 @@ std::vector<Shot> shots() {
       {"stress8", gallery::kTileSize,
        "Stress-8 defaults (faceplate icon; header carries the audio-character combo + GR meter)",
        [] { return effectItem("stress8"); }, noKernel, false},
+      {"ampSpring", gallery::kTileSize,
+       "Vintage Spring defaults (two-row face; header carries the PREAMP voice button + tank-model + mix-mode selects)",
+       [] { return effectItem("ampspring"); }, noKernel, false},
+      // Round-9 roster verification: the tank-model selector showing each new
+      // variant name. The default tile carries Surf (slot 7 -- the factory
+      // default since the Surf wave); the first three select the round-9
+      // slots 4-6 and the Surf shot pins slot 7 explicitly so the rename is
+      // visible in the header selector (the combo carries all eight names).
+      {"ampSpring-glint", gallery::kTileSize,
+       "Vintage Spring with the Glint tank selected (round-9 slot 4 -- selector shows the new name)",
+       [] { auto i = effectItem("ampspring"); i.ampSpringModel = 4; return i; }, noKernel, false},
+      {"ampSpring-tick", gallery::kTileSize,
+       "Vintage Spring with the Tick tank selected (round-9 slot 5 -- selector shows the new name)",
+       [] { auto i = effectItem("ampspring"); i.ampSpringModel = 5; return i; }, noKernel, false},
+      {"ampSpring-tink", gallery::kTileSize,
+       "Vintage Spring with the Tink tank selected (round-9 slot 6 -- selector shows the new name)",
+       [] { auto i = effectItem("ampspring"); i.ampSpringModel = 6; return i; }, noKernel, false},
+      {"ampSpring-surf", gallery::kTileSize,
+       "Vintage Spring with the Surf tank selected (round-9 slot 7, the factory default -- selector shows the name)",
+       [] { auto i = effectItem("ampspring"); i.ampSpringModel = 7; return i; }, noKernel, false},
       {"delay-shift", gallery::kTileSize, "delay shifted (Tape mode, 750 ms, Fb 65%)",
        [] {
          auto i = effectItem("delay");

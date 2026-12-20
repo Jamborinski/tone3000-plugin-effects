@@ -19,6 +19,10 @@
 // Stress8Ranges.h; same framework-free contract, feeds the Stress-8 choice-axis
 // readouts so the knob labels and the engine share ONE spelling.
 #include "Stress8Ranges.h"
+// AmpSpringRanges.h; same framework-free contract again, feeds the Amp Spring
+// knob readouts (and the detent names) so the faces and the engine share ONE
+// spelling of every law.
+#include "AmpSpringRanges.h"
 
 namespace t3k::ui {
 
@@ -274,6 +278,189 @@ inline const KnobScale& stress8Hpf() {
 // eqMidQ / eqHighFreqHz -- the same laws the engine's Stress8Ranges rows
 // pin). The stereo Link control left the product (the engine links the
 // stereo detector by default).
+
+// ---- Amp Spring (the stereo spring reverb) -------------------------------
+// Every continuous face is stored as the normalised 0..1 face (the identity
+// storage contract -- the block param IS the face the engine maps through
+// AmpSpringRanges.h), so each scale sets an explicit identity storage pair:
+// knobToStored/knobFromStored must NOT fall back to the display mapping (the
+// recurring "knob changes sound then snaps back" glitch). The display laws
+// are the ampspring:: table evaluators themselves -- ONE spelling per concept
+// -- and the kind/endpoint asserts below pin the rows these scales assume
+// (AmpSpringRanges.h pins the table to the engine; these pin the table to the
+// readouts: a kind or endpoint flip that slipped past the engine-side pins
+// would silently mis-display here).
+static_assert(ampspring::kASDrive.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASDrive.lo == -24.0 && ampspring::kASDrive.hi == 24.0,
+              "Amp Spring In law moved (bipolar house convention) -- the In scale reads it");
+static_assert(ampspring::kASPredelay.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASPredelay.lo == 0.0 && ampspring::kASPredelay.hi == 40.0,
+              "Amp Spring pre-delay law moved -- the Pre scale reads it");
+static_assert(ampspring::kASTension.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASDecay.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASExcitation.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASWidth.kind == ampspring::ASMapKind::Linear,
+              "Amp Spring 0..10 laws moved -- the unit scales read them");
+static_assert(ampspring::kASDucking.kind == ampspring::ASMapKind::Percent
+                  && ampspring::kASDucking.lo == 0.0 && ampspring::kASDucking.hi == 100.0,
+              "Amp Spring ducking law moved -- the Duck scale reads it");
+static_assert(ampspring::kASMid.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASMid.lo == -12.0 && ampspring::kASMid.hi == 12.0,
+              "Amp Spring mid law moved -- the Mid scale reads it");
+static_assert(ampspring::kASPresence.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASPresence.lo == 0.0 && ampspring::kASPresence.hi == 6.0,
+              "Amp Spring presence law moved -- the Pres scale reads it");
+static_assert(ampspring::kASVolume.kind == ampspring::ASMapKind::Linear
+                  && ampspring::kASVolume.lo == -12.0 && ampspring::kASVolume.hi == 12.0,
+              "Amp Spring volume law moved -- the Vol scale reads it");
+static_assert(ampspring::kASModRateMaxHz == 8.0 && ampspring::kASModDepthMaxMs == 2.0,
+              "Amp Spring modulator laws moved -- the Mod scales read them");
+
+// A face-stored scale whose display is one ampspring:: table law: the block
+// param carries the 0..1 face (identity storage), the readout shows real
+// units via the table evaluator, and the inverse is the law's analytic
+// [lo..hi] inverse.
+inline KnobScale ampspringTableScale(double (*toUnit)(double), double lo, double hi,
+                                     juce::String unit, int decimals) {
+  KnobScale k = make(toUnit, [lo, hi](double d) {
+    return d <= lo ? 0.0 : (d - lo) / (hi - lo);
+  }, std::move(unit), decimals);
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  return k;
+}
+
+// Dwell: -24..+24 dB wet input gain (the house bipolar In convention -- the
+// centre face IS 0 dB clean; the factory default). Display name "Dwell"; the
+// stored face / key ampSpringDrive never moved.
+inline const KnobScale& asDriveDb() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asDriveDb, -24.0, 24.0, "dB", 1);
+  return s;
+}
+// Pre-delay: 0..40 ms before the tank engages.
+inline const KnobScale& asPredelayMs() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asPredelayMs, 0.0, 40.0, "ms", 0);
+  return s;
+}
+// Tension / decay / excitation / width: the four unitless 0..10 faces.
+inline const KnobScale& asTension() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asTension, 0.0, 10.0, "", 1);
+  return s;
+}
+inline const KnobScale& asDecay() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asDecay, 0.0, 10.0, "", 1);
+  return s;
+}
+inline const KnobScale& asExcitation() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asExcitation, 0.0, 10.0, "", 1);
+  return s;
+}
+inline const KnobScale& asWidth() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asWidth, 0.0, 10.0, "", 1);
+  return s;
+}
+// Ducking depth: 0..100 % (the Duck mix mode's envelope ducking).
+inline const KnobScale& asDucking() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asDuckingPercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+// Mid: -12..+12 dB midrange bell (800 Hz) on the reverb return; the centre
+// face IS 0 dB (the factory-neutral position).
+inline const KnobScale& asMidDb() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asMidDb, -12.0, 12.0, "dB", 1);
+  return s;
+}
+// Presence: 0..6 dB upper-mid lift on the reverb return.
+inline const KnobScale& asPresenceDb() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asPresenceDb, 0.0, 6.0, "dB", 1);
+  return s;
+}
+// Volume: -12..+12 dB reverb output, the centre face IS unity.
+inline const KnobScale& asVolumeDb() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asVolumeDb, -12.0, 12.0, "dB", 1);
+  return s;
+}
+// Mod Rate: the drift/warble LFO rate -- the square-skewed 0..8 Hz law
+// (face^2 * kASModRateMaxHz; the SpringReverb spring-drift idiom). The
+// bottom face reads "Off" (the LFO is frozen -- no drift).
+inline const KnobScale& asModRateHz() {
+  static const KnobScale s = [] {
+    KnobScale k;
+    k.toDisplay = [](double n) { return ampspring::asModRateHz(n); };
+    k.fromDisplay = [](double d) {
+      if (d <= 0.0) return 0.0;
+      const double f = std::sqrt(d / ampspring::kASModRateMaxHz);
+      return f > 1.0 ? 1.0 : f;
+    };
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    k.format = [](double n) {
+      const double hz = ampspring::asModRateHz(n);
+      return hz <= 0.0 ? juce::String("Off") : juce::String(hz, 2) + " Hz";
+    };
+    k.editText = [](double n) {
+      const double hz = ampspring::asModRateHz(n);
+      return hz <= 0.0 ? juce::String("0") : juce::String(hz, 2);
+    };
+    return k;
+  }();
+  return s;
+}
+// Mod Depth: the drift travel -- the linear 0..2 ms law (face *
+// kASModDepthMaxMs; the house few-ms spring range). 0 = no mod.
+inline const KnobScale& asModDepthMs() {
+  static const KnobScale s = ampspringTableScale(&ampspring::asModDepthMs, 0.0,
+                                                 ampspring::kASModDepthMaxMs, "ms", 2);
+  return s;
+}
+// Preamp HPF: the bottom face is Off; any face above it reads the log
+// 20..800 Hz law (the stress-8 HPF readout style).
+inline const KnobScale& asHpf() {
+  static const KnobScale s = [] {
+    KnobScale k;
+    k.toDisplay = [](double n) { return ampspring::asHpfHz(n); };
+    k.fromDisplay = [](double d) { return ampspring::asHpfFace(d); };
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    k.format = [](double n) {
+      const double hz = ampspring::asHpfHz(n);
+      return hz <= 0.0 ? juce::String("Off") : juce::String(hz, 0) + " Hz";
+    };
+    k.editText = [](double n) {
+      const double hz = ampspring::asHpfHz(n);
+      return hz <= 0.0 ? juce::String("0") : juce::String(hz, 0);
+    };
+    return k;
+  }();
+  return s;
+}
+// Preamp LPF: the TOP face is Off; any face below it reads the log
+// 300..18000 Hz law (kHz readout above 1 kHz, the lowCutHz style).
+inline const KnobScale& asLpf() {
+  static const KnobScale s = [] {
+    KnobScale k;
+    k.toDisplay = [](double n) { return ampspring::asLpfHz(n); };
+    k.fromDisplay = [](double d) { return ampspring::asLpfFace(d); };
+    k.toStored = [](double n) { return n; };
+    k.fromStored = [](double d) { return d; };
+    k.format = [](double n) {
+      const double hz = ampspring::asLpfHz(n);
+      if (hz <= 0.0) return juce::String("Off");
+      return hz >= 1000.0 ? juce::String(hz / 1000.0, 1) + " kHz"
+                          : juce::String(hz, 0) + " Hz";
+    };
+    k.editText = [](double n) {
+      const double hz = ampspring::asLpfHz(n);
+      return hz <= 0.0 ? juce::String("0") : juce::String(hz, 0);
+    };
+    return k;
+  }();
+  return s;
+}
+// The TANK (six tank models) and MIX (Pre / Verb / Duck) axes are not
+// knob scales: they ride the header's two-axis mode selector (the Tank column
+// names the 6 models, the Mix column the 3 wet-path topologies), read from
+// the same ampspring::asModelName / asMixModeName tables.
 
 // The StudioDelay STYLE: 3 detents (Single / Stereo / MS), stored as the
 // 0/1/2 int the engine reads. The knob clicks between the three + the readout

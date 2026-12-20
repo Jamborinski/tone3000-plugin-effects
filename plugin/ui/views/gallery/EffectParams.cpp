@@ -709,6 +709,72 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::eqHighFreqHz(), "stress8EqHighFreq", "Hi Freq", b.stress8EqHighFreq,
          help::Key::stress8EqHighFreq},
     };
+  if (k == "ampspring")
+    return {
+        // Amp Spring stereo spring reverb (see AmpSpringDSP.h / the shared
+        // AmpSpringRanges.h law table). Every continuous face is stored 0..1
+        // and displayed through the ampspring:: table laws in KnobScale.h (the
+        // identity storage contract: the block param IS the face). The TANK
+        // (six tank models) and MIX (Pre / Verb / Duck) axes ride the
+        // header's two-axis mode selector, so they are not entries here. The
+        // preamp HPF/LPF pair sits after the core controls (the stress-8
+        // filters-later pattern). The Preamp cycle is NOT an entry here (the
+        // imperator Clip/Supply header-cycle pattern): it rides the tile
+        // header's + the node strip's CycleToggle strips, and the sweep
+        // probes it through the kind's toggleParam. The tile face binds ALL
+        // FOURTEEN entries (the 8x2 face -- the In control-rework layout);
+        // the entry order below IS the tile slot order (EffectTile::knobAt:
+        // A-E, sig, mod, F-L). Block Mix rides the standard block-level
+        // blend (effectMix), so there is no ampSpring mix entry here.
+        // "Dwell" not "In"/"Drive" (the display rename): the knob drives the
+        // SPRING TANK (the wet path) only -- the dry passthrough never rides
+        // driveGain_, so a block-wide "In" was a misnomer (the reverb-only
+        // Dwell copy precedent, EffectTile's conv/reverb relabel). The house
+        // bipolar law (-24..+24 dB, centre 0 dB) never moved; the internal
+        // key ampSpringDrive never moved (save contract).
+        {&scales::asDriveDb(), "ampSpringDrive", "Dwell", b.ampSpringDrive,
+         help::Key::ampSpringDrive},
+        // "Tens" not "Tension": the 8-col face's 27-px column pitch kept the
+        // full word touching its "Decay" neighbour even at the 10-px label-fit
+        // floor (the tile-face abbreviation law: Pre/Intens/Pres/Duck/Vol).
+        // "Intens" not "Intensity" (the mod wave's display rename: the knob
+        // is the input STRIKE strength -- the internal key ampSpringExcitation
+        // and the engine law never moved): the 9-char full word cannot clear
+        // the 27-px pitch at any floor; "Intens" matches the abbreviation law.
+        {&scales::asTension(), "ampSpringTension", "Tens", b.ampSpringTension,
+         help::Key::ampSpringTension},
+        {&scales::asDecay(), "ampSpringDecay", "Decay", b.ampSpringDecay,
+         help::Key::ampSpringDecay},
+        {&scales::asPredelayMs(), "ampSpringPredelay", "Pre", b.ampSpringPredelay,
+         help::Key::ampSpringPredelay},
+        {&scales::asExcitation(), "ampSpringExcitation", "Intens", b.ampSpringExcitation,
+         help::Key::ampSpringExcitation},
+        {&scales::asWidth(), "ampSpringWidth", "Width", b.ampSpringWidth,
+         help::Key::ampSpringWidth},
+        {&scales::asDucking(), "ampSpringDucking", "Duck", b.ampSpringDucking,
+         help::Key::ampSpringDucking},
+        {&scales::asVolumeDb(), "ampSpringVolume", "Vol", b.ampSpringVolume,
+         help::Key::ampSpringVolume},
+        {&scales::asHpf(), "ampSpringHpf", "HPF", b.ampSpringHpf,
+         help::Key::ampSpringHpf},
+        {&scales::asMidDb(), "ampSpringMid", "Mid", b.ampSpringMid,
+         help::Key::ampSpringMid},
+        {&scales::asPresenceDb(), "ampSpringPresence", "Pres", b.ampSpringPresence,
+         help::Key::ampSpringPresence},
+        {&scales::asLpf(), "ampSpringLpf", "LPF", b.ampSpringLpf,
+         help::Key::ampSpringLpf},
+        // The MODULATOR (the mod wave): the control rework moved both onto
+        // the tile's bottom row (the 8x2 face); they ride the node strip and
+        // the sweep as before. Both default OFF. Tile labels "Rate"/"Depth"
+        // (the tile-face abbreviation law -- the 27-px pitch cannot clear the
+        // 7-char ModRate/ModDepth words at the 10-px label-fit floor: they
+        // collided with each other and clipped the tile's right edge); the
+        // strip carries the full names.
+        {&scales::asModRateHz(), "ampSpringModRate", "Rate", b.ampSpringModRate,
+         help::Key::ampSpringModRate},
+        {&scales::asModDepthMs(), "ampSpringModDepth", "Depth", b.ampSpringModDepth,
+         help::Key::ampSpringModDepth},
+    };
   if (k == "studioreverb")
     return {
         // 25-voice modelled studio reverb (see StudioReverb.h). The mode

@@ -99,6 +99,11 @@ const Kind kKindCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("compres
 const Kind kKindFetCompressor = {juce::Colour(64, 224, 208), nodeKindGlyph("fetCompressor"), "FET Comp"};
 const Kind kKindReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("reverb"), "Rev"};
 const Kind kKindSpringReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("springReverb"), "Spring Reverb"};
+// Amp Spring: the reverb family colour (like the spring/ocean reverbs sharing
+// the reverb colour with their own icons) with the spring-in-a-tank faceplate
+// glyph -- it is a reverb, just a driven-preamp stereo spring-tank engine with
+// a tank-model and a mix-mode axis.
+const Kind kKindAmpSpring = {juce::Colour(180, 100, 220), nodeKindGlyph("ampspring"), "Vintage Spring"};
 const Kind kKindOceanReverb = {juce::Colour(180, 100, 220), nodeKindGlyph("oceanReverb"), "Ocean Reverb"};
 const Kind kKindConvolution = {juce::Colour(180, 100, 220), nodeKindGlyph("convolution"), "Conv Rev"};
 const Kind kKindCabinet = {juce::Colour(150, 120, 90), nodeKindGlyph("cabinet"), "Cabinet"};  // reuses the conv icon (no dedicated node art)
@@ -138,6 +143,7 @@ const Kind& Model::kind(const juce::String& effectKind) {
   if (effectKind == "fetCompressor") return kKindFetCompressor;
   if (effectKind == "reverb") return kKindReverb;
   if (effectKind == "springReverb") return kKindSpringReverb;
+  if (effectKind == "ampspring") return kKindAmpSpring;
   if (effectKind == "oceanReverb") return kKindOceanReverb;
   if (effectKind == "convolution") return kKindConvolution;
   if (effectKind == "cabinet") return kKindCabinet;

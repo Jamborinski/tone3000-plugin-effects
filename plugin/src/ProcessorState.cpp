@@ -514,6 +514,33 @@ blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       blockState.setProperty("stress8EqHighFreq", block.stress8EqHighFreq, nullptr);
       blockState.setProperty("stress8InputTrim", block.stress8InputTrim, nullptr);
       blockState.setProperty("stress8StereoLink", block.stress8StereoLink, nullptr);
+      // AmpSpring (EffectKind::AmpSpring) -- the 17-carrier positional pack
+      // (drive/In, HPF, LPF, preamp type, pre-delay, tension, decay,
+      // excitation, width, ducking, mid, presence, volume, model, mix mode,
+      // modRate, modDepth), all normalised 0..1 faces except the three int
+      // choice axes.
+      blockState.setProperty("ampSpringDrive", block.ampSpringDrive, nullptr);
+      blockState.setProperty("ampSpringHpf", block.ampSpringHpf, nullptr);
+      blockState.setProperty("ampSpringLpf", block.ampSpringLpf, nullptr);
+      blockState.setProperty("ampSpringPreampType", block.ampSpringPreampType, nullptr);
+      blockState.setProperty("ampSpringPredelay", block.ampSpringPredelay, nullptr);
+      blockState.setProperty("ampSpringTension", block.ampSpringTension, nullptr);
+      blockState.setProperty("ampSpringDecay", block.ampSpringDecay, nullptr);
+      blockState.setProperty("ampSpringExcitation", block.ampSpringExcitation, nullptr);
+      blockState.setProperty("ampSpringWidth", block.ampSpringWidth, nullptr);
+      blockState.setProperty("ampSpringDucking", block.ampSpringDucking, nullptr);
+      blockState.setProperty("ampSpringMid", block.ampSpringMid, nullptr);
+      blockState.setProperty("ampSpringPresence", block.ampSpringPresence, nullptr);
+      blockState.setProperty("ampSpringVolume", block.ampSpringVolume, nullptr);
+      blockState.setProperty("ampSpringModel", block.ampSpringModel, nullptr);
+      blockState.setProperty("ampSpringMixMode", block.ampSpringMixMode, nullptr);
+      blockState.setProperty("ampSpringModRate", block.ampSpringModRate, nullptr);
+      blockState.setProperty("ampSpringModDepth", block.ampSpringModDepth, nullptr);
+      // In-law marker (the BbdChorus clarity-live pattern): a save without it
+      // carries the OLD unipolar 0..+24 drive face; the load remaps once onto
+      // the bipolar -24..+24 In face, and every new save stamps the marker so
+      // the remap runs exactly once.
+      blockState.setProperty("ampSpringInLawV1", 1, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -1177,6 +1204,46 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // The input trim (append-only carrier): a pre-redesign save carries no
       // key -> it loads at the 0 dB centre face.
       block.stress8InputTrim = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("stress8InputTrim", stress8::kS8InputTrimDefaultFace)));
+      // AmpSpring (EffectKind::AmpSpring): the 17-carrier pack; a save from
+      // before the kind existed carries no keys -> every carrier loads at the
+      // CURRENT factory default (house rule: match ChainBlock.h +
+      // AmpSpringDSP.h -- the quiet/unity operating point).
+      // In-law migration (the BbdChorus clarity-live marker pattern): a save
+      // without ampSpringInLawV1 carries the OLD unipolar 0..+24 drive face;
+      // remap affinely onto the bipolar -24..+24 In face (f' = 0.5 + f/2
+      // preserves every saved setting's dB -- the old clean default 0.0 lands
+      // on the new centre 0.5 = 0 dB). New saves stamp the marker.
+      {
+        const bool hasDriveIn = blockState.hasProperty("ampSpringDrive");
+        double inFace = hasDriveIn
+            ? juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringDrive", ampspring::kASDriveDefaultFace)))
+            : ampspring::kASDriveDefaultFace;
+        if (hasDriveIn && !blockState.hasProperty("ampSpringInLawV1"))
+          inFace = juce::jlimit(0.0, 1.0, 0.5 + inFace * 0.5);
+        block.ampSpringDrive = inFace;
+      }
+      block.ampSpringHpf = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringHpf", 0.0)));
+      block.ampSpringLpf = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringLpf", 1.0)));
+      block.ampSpringPreampType = juce::jlimit(0, AmpSpringDSP::kNumPreampTypes - 1, static_cast<int>(blockState.getProperty("ampSpringPreampType", ampspring::kASPreampTypeDefault)));
+      block.ampSpringPredelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringPredelay", 0.0)));
+      block.ampSpringTension = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringTension", 0.5)));
+      block.ampSpringDecay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringDecay", 0.5)));
+      block.ampSpringExcitation = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringExcitation", 0.35)));
+      block.ampSpringWidth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringWidth", 1.0)));
+      block.ampSpringDucking = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringDucking", 0.0)));
+      // Back-compat: pre-Mid saves carry no ampSpringMid property -> the
+      // centre (0 dB) neutral face loads, so an old project's sound is
+      // unchanged (the bell at 0 dB is the RBJ peaking's exact passthrough).
+      block.ampSpringMid = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringMid", 0.5)));
+      block.ampSpringPresence = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringPresence", 0.0)));
+      block.ampSpringVolume = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringVolume", 0.5)));
+      block.ampSpringModel = juce::jlimit(0, AmpSpringDSP::kNumModels - 1, static_cast<int>(blockState.getProperty("ampSpringModel", ampspring::kASModelDefault)));
+      block.ampSpringMixMode = juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1, static_cast<int>(blockState.getProperty("ampSpringMixMode", 1)));
+      // Back-compat: pre-mod saves carry no ampSpringModRate/Depth property
+      // -> both load 0 (the mod OFF: frozen LFO, no travel), so an old
+      // project's sound is unchanged (the factory sound IS the mod-off sound).
+      block.ampSpringModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringModRate", 0.0)));
+      block.ampSpringModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringModDepth", 0.0)));
       // RackDelay (EffectKind::RackDelay): the continuous 10..1500 ms time
       // (0..1) plus feedback/drive/HP/Dark/bits. The load fallbacks carry the
       // CURRENT factory defaults (house rule: match ChainBlock.h + RackDelay.h;
@@ -1524,6 +1591,11 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // axes), so the plain setParams() is the whole restore -- the engine
       // clamps + re-derives every coefficient from the restored faces.
       block.stress8.setParams(block.stress8Params());
+      // AmpSpring: no mode latch (the preamp type / model / mix mode are
+      // plain choice axes), so the plain setParams() is the whole restore --
+      // the engine clamps + re-derives every coefficient from the restored
+      // faces.
+      block.ampSpring.setParams(block.ampSpringParams());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // the Smooth entry preset does NOT re-fire over a saved state (loading

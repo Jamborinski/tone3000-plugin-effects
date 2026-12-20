@@ -91,6 +91,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // Imperator + Timotheos header strips: refresh the screen-reader names
   // ("Clip: Open", "Supply: 9V") from the stored block values.
   void updateClipSupplyA11y();
+  // Amp Spring header button: relabel with the stored voice ("Clean" at the
+  // factory default) + the screen-reader name ("Preamp: <value>"), and open
+  // the single-column PREAMP menu (display order, per-entry helptext).
+  void syncPreAmpBtn();
+  void openPreAmpMenu();
   // Delay: switch to mode m (combo / compact cycle) and land on
   // that mode's signature starting point (research/delay-modes.md).
   void enterDelayMode(int m);
@@ -155,8 +160,9 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   Knob knobA_, knobB_, knobC_, knobD_, knobE_;
   // Extra grid slots (the convolver's 9-knob surface needs F/G; the full
   // reverb's 7-knob surface (R2: +Mod +Dry) needs F/G/H; the June Chorus
-  // 11-param 7x2 face needs F/G/H/I).
-  Knob knobF_, knobG_, knobH_, knobI_;
+  // 11-param 7x2 face needs F/G/H/I; the Amp Spring full 14-param 8x2 face
+  // needs J/K/L -- row 2 is full with no empty slot).
+  Knob knobF_, knobG_, knobH_, knobI_, knobJ_, knobK_, knobL_;
   // Waveform strip (Phase C): edited-kernel envelope + fade curves.
   // Full tile only.
   KernelPlot convPlot_;
@@ -243,6 +249,18 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // (cell == stored). Full tile only -- the compact tile hides the strips
   // (the echoBoost precedent); the node-view strip carries the selects there.
   CycleToggle clipToggle_, supplyToggle_;
+
+  // Amp Spring only: the PREAMP voice button (Clean / Tube / FET / Germ /
+  // HiFi in display order) riding the tile's y=44 band left of the MIX popup
+  // (the stress8 dynPopup_ precedent -- a compact button labelled with the
+  // CURRENT voice that opens a single-column ContextMenu, the gallery
+  // action-sheet pattern). The param is excluded from paramsFor, so this
+  // button + the node strip's Preamp column are its only controls; the
+  // display order swaps over the engine's stored ints (kASPreampDisplayOrder
+  // in AmpSpringRanges.h). Full tile only -- the compact tile hides it (the
+  // dynPopup_ precedent); the node-view strip carries the axis there.
+  juce::TextButton preAmpBtn_;
+  std::unique_ptr<ContextMenu> preAmpMenu_;
 
   // UniMod only: the lamp-rate sub-octave toggle (0/1, same pattern) ->
   // halves the Speed knob's LFO rate.

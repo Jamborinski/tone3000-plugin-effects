@@ -85,6 +85,12 @@ inline constexpr const char* kFxReverb =
 // metaphor, distinct from the plate/digital reverb box art.
 inline constexpr const char* kFxSpringReverb =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10M7 21h10"/><path d="M12 3c6 2 6 4 0 6c6 2 6 4 0 6c6 2 6 4 0 6"/></svg>)svg";
+// Amp Spring: a horizontal coil spring stretched between two posts inside a
+// rack faceplate — the spring-TANK metaphor (the spring lives in a box),
+// distinct from the bare vertical coil of Spring Reverb. Original art, no
+// text, no product markings.
+inline constexpr const char* kFxAmpSpring =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5.5" width="20" height="13" rx="1.8"/><path d="M5.5 8.6v6.8M18.5 8.6v6.8"/><path d="M5.5 12a1.625 1.625 0 0 1 3.25 0a1.625 1.625 0 0 0 3.25 0a1.625 1.625 0 0 1 3.25 0a1.625 1.625 0 0 0 3.25 0" stroke-width="1.7"/></svg>)svg";
 // Ocean Reverb: a curling breaking wave over a wavy water line -- the ocean
 // metaphor, distinct from the plate/spring reverb art and the generic
 // waveform glyphs (Wave/Chorus).

@@ -497,6 +497,9 @@ target_sources(${PROJECT_NAME}
         include/effects/stress8/Stress8DSP.h
         include/effects/stress8/Stress8Ranges.h
         src/effects/stress8/Stress8DSP.cpp
+        include/effects/ampspring/AmpSpringDSP.h
+        include/effects/ampspring/AmpSpringRanges.h
+        src/effects/ampspring/AmpSpringDSP.cpp
         include/effects/rackdelay/WetDelayBuffer.h
         src/effects/rackdelay/WetDelayBuffer.cpp
         include/effects/rackdelay/RackDelay.h
@@ -631,6 +634,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/bbdchorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/c1chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/stress8
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/ampspring
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod

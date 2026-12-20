@@ -91,6 +91,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::RackReverb) return audio_icons::kRackReverb;  // the dedicated 80s studio-rack reverb art
   if (kind == EffectKind::StudioReverb) return audio_icons::kReverb;  // the plain reverb art (no dedicated studio icon yet)
   if (kind == EffectKind::SpringReverb) return custom_icons::kFxSpringReverb;  // dedicated spring-coil art
+  if (kind == EffectKind::AmpSpring) return custom_icons::kFxAmpSpring;  // dedicated spring-in-a-tank faceplate art (same glyph on every surface, like springReverb/oceanReverb)
   if (kind == EffectKind::OceanReverb) return custom_icons::kFxOceanReverb;  // dedicated ocean-wave art
   if (kind == EffectKind::FetCompressor) return audio_icons::kFetCompressor;  // the FET-compressor art (same as the COMP's FET mode)
   if (kind == EffectKind::StudioCompressor) return audio_icons::kCompressor;  // the generic compressor art (no dedicated studio icon yet)
@@ -220,6 +221,7 @@ inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "fetCompressor") return audio_icons::kFetCompressorNode;
   if (kind == "reverb") return custom_icons::kFxReverb;
   if (kind == "springReverb") return custom_icons::kFxSpringReverb;
+  if (kind == "ampspring") return custom_icons::kFxAmpSpring;  // dedicated spring-in-a-tank faceplate glyph
   if (kind == "oceanReverb") return custom_icons::kFxOceanReverb;
   if (kind == "convolution") return custom_icons::kFxConv;
   if (kind == "cabinet") return custom_icons::kFxConv;

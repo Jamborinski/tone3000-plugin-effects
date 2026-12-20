@@ -345,7 +345,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
-                                : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : 3))))))))))),
+                                : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : (block.effectKind == "ampspring" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : 3)))))))))))),
       compact_(size <= gallery::kStereoTileSize),
       // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
       // ([Link] when kEchoBoostShowLink) row fits the 224-px tile's y=44 band
@@ -391,6 +391,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
       knobH_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus" || block_.effectKind == "c1Chorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       knobI_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus" || block_.effectKind == "c1Chorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+      knobJ_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus" || block_.effectKind == "c1Chorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+      // Amp Spring 8x2 face row 2's last two slots (ModRate / ModDepth).
+      knobK_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
+                  (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus" || block_.effectKind == "c1Chorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
+      knobL_(knob("P", scales::percent(), 0.5f, help::Key::effectMix,
                   (compact_ || block_.effectKind == "convolution" || block_.effectKind == "reverb" || block_.effectKind == "bbdChorus" || block_.effectKind == "juneChorus" || block_.effectKind == "c1Chorus") ? kCompactKnobFace : theme::kKnobSizeSecondary)),
       power_(Icon::Power, ChromeIconButton::Tone::power, help::Key::blockPower),
       remove_(Icon::Trash2, ChromeIconButton::Tone::plain, help::Key::removeBlock),
@@ -457,8 +464,11 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   // The generic Out rail STAYS: it is the block-level overall output trim,
   // distinct from the effect's Makeup knob (the user's "missing Out as an
   // overall volume" call). Mix stays too: it is the wet/dry blend, not a
-  // gain stage.
-  const bool noInRail = (block_.effectKind == "stress8");
+  // gain stage. Amp Spring follows the same law: its In knob IS the input
+  // stage (the renamed bipolar input gain; there is no separate block-level
+  // input trim in the engine), so the In rail is suppressed; Out + Mix stay
+  // (the Out is the block-level trim, distinct from the effect's Volume knob).
+  const bool noInRail = (block_.effectKind == "stress8" || block_.effectKind == "ampspring");
   if (!noTrioFace) {
     addAndMakeVisible(mix_);
     if (!noInRail) {
@@ -477,7 +487,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     if (block_.effectKind == "reverb" && !compact_ && i == 6)
       return &knobF_;  // LoCut
     return i < 5 ? ctorKnobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
-                        : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : &knobI_)))));
+                        : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : (i == 10 ? &knobI_ : (i == 11 ? &knobJ_ : (i == 12 ? &knobK_ : &knobL_))))))));
   };
   for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i)
     addAndMakeVisible(*knobAt(i));  // comp row 2: SC + PUNCH ride sigKnob_/modKnob_
@@ -1261,6 +1271,66 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     grMeter_->setVisible(true);
   }
 
+  if (block_.effectKind == "ampspring" && !compact_) {
+    // Amp Spring's header carries THREE mode axes: the TANK combo (the Zing /
+    // Drone / Clank / Bark / Glint / Tick / Tink / Surf spring-tank list --
+    // the stress8 COLOR combo pattern), the MIX popup (Pre / Verb / Duck --
+    // the wet-path topology; dynPopup_) and the PREAMP voice button (Clean /
+    // Tube / FET / Germ / HiFi in display order -- preAmpBtn_, the stress8
+    // dynPopup_ precedent with a ContextMenu instead of a PopupMenu; the
+    // param is excluded from paramsFor, so the button + the node strip's
+    // Preamp column are its only controls). No GR meter: a spring reverb has
+    // no gain reduction to show. Full tiles only, like the siblings (the
+    // compact face rides the node strip's mode menus).
+    for (int m = 0; m < AmpSpringDSP::kNumModels; ++m)
+      modeCombo_.addItem(juce::String(ampspring::asModelName(m)), m + 1);
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, AmpSpringDSP::kNumModels - 1, block_.ampSpringModel) + 1,
+        juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "ampSpringModel", (double)m);
+        this->block_.ampSpringModel = m;
+      }
+    };
+    modeCombo_.setHelpText("Vintage Spring TANK axis (Zing / Drone / Clank / Bark / Glint / Tick / Tink / Surf)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(true);
+    dynPopup_.setButtonText(juce::String(ampspring::asMixModeName(
+        juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1, block_.ampSpringMixMode))));
+    dynPopup_.setClickingTogglesState(false);
+    dynPopup_.setHelpText("Vintage Spring MIX axis (Pre / Verb / Duck)");
+    dynPopup_.onClick = [this] {
+      juce::PopupMenu menu;
+      for (int d = 0; d < AmpSpringDSP::kNumMixModes; ++d)
+        menu.addItem(d + 1, juce::String(ampspring::asMixModeName(d)),
+                     true, block_.ampSpringMixMode == d);
+      menu.showMenuAsync(
+          juce::PopupMenu::Options().withTargetComponent(&dynPopup_),
+          [this](int result) {
+            if (result <= 0) return;
+            const int d = result - 1;
+            this->services().chain.setBlockParam(blockId(), "ampSpringMixMode", (double)d);
+            block_.ampSpringMixMode = d;
+            dynPopup_.setButtonText(juce::String(ampspring::asMixModeName(d)));
+          });
+    };
+    addAndMakeVisible(dynPopup_);
+    dynPopup_.setVisible(true);
+    // The PREAMP voice button: labelled with the CURRENT voice (no prefix),
+    // opens the single-column PREAMP menu (display order + per-entry
+    // helptext -- the SAME strings the node strip's column carries). The a11y
+    // name is "Preamp: <value>" (setTitle; JUCE's ButtonAccessibilityHandler
+    // prefers the title over the button text).
+    preAmpBtn_.setClickingTogglesState(false);
+    preAmpBtn_.setHelpText(help::text(help::Key::ampSpringPreampType));
+    preAmpBtn_.onClick = [this] { openPreAmpMenu(); };
+    addAndMakeVisible(preAmpBtn_);
+    preAmpBtn_.setVisible(true);
+    syncPreAmpBtn();
+  }
+
   if (block_.effectKind == "studioreverb") {
     // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
@@ -1703,6 +1773,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isOceanReverb = block_.effectKind == "oceanReverb";
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isStress8 = block_.effectKind == "stress8";
+  const bool isAmpSpring = block_.effectKind == "ampspring";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
   const bool isStudioChorus = block_.effectKind == "studioChorus";
@@ -1733,6 +1804,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isOceanReverb ? "Ocean Reverb"
            : isFetCompressor ? "FET Compressor"
            : isStress8 ? "Stress-8"
+           : isAmpSpring ? "Vintage Spring"
            : isAmpTrem ? "Amp Tremolo"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
@@ -1754,6 +1826,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isStudioReverb ? help::Key::effectStudioReverb
                   : isFetCompressor ? help::Key::effectFetCompressor
                   : isStress8 ? help::Key::effectStress8
+                  : isAmpSpring ? help::Key::effectAmpSpring
                   : (isTrem || isAmpTrem) ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -1798,6 +1871,17 @@ void EffectTile::setBlock(const ChainItem& block) {
         juce::dontSendNotification);
     dynPopup_.setButtonText(juce::String(stress8::s8DynamicsModeName(
         juce::jlimit(0, Stress8DSP::kNumDynamicsModes - 1, block_.stress8DynamicsMode))));
+  }
+  if (block_.effectKind == "ampspring") {
+    // Resync ALL THREE header controls from the block (the node strip's mode
+    // menu can change them under the tile): the TANK combo, the MIX popup
+    // and the PREAMP voice button.
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, AmpSpringDSP::kNumModels - 1, block_.ampSpringModel) + 1,
+        juce::dontSendNotification);
+    dynPopup_.setButtonText(juce::String(ampspring::asMixModeName(
+        juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1, block_.ampSpringMixMode))));
+    syncPreAmpBtn();
   }
   if (block_.effectKind == "echoBoost") {
     // Resync the two cycle strips + the Link toggle from the block.
@@ -1923,6 +2007,50 @@ void EffectTile::updateClipSupplyA11y() {
       supplyToggle_.labels()[static_cast<size_t>(supplyCell)]);
 }
 
+// Amp Spring header button: relabel from the stored voice + the screen-reader
+// name ("Preamp: Clean" at the factory default). The stored int is the save
+// contract; the button shows the voice's own name (the display order lives in
+// the menu, kASPreampDisplayOrder).
+void EffectTile::syncPreAmpBtn() {
+  const int stored = juce::jlimit(0, AmpSpringDSP::kNumPreampTypes - 1,
+                                  block_.ampSpringPreampType);
+  const juce::String name(ampspring::asPreampTypeName(stored));
+  preAmpBtn_.setButtonText(name);
+  preAmpBtn_.setTitle("Preamp: " + name);
+}
+
+// The PREAMP menu: one muted-header column, the five voices in display order
+// (Clean / Tube / FET / Germ / HiFi) with per-entry helptext -- the SAME
+// strings the node strip's Preamp column carries (ampspring::asPreampTypeBlurb,
+// the single spelling). Selecting a row stores the voice's int; the display
+// order never moves a stored int.
+void EffectTile::openPreAmpMenu() {
+  if (auto* old = preAmpMenu_.release()) {
+    old->close();
+    juce::MessageManager::callAsync([old] { delete old; });
+  }
+  ContextMenu::Column col;
+  col.header = "PREAMP";
+  for (int cell = 0; cell < AmpSpringDSP::kNumPreampTypes; ++cell) {
+    const int stored = ampspring::asPreampTypeStoredFromCell(cell);
+    ContextMenu::Item it;
+    it.label = juce::String(ampspring::asPreampTypeName(stored));
+    it.help = help::Key::ampSpringPreampType;
+    it.helpText = juce::String(
+        juce::CharPointer_UTF8(ampspring::asPreampTypeBlurb(stored)));
+    it.onSelect = [this, stored] {
+      this->block_.ampSpringPreampType = stored;
+      this->services().chain.setBlockParam(blockId(), "ampSpringPreampType",
+                                           (double)stored);
+      this->syncPreAmpBtn();
+    };
+    col.items.push_back(std::move(it));
+  }
+  preAmpMenu_ = std::make_unique<ContextMenu>(
+      std::vector<ContextMenu::Column>{std::move(col)});
+  preAmpMenu_->openAtPoint(*this, preAmpBtn_.getBounds().getBottomLeft());
+}
+
 void EffectTile::pullConvPreview() {
   if (block_.effectKind != "convolution") return;
   const juce::var v = services().chain.convPreview(blockId());
@@ -2021,7 +2149,7 @@ void EffectTile::wireEffectKnobs() {
     // node-strip-only: the 224px tile has no third knob row, so the strip's
     // 2x9 grid is their home (supervisor decision, 2026-11-28).
     return i < 5 ? knobs[i] : (i == 5 ? &sigKnob_ : (i == 6 ? &modKnob_
-                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : &knobI_)))));
+                    : (i == 7 ? &knobF_ : (i == 8 ? &knobG_ : (i == 9 ? &knobH_ : (i == 10 ? &knobI_ : (i == 11 ? &knobJ_ : (i == 12 ? &knobK_ : &knobL_))))))));
   };
   for (int i = 0; i < numParams_ && i < (int)ps.size(); ++i) {
     Knob* k = knobAt(i);
@@ -2052,8 +2180,9 @@ void EffectTile::syncKnobs() {
   // threshold is a Thresh param knob, synced by the generic loop below.
   input_.setValue((float)block_.params.inputGain);
   output_.setValue((float)block_.params.outputGain);
-  Knob* slots[11] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_,
-                    &sigKnob_, &modKnob_, &knobF_, &knobG_, &knobH_, &knobI_};
+  Knob* slots[14] = {&knobA_, &knobB_, &knobC_, &knobD_, &knobE_,
+                    &sigKnob_, &modKnob_, &knobF_, &knobG_, &knobH_, &knobI_,
+                    &knobJ_, &knobK_, &knobL_};
   // Slot order mirrors the constructor's knobAt: param i lives in slot i,
   // with i>=5 riding sig/mod/F/G/H/I (the compact conv's Dry/Width land there,
   // not in knobD_/E -- keep the two passes agreeing).
@@ -2064,7 +2193,7 @@ void EffectTile::syncKnobs() {
   // the onChange lambda converts writes through the stale scale).
   wireEffectKnobs();
   const std::vector<EffectParams> ps = paramsFor(block_, compact_);
-  for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 11; ++i) {
+  for (int i = 0; i < numParams_ && i < (int)ps.size() && i < 14; ++i) {
     // 2026-10-17 PLT face v2 (full tile): i=5 Mod->knobH_, i=6 LoCut->knobF_
     // (Space off the face); sig slots Air/Early bound separately via reverbSigParam.
     Knob* k = slots[i];
@@ -2838,6 +2967,8 @@ void EffectTile::resized() {
   const bool studioCompressorFull = studioCompressor && !compact_;
   const bool stress8 = (block_.effectKind == "stress8");
   const bool stress8Full = stress8 && !compact_;
+  const bool ampSpring = (block_.effectKind == "ampspring");
+  const bool ampSpringFull = ampSpring && !compact_;
   const bool studioReverb = block_.effectKind == "studioreverb";
   const bool studioReverbFull = studioReverb && !compact_;
   const bool juneChorusFull = (block_.effectKind == "juneChorus") && !compact_;
@@ -2880,6 +3011,17 @@ void EffectTile::resized() {
     dynPopup_.setBounds(W - 14 - 96 - 6 - 60, 44, 60, 26);
     if (grMeter_ != nullptr)
       grMeter_->setBounds(4, 44, W - 14 - 96 - 6 - 60 - 10 - 4, 26);
+  } else if (ampSpringFull) {
+    // The three header controls, left to right: the PREAMP voice button at
+    // x=3 (the y=44 band convention; 52 px -- the longest display names are
+    // "Clean"/"Germ" at the house button metrics), then the MIX popup (3
+    // names; the longest is "Verb") and the TANK combo (6 tank names)
+    // right-anchored as before (the stress8 two-axis precedent). 3 + 52 + 4
+    // + 59 + 4 + 88 = 210 = W - 14. NO GR meter: a spring reverb has no
+    // gain reduction to show.
+    preAmpBtn_.setBounds(3, 44, 52, 26);
+    modeCombo_.setBounds(W - 14 - 88, 44, 88, 26);
+    dynPopup_.setBounds(W - 14 - 88 - 4 - 59, 44, 59, 26);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
@@ -3102,7 +3244,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : (stress8Full ? 7 : 3)))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law); Stress-8 is 7-col (the In trim + Gain drive + the generic Out rail joined the face; Out rides row 1 col 3)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : (stress8Full ? 7 : (ampSpringFull ? 8 : 3))))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law); Stress-8 is 7-col (the In trim + Gain drive + the generic Out rail joined the face; Out rides row 1 col 3); Amp Spring is 8-col (the control-rework 8x2 face: row 1 Mix/In/Out/Tens/Decay/Pre/Intens/Width, row 2 Duck/Vol/HPF/Mid/Pres/LPF/ModRate/ModDepth)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -3178,6 +3320,26 @@ void EffectTile::resized() {
     knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Thr
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Ratio
     knobE_.setBounds(x, row1Y, colW, knobH);               // Atk
+  } else if (ampSpringFull) {
+    // 8-col Amp Spring face (the control-rework 8x2 layout): row 1 =
+    // Mix | In | Out | Tens(B) | Decay(C) | Pre(D) | Intens(E) | Width(sig)
+    // -- the ps list binds slots in order (In, Tens, Decay, Pre, Intens,
+    // Width, Duck, Vol, HPF, Mid, Pres, LPF, ModRate, ModDepth -> A, B, C,
+    // D, E, sig, mod, F, G, H, I, J, K, L). The Preamp cycle rides the
+    // header band left of the MIX popup (the imperator CycleToggle pattern
+    // -- the 224px tile has no third row); the tank model + mix mode ride
+    // the header combo + popup. The generic Out rail (the block-level
+    // overall output trim) sits in col 3, right behind In -- the In rail
+    // stays suppressed (the In knob IS the input stage); row 2 carries the
+    // rest.
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // In
+    output_.setBounds(x, row1Y, colW, knobH); x += colW;   // Out (block rail)
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Tens
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Decay
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Pre
+    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Intens
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Width
   } else if (studioReverbFull) {
     // 6-col studioreverb face: row 1 = Mix | Decay | Pre | Size | Diffuse |
     // LoCut (the core shape group on the top row; the rest of the 12 knobs
@@ -3357,11 +3519,13 @@ void EffectTile::resized() {
   // empty in Mod mode), Out (full delay)] / [Fb, (Mod in Mod mode else
   // unique), Out (compact delay)] / [p3, p4, Out] / [p2, Out].
   x = 4;
-  if (!convFull && !stress8) {
+  if (!convFull && !stress8 && !ampSpring) {
     // Dwell/In on row 2 (full reverb re-shown it after the Mix move); the
     // full conv tile parks Dwell on row 1, so row 2 starts at Width. The
     // Stress-8 face carries no In rail (its own Input trim + Gain drive
-    // knobs); the generic Out rail still ends the row.
+    // knobs); the generic Out rail still ends the row. Amp Spring likewise
+    // carries no In rail (the Drive knob IS the input stage); its Out rides
+    // row 1 col 2 and row 2 ends on an empty slot.
     input_.setBounds(x, row2Y, colW, knobH);
     x += colW;
   }
@@ -3410,6 +3574,19 @@ void EffectTile::resized() {
     knobH_.setBounds(x, row2Y, colW, knobH); x += colW;    // Med EQ
     knobI_.setBounds(x, row2Y, colW, knobH); x += colW;    // Hi EQ
     x += colW;                                             // empty slot (Out rides row 1 now)
+  } else if (ampSpringFull) {
+    // 8-col Amp Spring face row 2: Duck(mod) | Vol(F) | HPF(G) | Mid(H) |
+    // Pres(I) | LPF(J) | ModRate(K) | ModDepth(L) -- the ps list binds slots
+    // in order; Out rides row 1's col 3 and the In rail stays off (the In
+    // knob IS the input stage). The row is full (the 14-param 8x2 face).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;   // Duck
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;     // Vol
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;     // HPF
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;     // Mid
+    knobI_.setBounds(x, row2Y, colW, knobH); x += colW;     // Pres
+    knobJ_.setBounds(x, row2Y, colW, knobH); x += colW;     // LPF
+    knobK_.setBounds(x, row2Y, colW, knobH); x += colW;     // ModRate
+    knobL_.setBounds(x, row2Y, colW, knobH);                // ModDepth
   } else if (studioReverbFull) {
     // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out
     // (the ps list binds slots in order; In/Out bracket the row).
@@ -3560,8 +3737,8 @@ void EffectTile::resized() {
   } else {
     knobC_.setBounds(x, row2Y, colW, knobH); x += colW;
   }
-  if (!stress8Full)
-    output_.setBounds(x, row2Y, colW, knobH);  // Stress-8 full parks Out on row 1 (col 3, behind In)
+  if (!stress8Full && !ampSpringFull)
+    output_.setBounds(x, row2Y, colW, knobH);  // Stress-8 + Amp Spring full park Out on row 1 (stress8: col 3 behind In; ampspring: col 2 behind Mix)
   if (convFullTile) {
     convPlot_.setBounds(4, 50, W - 8, 40);
   }
@@ -3595,6 +3772,7 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "studioreverb" ? "Studio Reverb"
       : effectKind == "studioCompressor" ? "Studio Comp"
       : effectKind == "springReverb" ? "Spring Reverb"
+      : effectKind == "ampspring" ? "Vintage Spring"
       : effectKind == "oceanReverb" ? "Ocean Reverb"
       : effectKind == "fetCompressor" ? "FET Compressor"
       : effectKind == "cabinet" ? "Cabinet"

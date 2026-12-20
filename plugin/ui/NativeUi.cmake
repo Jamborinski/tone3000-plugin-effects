@@ -122,6 +122,10 @@ function(t3k_add_native_ui target)
         # ranges/DSP headers bare -- the same dirs the plugin build adds
         # (plugin/CMakeLists.txt include/effects/stress8).
         "${T3K_UI_DIR}/../include/effects/stress8"
+        # Amp Spring: the same bare-include contract (KnobScale.h's Amp Spring
+        # readouts include AmpSpringRanges.h bare; ChainBlock.h pulls in
+        # AmpSpringDSP.h -- the same dirs the plugin build adds).
+        "${T3K_UI_DIR}/../include/effects/ampspring"
         "${T3K_UI_DIR}/../include/effects/rackdelay"
         "${T3K_UI_DIR}/../include/effects/rackreverb"
         "${T3K_UI_DIR}/../include/effects/retroreverb"

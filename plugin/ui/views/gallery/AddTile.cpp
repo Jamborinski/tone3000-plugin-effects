@@ -22,6 +22,7 @@ const char* addLeafLabel(const char* kind) {
   if (kind == "bbdDelay") return "BBD Delay";
   if (kind == "reverb") return "Reverb";
   if (kind == "springReverb") return "Spring Reverb";
+  if (kind == "ampspring") return "Vintage Spring";
   if (kind == "oceanReverb") return "Ocean Reverb";
   if (kind == "convolution") return "Convolver";
   if (kind == "retroreverb") return "Retro Reverb";

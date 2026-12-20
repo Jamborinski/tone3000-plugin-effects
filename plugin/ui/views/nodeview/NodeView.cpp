@@ -461,6 +461,40 @@ static juce::String stress8DetectorTooltip(int detent) {
       t[juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1, detent)]));
 }
 
+// Amp Spring's three header axes, one hover line per menu row (the
+// stress8AxisBlurb law): TANK = the 8 spring-tank characters
+// (ampSpringModel), MIX = the 3 wet-path topologies (ampSpringMixMode),
+// PREAMP = the 5 voices (ampSpringPreampType -- the strings from
+// AmpSpringRanges.h's single spelling; the tile's PREAMP menu reads the
+// same table); engine truth from AmpSpringRanges.h's name tables +
+// AmpSpringDSP's tank cascade. The openModeMenu axisItem lambda attaches
+// these as ContextMenu::Item::helpText. ASCII-only copy, still decoded
+// through CharPointer_UTF8 -- the house UTF-8 law keeps ONE decode path for
+// every blurb table.
+static juce::String ampspringAxisBlurb(const std::string& axisParam, int m) {
+  static const char* tank[AmpSpringDSP::kNumModels] = {
+      "snappy and quick: a bright, slightly grainy attack over one clear mid ring",
+      "dark and dense: a deep low-mid ring under stacked low-passes, the quickest HF fade",
+      "mid-focused and ringing: a strong metallic mid ring over a supporting lower one",
+      "honky and aggressive: barking midrange, spitty transients",
+      "smooth and rounded: a soft attack blooming into the deepest, creamiest tail",
+      "sparkling and glassy: the brightest, most hi-fi tank, the widest air and image",
+      "dark and low-mid heavy: a lush, rounded bloom under warm low-mid rings",
+      "warm and smooth: broad soft mid rings under a gentle top, the softest attack"};
+  static const char* mix[AmpSpringDSP::kNumMixModes] = {
+      "the preamp distortion path only: the tank, pre-delay and ducking stages are bypassed",
+      "the spring-tank reverb: the classic wet path",
+      "the spring tank with envelope ducking: the wet ducks under the dry signal"};
+  if (axisParam == "ampSpringMixMode")
+    return juce::String(juce::CharPointer_UTF8(
+        mix[juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1, m)]));
+  if (axisParam == "ampSpringPreampType")
+    return juce::String(
+        juce::CharPointer_UTF8(ampspring::asPreampTypeBlurb(m)));
+  return juce::String(juce::CharPointer_UTF8(
+      tank[juce::jlimit(0, AmpSpringDSP::kNumModels - 1, m)]));
+}
+
 // The reverb TYPE row's blurb (mode 5's six subtypes carry their own;
 // the other modes' single self-type reuses the mode character).
 static juce::String reverbTypeBlurb(int m, int t) {
@@ -555,6 +589,7 @@ const char* kindSvg(const juce::String& k) {
   if (k == "studioCompressor") return custom_icons::kFxCompressor;  // the generic compressor art (8-character studio comp)
   if (k == "reverb") return custom_icons::kFxReverb;
   if (k == "springReverb") return custom_icons::kFxSpringReverb;
+  if (k == "ampspring") return custom_icons::kFxAmpSpring;  // the spring-in-a-tank faceplate glyph
   if (k == "oceanReverb") return custom_icons::kFxOceanReverb;  // the curling ocean-wave art
   if (k == "cabinet") return custom_icons::kFxConv;  // reuses the conv node icon
   if (k == "wave") return custom_icons::kFxWave;
@@ -1836,6 +1871,7 @@ void NodeView::resized() {
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
+          || selB->effectKind == "ampspring"
           || selB->effectKind == "fetCompressor"
           || selB->effectKind == "studioCompressor"
           || selB->effectKind == "tapeEcho"
@@ -2772,6 +2808,27 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.grMeter().setId(MeterStore::blockGrId(std::string(b.blockId)));
     st.grMeter().setVisible(true);
     st.typeB().setVisible(false);
+  } else if (k == "ampspring") {
+    // Amp Spring: the mode line carries ALL THREE mode axes -- the active
+    // TANK model, the active MIX mode, and the active PREAMP voice (Clean /
+    // Tube / FET / Germ / HiFi; the mode button's menu picks them, the
+    // gallery tile's header combo + mix popup + preamp popup are the same
+    // axes). NO GR meter: a spring reverb has no gain reduction to show (the
+    // default hide above keeps it off). The type button stays hidden --
+    // ampspring is listed in the second chain's shared preset-bar branch,
+    // whose tb state this kind must assert itself (the stress8 precedent).
+    modeLine = juce::String(ampspring::asModelName(
+                   juce::jlimit(0, AmpSpringDSP::kNumModels - 1,
+                                b.ampSpringModel))) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) +
+               juce::String(ampspring::asMixModeName(
+                   juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1,
+                                b.ampSpringMixMode))) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) +
+               juce::String(ampspring::asPreampTypeName(
+                   juce::jlimit(0, AmpSpringDSP::kNumPreampTypes - 1,
+                                b.ampSpringPreampType)));
+    st.typeB().setVisible(false);
   } else {
     modeLine = "Tone";
   }
@@ -2886,7 +2943,7 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
              || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay"
-             || k == "fetCompressor" || k == "stress8") {
+             || k == "fetCompressor" || k == "stress8" || k == "ampspring") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one carries the Default row (the 2026-12-15
     // default-preset law wave gave it a factory table -- before that its
@@ -3174,6 +3231,72 @@ static std::vector<EffectParams> stress8StripSpecs(const ChainItem& b) {
   return list;
 }
 
+// Amp Spring strip face (14 knobs, TWO ROWS OF 7 -- the generic n>=12 branch
+// in layoutStripKnobs lays it out; stress8StripSpecs is the single-source
+// pattern). Both NodeView::rebuildStripKnobs (build) and
+// NodeView::updateStripKnobValues (resync) iterate THIS table, so the build
+// order and the resync order cannot drift apart.
+//
+// Visual layout (row-major, 7 + 7):
+// row 1 = Mix | Out | Drive | Tension | Decay | Predelay | Intensity;
+// row 2 = Width | Ducking | Mid | Presence | Volume | HPF | LPF. The Preamp cycle
+// is NOT a strip knob: it rides the header row as a CycleToggle (the
+// studioCompressor latency recipe, refreshed by refreshModeLine).
+//
+// The In rail stays OFF (the gallery tile suppresses it too -- the Drive
+// knob IS the input stage; the engine has no separate block-level input
+// trim for this kind). The generic Out rail STAYS: it is the block-level
+// overall output trim, distinct from the effect's Volume knob (the
+// stress8 Out-rail law). The TANK + MIX axes ride the header mode menu
+// (modeTable's ampspring entry); there is no GR meter (a spring reverb has
+// no gain reduction).
+static std::vector<EffectParams> ampspringStripSpecs(const ChainItem& b) {
+  std::vector<EffectParams> list;
+  auto add = [&](const KnobScale* scale, const char* param, const char* label,
+                 double raw, help::Key hk) {
+    list.push_back(EffectParams{scale, param, label, raw, hk});
+  };
+  // The strip mirrors the tile's 8x2 face order (the control-rework
+  // layout): row 1 = Mix | Dwell | Out | Tension | Decay | Predelay |
+  // Intensity | Width; row 2 = Ducking | Volume | HPF | Mid | Presence |
+  // LPF | ModRate | ModDepth. "Dwell" is the display rename of the bipolar
+  // wet-path input gain (the key ampSpringDrive never moved).
+  add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+  add(&scales::asDriveDb(), "ampSpringDrive", "Dwell", b.ampSpringDrive,
+      help::Key::ampSpringDrive);
+  add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+      help::Key::effectOutput);
+  add(&scales::asTension(), "ampSpringTension", "Tension", b.ampSpringTension,
+      help::Key::ampSpringTension);
+  add(&scales::asDecay(), "ampSpringDecay", "Decay", b.ampSpringDecay,
+      help::Key::ampSpringDecay);
+  add(&scales::asPredelayMs(), "ampSpringPredelay", "Predelay",
+      b.ampSpringPredelay, help::Key::ampSpringPredelay);
+  add(&scales::asExcitation(), "ampSpringExcitation", "Intensity",
+      b.ampSpringExcitation, help::Key::ampSpringExcitation);
+  add(&scales::asWidth(), "ampSpringWidth", "Width", b.ampSpringWidth,
+      help::Key::ampSpringWidth);
+  add(&scales::asDucking(), "ampSpringDucking", "Ducking", b.ampSpringDucking,
+      help::Key::ampSpringDucking);
+  add(&scales::asVolumeDb(), "ampSpringVolume", "Volume", b.ampSpringVolume,
+      help::Key::ampSpringVolume);
+  add(&scales::asHpf(), "ampSpringHpf", "HPF", b.ampSpringHpf,
+      help::Key::ampSpringHpf);
+  add(&scales::asMidDb(), "ampSpringMid", "Mid", b.ampSpringMid,
+      help::Key::ampSpringMid);
+  add(&scales::asPresenceDb(), "ampSpringPresence", "Presence",
+      b.ampSpringPresence, help::Key::ampSpringPresence);
+  add(&scales::asLpf(), "ampSpringLpf", "LPF", b.ampSpringLpf,
+      help::Key::ampSpringLpf);
+  // The MODULATOR (the mod wave): the control rework moved both onto the
+  // tile's bottom row; the strip carries them in the same order.
+  add(&scales::asModRateHz(), "ampSpringModRate", "ModRate", b.ampSpringModRate,
+      help::Key::ampSpringModRate);
+  add(&scales::asModDepthMs(), "ampSpringModDepth", "ModDepth", b.ampSpringModDepth,
+      help::Key::ampSpringModDepth);
+  return list;
+}
+
 // C-1 Chorus strip face (8 knobs, ONE row -- the default layout branch lays
 // it out, the delay/tremolo 8-knob precedent): trio + the 5 continuous dials.
 // Stereo Spread is a strip knob now (the spc-1797562717247 wave replaced the
@@ -3295,6 +3418,19 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // stress8Face branch in layoutStripKnobs handles the 9 + 9 layout.
     kMaxKnobs = 18;
     st.setStress8Face(true);
+  } else if (b.isEffect && b.effectKind == "ampspring") {
+    // Amp Spring: Mix + the generic Out rail + 14 effect knobs = 16 in a
+    // 2-row strip (row 1: Mix/Out/Drive/Tension/Decay/Predelay/Intensity,
+    // row 2: Width/Ducking/Mid/Presence/Volume/HPF/LPF/ModRate/ModDepth --
+    // the mod wave appended the two drift knobs at the tail). The generic
+    // n >= 12 branch in layoutStripKnobs lays 16 out as 8 + 8 (no face flag
+    // needed). ampspringStripSpecs()
+    // is the single source of that order. The IN rail stays off (the Drive
+    // knob IS the input stage; the gallery tile suppresses it too). The TANK
+    // + MIX axes ride the header mode menu (modeTable) and the mode line
+    // (refreshModeLine); the
+    // Preamp cycle rides the header row as a CycleToggle (refreshModeLine).
+    kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "juneChorus") {
     // June Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // juneChorusStrip branch in layoutStripKnobs handles the logical
@@ -3361,6 +3497,13 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // (updateStripKnobValues) iterates the SAME table, so build + resync +
     // labels + readouts can't drift (the studioComp MAJOR-1 lesson).
     list = stress8StripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "ampspring") {
+    // Amp Spring strip face (16 knobs, 2 rows of 8 via the generic n >= 12
+    // branch): ampspringStripSpecs() is the single source of that order --
+    // the resync path (updateStripKnobValues) iterates the SAME table, so
+    // build + resync + labels + readouts can't drift (the studioComp MAJOR-1
+    // lesson).
+    list = ampspringStripSpecs(b);
   } else if (b.isEffect && b.effectKind == "bbdDelay") {
     // BBD Delay strip face (15 knobs, 2 rows): bbdDelayStripSpecs() is the
     // single source of that order -- the resync path
@@ -3757,6 +3900,21 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
         knobs[i]->setHelpText(stress8DetectorTooltip(
             juce::jlimit(0, Stress8DSP::kNumDetectorModes - 1,
                          b.stress8DetectorMode)));
+    }
+  } else if (b.isEffect && b.effectKind == "ampspring") {
+    // Amp Spring strip face: resync EVERY knob from the SAME
+    // ampspringStripSpecs table the build uses (the stress8 pattern), so
+    // build + resync + labels + readouts can't drift. Every continuous face
+    // carries the identity storage contract (the block param IS the 0..1
+    // face), so knobFromStored routes them exactly. The Preamp cycle is NOT
+    // in this table: it resyncs through refreshModeLine's header CycleToggle
+    // (the studioCompressor latency recipe).
+    const auto specs = ampspringStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
     }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
@@ -4795,6 +4953,18 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                           [](int m) {
                             return juce::String(stress8::s8AudioModeName(m));
                           }};
+  // Amp Spring: the TANK axis (the six spring-tank characters) is the kind's
+  // simple-list mode axis -- a menu param outside paramsFor (the gallery tile
+  // carries the same axis as its header combo; the MIX axis rides the same
+  // menu as a second column -- see openModeMenu's ampspring branch). The
+  // names come from the engine's law table (ampspring::asModelName); the
+  // selection rides the ampSpringModel param through setBlockParam -- no
+  // re-seed needed (the engine's setParams is stateless per call).
+  if (kind == "ampspring")
+    return ModeTableEntry{AmpSpringDSP::kNumModels, "ampSpringModel",
+                          [](int m) {
+                            return juce::String(ampspring::asModelName(m));
+                          }};
   return std::nullopt;
 }
 }  // namespace
@@ -4901,6 +5071,54 @@ void NodeView::openModeMenu() {
       dynCol.items.push_back(
           axisItem("stress8DynamicsMode", d, stress8::s8DynamicsModeName(d)));
     cols.push_back(std::move(dynCol));
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "ampspring") {
+    // Amp Spring: the THREE header mode axes as a stress8-style three-column
+    // family menu -- TANK (the 8 spring-tank characters, ampSpringModel),
+    // MIX (the 3 wet-path topologies, ampSpringMixMode) and PREAMP (the 5
+    // voices, ampSpringPreampType, listed in display order
+    // Clean/Tube/FET/Germ/HiFi over the stored ints). No axis is a preset
+    // loader: the plain setBlockParam is the whole action. Three columns ->
+    // default row metrics (148px).
+    auto axisItem = [this, id](const std::string& axisParam, int m,
+                               const char* name) -> ContextMenu::Item {
+      ContextMenu::Item it;
+      it.label = name;
+      it.help = help::Key::nodeMode;
+      // Per-row hover text (the Rack Delay makeItem rule): the help line
+      // says what THIS choice does, not the generic axis text.
+      it.helpText = ampspringAxisBlurb(axisParam, m);
+      it.onSelect = [this, id, axisParam, m] {
+        services_.chain.setBlockParam(id, axisParam, (double)m);
+      };
+      return it;
+    };
+    std::vector<ContextMenu::Column> cols;
+    ContextMenu::Column tankCol;
+    tankCol.header = "Tank";
+    for (int m = 0; m < AmpSpringDSP::kNumModels; ++m)
+      tankCol.items.push_back(
+          axisItem("ampSpringModel", m, ampspring::asModelName(m)));
+    cols.push_back(std::move(tankCol));
+    ContextMenu::Column mixCol;
+    mixCol.header = "Mix";
+    for (int d = 0; d < AmpSpringDSP::kNumMixModes; ++d)
+      mixCol.items.push_back(
+          axisItem("ampSpringMixMode", d, ampspring::asMixModeName(d)));
+    cols.push_back(std::move(mixCol));
+    ContextMenu::Column preampCol;
+    preampCol.header = "Preamp";
+    for (int cell = 0; cell < AmpSpringDSP::kNumPreampTypes; ++cell) {
+      // Display order (Clean/Tube/FET/Germ/HiFi) over the stored ints --
+      // the display order never moves a stored int (the save contract).
+      const int stored = ampspring::asPreampTypeStoredFromCell(cell);
+      preampCol.items.push_back(
+          axisItem("ampSpringPreampType", stored,
+                   ampspring::asPreampTypeName(stored)));
+    }
+    cols.push_back(std::move(preampCol));
     showStripMenu(std::move(cols), anchor);
     return;
   }
@@ -5644,6 +5862,36 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"stress8EqMidQ", b.stress8EqMidQ},
         {"stress8EqHighGain", b.stress8EqHighGain},
         {"stress8EqHighFreq", b.stress8EqHighFreq},
+    };
+  if (b.effectKind.toStdString() == "ampspring")
+    return {
+        // Mode wave (the stress8 law): ampSpringModel FIRST (the house rule:
+        // the mode axis leads the capture) -- the engine's setParams is
+        // stateless per call (no re-seed law to order around), but the mode
+        // still leads so a recall re-creates the tank character before the
+        // faces land. The MIX axis rides right behind it (the header's
+        // second mode axis). The face keys follow the engine's Params order
+        // (the signal chain: drive -> filters -> preamp -> pre-delay ->
+        // tank -> width -> ducking -> presence -> volume). Key order mirrors
+        // the presetFactoryTable ampspring rows. Block mix / inputGain /
+        // outputGain are NEVER captured (the block-level rails).
+        {"ampSpringModel", (double)b.ampSpringModel},
+        {"ampSpringMixMode", (double)b.ampSpringMixMode},
+        {"ampSpringDrive", b.ampSpringDrive},
+        {"ampSpringHpf", b.ampSpringHpf},
+        {"ampSpringLpf", b.ampSpringLpf},
+        {"ampSpringPreampType", (double)b.ampSpringPreampType},
+        {"ampSpringPredelay", b.ampSpringPredelay},
+        {"ampSpringTension", b.ampSpringTension},
+        {"ampSpringDecay", b.ampSpringDecay},
+        {"ampSpringExcitation", b.ampSpringExcitation},
+        {"ampSpringWidth", b.ampSpringWidth},
+        {"ampSpringDucking", b.ampSpringDucking},
+        {"ampSpringMid", b.ampSpringMid},
+        {"ampSpringPresence", b.ampSpringPresence},
+        {"ampSpringVolume", b.ampSpringVolume},
+        {"ampSpringModRate", b.ampSpringModRate},
+        {"ampSpringModDepth", b.ampSpringModDepth},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -6626,6 +6874,111 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"stress8EqMidQ", p.eqMidQ},
           {"stress8EqHighGain", p.eqHighGain},
           {"stress8EqHighFreq", p.eqHighFreq},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "ampspring") {
+    // The Amp Spring factory set: Default (the exact fresh-insert NSDMI --
+    // the 2026-12-15 default-preset law: Surf tank, Verb mode, the quiet /
+    // unity operating point) + one character row per remaining tank model
+    // (Zing / Drone / Clank / Bark / Glint / Tick / Tink -- the
+    // eight-model tank axis fully exercised; Default carries Surf)
+    // + one Ducked row exercising
+    // the Duck mix mode (the oceanReverb/springReverb one-row-per-mode
+    // precedent). Names are product language only. Key order mirrors
+    // presetCapture's ampspring branch (the mode axes lead). Applying a row
+    // drives every value through setBlockParam; the engine's setParams is
+    // stateless per call, so there is no re-seed law to order around.
+    struct AmpSpringPreset {
+      const char* name;
+      double model, mixMode;
+      double drive, hpf, lpf, preampType, predelay;  // drive = the In face
+      // (bipolar -24..+24 dB, 0.5 = 0 dB); the old unipolar rows were
+      // remapped affinely (f' = 0.5 + f/2) so every character keeps its
+      // designed dB under the new law.
+      double tension, decay, excitation, width, ducking, mid, presence, volume;
+      double modRate, modDepth;  // the mod wave: every factory row keeps the
+                                 // mod OFF (0/0) -- it is an additive user
+                                 // control, not part of any character voice
+    };
+    static const AmpSpringPreset kAmpSpringPresets[] = {
+        // Default: the EXACT fresh-insert NSDMI (ChainBlock.h ampSpring
+        // fields): Surf tank, Verb, In centred (0 dB clean), both filters
+        // Off (hpf 0 / lpf 1), Clean preamp (the factory voice), no
+        // pre-delay, mid tension/decay, the factory excitation (0.35),
+        // widest image, no ducking, mid bell centred (0 dB), no presence,
+        // volume centred.
+        {"Default",  7.0, 1.0,  0.50, 0.00, 1.00, 2.0, 0.000,
+                     0.50, 0.50, 0.35, 1.00, 0.00, 0.50, 0.00, 0.50,
+                     0.00, 0.00},
+        // Zing: the bright, quick original voice at the neutral position
+        // (the pre-Surf fresh-insert tank, kept as a character row).
+        {"Zing",     0.0, 1.0,  0.50, 0.00, 1.00, 2.0, 0.000,
+                     0.50, 0.50, 0.35, 1.00, 0.00, 0.50, 0.00, 0.50,
+                     0.00, 0.00},
+        // Drone: the dark, dense position -- a ~100 Hz HPF keeping the bottom
+        // clear, an open low-pass, medium tension and decay.
+        {"Drone",     1.0, 1.0,  0.50, 0.44, 0.80, 0.0, 0.050,
+                     0.65, 0.45, 0.25, 1.00, 0.00, 0.50, 0.25, 0.50,
+                     0.00, 0.00},
+        // Clank: the ringing-mid position -- low tension, a long tail, a
+        // ~2.8 kHz low-pass, no presence lift.
+        {"Clank",    2.0, 1.0,  0.55, 0.00, 0.55, 0.0, 0.125,
+                     0.35, 0.60, 0.15, 0.85, 0.00, 0.50, 0.00, 0.50,
+                     0.00, 0.00},
+        // Bark: the honky, aggressive position -- Germ preamp, In boosted
+        // into the tank (+9.6 dB), a ~126 Hz HPF barking the midrange.
+        {"Bark",     3.0, 1.0,  0.70, 0.50, 0.70, 1.0, 0.050,
+                     0.60, 0.50, 0.35, 0.90, 0.00, 0.50, 0.35, 0.45,
+                     0.00, 0.00},
+        // Glint: the bright, tight, lively Zing position -- a ~88 Hz HPF
+        // keeping the bottom clear, an open ~8 kHz low-pass, medium tension
+        // and decay, and enough excitation for the springy tail.
+        {"Glint",    4.0, 1.0,  0.575, 0.40, 0.80, 0.0, 0.050,
+                     0.45, 0.45, 0.30, 0.90, 0.00, 0.50, 0.20, 0.50,
+                     0.00, 0.00},
+        // Tick: the light, tight Drone position -- a ~126 Hz HPF keeping the
+        // bottom clear, an open ~10 kHz low-pass, higher tension, a short
+        // decay (the light foot) and excitation for the spring.
+        {"Tick",     5.0, 1.0,  0.50, 0.50, 0.85, 0.0, 0.025,
+                     0.65, 0.35, 0.35, 1.00, 0.00, 0.50, 0.35, 0.50,
+                     0.00, 0.00},
+        // Tink: the bright, tight Clank position -- the ringing mid kept,
+        // a ~50 Hz HPF, an open ~8 kHz low-pass for the top, loose tension,
+        // a longer tail and excitation for the springy ring.
+        {"Tink",    6.0, 1.0,  0.50, 0.25, 0.80, 0.0, 0.075,
+                     0.40, 0.55, 0.30, 0.95, 0.00, 0.50, 0.30, 0.50,
+                     0.00, 0.00},
+        // Ducked: the Duck position -- a long Zing tail that drops under
+        // sustained playing (65% duck depth) and blooms in the gaps.
+        {"Ducked",   0.0, 2.0,  0.55, 0.20, 0.75, 0.0, 0.150,
+                     0.50, 0.70, 0.20, 1.00, 0.65, 0.50, 0.15, 0.50,
+                     0.00, 0.00},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kAmpSpringPresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"ampSpringModel", p.model},
+          {"ampSpringMixMode", p.mixMode},
+          {"ampSpringDrive", p.drive},
+          {"ampSpringHpf", p.hpf},
+          {"ampSpringLpf", p.lpf},
+          {"ampSpringPreampType", p.preampType},
+          {"ampSpringPredelay", p.predelay},
+          {"ampSpringTension", p.tension},
+          {"ampSpringDecay", p.decay},
+          {"ampSpringExcitation", p.excitation},
+          {"ampSpringWidth", p.width},
+          {"ampSpringDucking", p.ducking},
+          {"ampSpringMid", p.mid},
+          {"ampSpringPresence", p.presence},
+          {"ampSpringVolume", p.volume},
+          {"ampSpringModRate", p.modRate},
+          {"ampSpringModDepth", p.modDepth},
       };
       out.push_back(std::move(pr));
     }

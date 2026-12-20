@@ -456,6 +456,51 @@ ChainItem parseItem(const juce::var& v) {
     item.stress8DynamicsMode = static_cast<int>(juce::jlimit(
         0.0, static_cast<double>(Stress8DSP::kNumDynamicsModes) - 1.0,
         num(v["params"], "stress8DynamicsMode", 0)));
+    // AmpSpring (EffectKind::AmpSpring): the 14-carrier pack; a save from
+    // before the kind existed carries no keys -> every carrier parses at the
+    // CURRENT factory default (house rule: match ChainBlock.h +
+    // AmpSpringDSP.h -- the quiet/unity operating point).
+    // In-law migration (the same ampSpringInLawV1 marker ProcessorState
+    // stamps): JSON carrying the OLD unipolar 0..+24 drive face (key present,
+    // marker absent) remaps affinely onto the bipolar -24..+24 In face
+    // (f' = 0.5 + f/2 preserves every saved setting's dB; the old clean 0.0
+    // lands on the new centre 0.5 = 0 dB). A MISSING key is the fresh-insert
+    // fallback -- it seeds the current default, no remap.
+    {
+      const double storedIn = num(v["params"], "ampSpringDrive", -1.0);
+      if (storedIn < 0.0) {
+        item.ampSpringDrive = ampspring::kASDriveDefaultFace;
+      } else {
+        const bool legacyDrive = num(v["params"], "ampSpringInLawV1", 0.0) < 0.5;
+        item.ampSpringDrive = legacyDrive
+            ? juce::jlimit(0.0, 1.0, 0.5 + juce::jlimit(0.0, 1.0, storedIn) * 0.5)
+            : juce::jlimit(0.0, 1.0, storedIn);
+      }
+    }
+    item.ampSpringHpf = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringHpf", 0.0));
+    item.ampSpringLpf = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringLpf", 1.0));
+    item.ampSpringPreampType = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(AmpSpringDSP::kNumPreampTypes) - 1.0,
+        num(v["params"], "ampSpringPreampType", ampspring::kASPreampTypeDefault)));
+    item.ampSpringPredelay = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringPredelay", 0.0));
+    item.ampSpringTension = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringTension", 0.5));
+    item.ampSpringDecay = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringDecay", 0.5));
+    item.ampSpringExcitation = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringExcitation", 0.35));
+    item.ampSpringWidth = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringWidth", 1.0));
+    item.ampSpringDucking = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringDucking", 0.0));
+    item.ampSpringMid = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringMid", 0.5));
+    item.ampSpringPresence = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringPresence", 0.0));
+    item.ampSpringVolume = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringVolume", 0.5));
+    item.ampSpringModel = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(AmpSpringDSP::kNumModels) - 1.0,
+        num(v["params"], "ampSpringModel", ampspring::kASModelDefault)));
+    item.ampSpringMixMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(AmpSpringDSP::kNumMixModes) - 1.0,
+        num(v["params"], "ampSpringMixMode", 1)));
+    // Back-compat: pre-mod projects carry no ampSpringModRate/Depth key ->
+    // both parse to 0 (the mod OFF), so an old project's sound is unchanged.
+    item.ampSpringModRate = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringModRate", 0.0));
+    item.ampSpringModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringModDepth", 0.0));
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.

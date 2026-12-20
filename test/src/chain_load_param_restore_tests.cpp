@@ -719,6 +719,62 @@ const DefaultPin kDefaultPins[] = {
      [](const t3k::ui::ChainItem& it) { return it.stress8EqHighFreq; }},
     {EffectKind::Stress8, "stress8", "mix", 1.0,
      [](const t3k::ui::ChainItem& it) { return it.params.mix; }},
+    // AmpSpring: the fresh-insert defaults across every mirror (the
+    // Stress-8 pattern -- the ChainBlock row, the ProcessorState load
+    // fallback and the ChainState parse fallback). AmpSpring is a REVERB:
+    // the 2026-12 mix law keeps every delay/reverb kind out of the
+    // fully-wet list, so the mix pin guards the 50% fresh-insert law.
+    // The 17-carrier pack's defaults are the quiet/unity operating point
+    // (In centred at 0 dB -- the house bipolar law, filters off, no
+    // pre-delay, mid tension/decay, widest width, no ducking, mid bell
+    // centred, no presence, volume centred) on
+    // the Surf tank (the factory default model, kASModelDefault), with the
+    // user modulator OFF (rate 0 / depth 0 -- the fresh-insert sound is the
+    // pre-modulator sound, ModOffIsByteIdentical pins it).
+    {EffectKind::AmpSpring, "ampspring", "ampSpringDrive", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringDrive; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringHpf", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringHpf; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringLpf", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringLpf; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringPreampType", 2.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.ampSpringPreampType);
+     }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringPredelay", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringPredelay; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringTension", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringTension; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringDecay", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringDecay; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringExcitation", 0.35,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringExcitation; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringWidth", 1.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringWidth; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringDucking", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringDucking; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringMid", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringMid; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringPresence", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringPresence; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringVolume", 0.5,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringVolume; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringModel", 7.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.ampSpringModel);
+     }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringMixMode", 1.0,
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.ampSpringMixMode);
+     }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringModRate", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringModRate; }},
+    {EffectKind::AmpSpring, "ampspring", "ampSpringModDepth", 0.0,
+     [](const t3k::ui::ChainItem& it) { return it.ampSpringModDepth; }},
+    // No "mix" pin here on purpose: the load/parse fallbacks are deliberately
+    // kind-agnostic at 100% wet (see the comment in
+    // EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent); the fresh-insert
+    // 50% law is pinned there via the KindPin list instead.
 };
 
 // The row value for one param key off a live processor's chain state.
@@ -838,6 +894,7 @@ TEST(ChainLoadParamRestoreTest, EveryDelayAndReverbKindSeedsFreshMixAtFiftyPerce
       {EffectKind::OceanReverb, "oceanReverb"},
       {EffectKind::StudioReverb, "studioreverb"},
       {EffectKind::RackReverb, "rackreverb"},
+      {EffectKind::AmpSpring, "ampspring"},
   };
   for (const auto& pin : kinds) {
     TONE3000Processor proc;

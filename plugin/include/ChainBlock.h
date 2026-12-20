@@ -35,6 +35,7 @@
 #include "effects/bbdchorus/BbdChorus.h"
 #include "effects/c1chorus/C1Chorus.h"
 #include "effects/stress8/Stress8DSP.h"
+#include "effects/ampspring/AmpSpringDSP.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -60,7 +61,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8 };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -95,6 +96,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::AutoWah) return "autowah";
   if (kind == EffectKind::C1Chorus) return "c1Chorus";
   if (kind == EffectKind::Stress8) return "stress8";
+  if (kind == EffectKind::AmpSpring) return "ampspring";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -131,6 +133,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "autowah") return EffectKind::AutoWah;
   if (s == "c1Chorus") return EffectKind::C1Chorus;
   if (s == "stress8") return EffectKind::Stress8;
+  if (s == "ampspring") return EffectKind::AmpSpring;
   return EffectKind::Delay;
 }
 
@@ -1583,6 +1586,47 @@ struct ChainBlock {
             stress8EqMidFreq, stress8EqMidQ, stress8EqHighGain,
             stress8EqHighFreq, stress8InputTrim, stress8DynamicsMode};
   }
+  // AmpSpring (EffectKind::AmpSpring): the 'Amp Spring' stereo spring
+  // reverb -- a preamp drive stage feeding a spring-tank recirculation loop
+  // (per-model tank cascades), with excitation, tension, decay, width,
+  // ducking, mid, presence and output volume controls (see
+  // effects/ampspring/AmpSpringDSP.h). All params normalised 0..1 faces;
+  // the engine's setParams() does the real-unit mapping (drive 0..+24 dB,
+  // HPF 20..800 Hz, LPF 300..18000 Hz, pre-delay 0..40 ms, volume +/-12 dB,
+  // mid -12..+12 dB, presence 0..+6 dB). Defaults are the quiet/unity
+  // operating point (the loudness regression test pins the RMS ratio). ORDER
+  // MUST MATCH AmpSpringDSP::Params (positional).
+  double ampSpringDrive = 0.5;        // 0..1 -> Dwell -24..+24 dB (0.5 = 0 dB clean; display name "Dwell", key kept for save-compat)
+  double ampSpringHpf = 0.0;          // 0..1 -> preamp HPF: 0 = Off, (0..1] -> 20..800 Hz log
+  double ampSpringLpf = 1.0;          // 0..1 -> preamp LPF: 1 = Off, [0..1) -> 300..18000 Hz log
+  int ampSpringPreampType = ampspring::kASPreampTypeDefault;  // 0..AmpSpringDSP::kNumPreampTypes-1 (factory voice: Clean)
+  double ampSpringPredelay = 0.0;     // 0..1 -> pre-delay 0..40 ms
+  double ampSpringTension = 0.5;      // 0..1 -> spring tension 0..10 (loop length + brightness)
+  double ampSpringDecay = 0.5;        // 0..1 -> tank decay 0..10 (the loop-damping control)
+  double ampSpringExcitation = 0.35;  // 0..1 -> attack-excitation boost 0..10
+  double ampSpringWidth = 1.0;        // 0..1 -> stereo width 0..10 (10 = widest)
+  double ampSpringDucking = 0.0;      // 0..1 -> duck depth 0..100 % (Duck mode)
+  double ampSpringMid = 0.5;          // 0..1 -> midrange bell -12..+12 dB (800 Hz; 0.5 = 0 dB)
+  double ampSpringPresence = 0.0;     // 0..1 -> presence peak 0..+6 dB (2.8 kHz)
+  double ampSpringVolume = 0.5;       // 0..1 -> output volume -12..+12 dB (0.5 = 0 dB)
+  int ampSpringModel = ampspring::kASModelDefault; // 0..AmpSpringDSP::kNumModels-1 (tank model axis; factory: Surf)
+  int ampSpringMixMode = 1;           // 0..AmpSpringDSP::kNumMixModes-1 (Pre / Verb / Duck)
+  // The user MODULATOR (the mod wave; append-only tail): a slow drift/warble
+  // LFO on the tank read. BOTH default OFF (rate 0 = frozen LFO, depth 0 = no
+  // travel) so the factory sound is untouched (ModOffIsByteIdentical pins it).
+  double ampSpringModRate = 0.0;      // 0..1 -> drift rate 0..8 Hz (face^2 skew; 0 = off)
+  double ampSpringModDepth = 0.0;     // 0..1 -> drift travel 0..2 ms (linear; 0 = off)
+  AmpSpringDSP::Params ampSpringParams() const {
+    // ORDER MUST MATCH AmpSpringDSP::Params exactly (positional):
+    // {drive, hpf, lpf, preampType, predelay, tension, decay, excitation,
+    //  width, ducking, mid, presence, volume, model, mixMode, modRate,
+    //  modDepth}.
+    return {ampSpringDrive, ampSpringHpf, ampSpringLpf, ampSpringPreampType,
+            ampSpringPredelay, ampSpringTension, ampSpringDecay,
+            ampSpringExcitation, ampSpringWidth, ampSpringDucking,
+            ampSpringMid, ampSpringPresence, ampSpringVolume, ampSpringModel,
+            ampSpringMixMode, ampSpringModRate, ampSpringModDepth};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -2272,6 +2316,7 @@ struct ChainBlock {
   BbdChorus bbdChorus;
   C1Chorus c1Chorus;
   Stress8DSP stress8;
+  AmpSpringDSP ampSpring;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;

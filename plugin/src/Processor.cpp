@@ -527,10 +527,14 @@ int TONE3000Processor::studioCompressorLatencyChainSamples() {
           // latency with High Quality on. Stress-8: 0 in the Clean / 80Hz HPF
           // characters, the 4x oversampler's true latency in the Dist
           // characters. Both read the engine, not a hardcoded table.
+          // AmpSpring: always 0 (every stage is causal; the pre-delay is an
+          // artistic wet-only offset, not host latency).
           if (block->effectKind == EffectKind::StudioCompressor)
             laneSum[s] += block->studioCompressor.latencySamples();
           else if (block->effectKind == EffectKind::Stress8)
             laneSum[s] += block->stress8.latencySamples();
+          else if (block->effectKind == EffectKind::AmpSpring)
+            laneSum[s] += block->ampSpring.latencySamples();
         }
   }
   const int sides = stereoEnabled.load(std::memory_order_relaxed)
@@ -905,6 +909,7 @@ void TONE3000Processor::prepareBlockForChainRate(ChainBlock& block) {
   block.bbdChorus.prepare(chainRate);
   block.c1Chorus.prepare(chainRate);
   block.stress8.prepare(chainRate);
+  block.ampSpring.prepare(chainRate);
   block.rackDelay.prepare(chainRate);
   block.rackReverb.prepare(chainRate);
   block.springReverb.prepare(chainRate);
@@ -1996,6 +2001,8 @@ void TONE3000Processor::processLane(ChainSide side, juce::AudioBuffer<float>& bu
         block->rackReverb.process(buffer);
       else if (block->effectKind == EffectKind::SpringReverb)
         block->springReverb.process(buffer);
+      else if (block->effectKind == EffectKind::AmpSpring)
+        block->ampSpring.process(buffer);
       else if (block->effectKind == EffectKind::OceanReverb) {
         block->oceanReverb.process(buffer);
         // M6a per-mode output trim (house multi-mode rule; StudioComp

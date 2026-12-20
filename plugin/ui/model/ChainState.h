@@ -12,6 +12,7 @@
 // The Stress-8 law table (the single spelling of the factory default faces --
 // the same framework-free header KnobScale.h reads).
 #include "Stress8Ranges.h"
+#include "AmpSpringRanges.h"
 
 namespace t3k::ui {
 
@@ -419,6 +420,28 @@ struct ChainItem {
   // LEGACY: the engine links the stereo detector by default; kept for state
   // compatibility only (nothing feeds it to the engine).
   double stress8StereoLink = 1.0;
+  // AmpSpring (EffectKind::AmpSpring): stereo spring reverb -- preamp drive
+  // into a spring-tank recirculation loop. Defaults MUST match ChainBlock.h
+  // + AmpSpringDSP.h (house rule; the quiet/unity operating point).
+  double ampSpringDrive = 0.5;       // 0..1 -> Dwell -24..+24 dB (0.5 = 0 dB clean; display name "Dwell", key kept for save-compat)
+  double ampSpringHpf = 0.0;         // 0..1 -> preamp HPF: 0 = Off, (0..1] -> 20..800 Hz log
+  double ampSpringLpf = 1.0;         // 0..1 -> preamp LPF: 1 = Off, [0..1) -> 300..18000 Hz log
+  int ampSpringPreampType = ampspring::kASPreampTypeDefault;  // 0..AmpSpringDSP::kNumPreampTypes-1 (factory voice: Clean)
+  double ampSpringPredelay = 0.0;    // 0..1 -> pre-delay 0..40 ms
+  double ampSpringTension = 0.5;     // 0..1 -> spring tension 0..10
+  double ampSpringDecay = 0.5;       // 0..1 -> tank decay 0..10 (loop damping)
+  double ampSpringExcitation = 0.35;  // 0..1 -> attack-excitation boost 0..10
+  double ampSpringWidth = 1.0;       // 0..1 -> stereo width 0..10 (10 = widest)
+  double ampSpringDucking = 0.0;     // 0..1 -> duck depth 0..100 % (Verb + Duck)
+  double ampSpringMid = 0.5;         // 0..1 -> midrange bell -12..+12 dB (0.5 = 0 dB)
+  double ampSpringPresence = 0.0;    // 0..1 -> presence peak 0..+6 dB
+  double ampSpringVolume = 0.5;      // 0..1 -> output volume -12..+12 dB
+  int ampSpringModel = ampspring::kASModelDefault; // 0..AmpSpringDSP::kNumModels-1 (tank model; factory: Surf)
+  int ampSpringMixMode = 1;          // 0..AmpSpringDSP::kNumMixModes-1 (Pre/Verb/Verb+Duck)
+  // The user MODULATOR (the mod wave; append-only tail): both default OFF
+  // (rate 0 / depth 0) -- the fresh-insert sound is untouched.
+  double ampSpringModRate = 0.0;     // 0..1 -> drift rate 0..8 Hz (face^2 skew)
+  double ampSpringModDepth = 0.0;    // 0..1 -> drift travel 0..2 ms (linear)
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high
@@ -633,7 +656,7 @@ struct ChainItem {
   int fetPreset = 0;    // 0..5 factory preset (FetCompressor::presetName; the
                         // UI pushes the Preset11 values separately)
 
-  // wrap it like every other effect block.         // 0..5 (0 Twang..5 GBS); RE201 (4) default    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; Twang forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germanium // -12..+12 dB   // true = "Pre" mix (distortion only)
+  // wrap it like every other effect block.         // 0..5 (spring character presets; index 4 is the default)    // 0..10 (preamp drive gain)  // 0..10 (higher = stiffer / brighter)    // 0..10 (feedback: tail length) // 0..40 ms (wet pre-delay)   // 0..10 (the "boing": soft-clip on attacks)    // 0..10 (0 = mono; one preset forces mono) // 0..10 (upper-mid lift, 0 = flat)  // 0..10 (compressor on the reverb tail)    // 40..4000 Hz (preamp high-pass) // 2000..18000 Hz (preamp low-pass)        // 0 = Tube, 1 = Germ, 2 = Clean, 3 = FET, 4 = HiFi // -12..+12 dB   // true = "Pre" mix (distortion only)
 
   // Per-mode TYPE (sub-model within a mode; the choice is remembered per
   // mode -- the 12-sig precedent). 0 = the mode's modeled/first type.

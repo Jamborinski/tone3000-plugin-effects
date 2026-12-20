@@ -114,6 +114,14 @@ enum class Key {
   stress8Release, stress8OutputGain, stress8Ratio, stress8DetectorMode, stress8Hpf,
   stress8EqLowGain, stress8EqLowFreq, stress8EqMidGain, stress8EqMidFreq,
   stress8EqMidQ, stress8EqHighGain, stress8EqHighFreq,
+  // Amp Spring (the stereo spring reverb). Block Mix rides effectMix like
+  // every other block, so there is no ampSpringMix key of its own. The TANK
+  // (six spring-tank characters) and MIX (Pre / Verb / Duck) axes ride
+  // the header's two-axis mode selector (no keys of their own).
+  addEffectAmpSpring, effectAmpSpring, ampSpringDrive, ampSpringHpf, ampSpringLpf,
+  ampSpringPreampType, ampSpringPredelay, ampSpringTension, ampSpringDecay,
+  ampSpringExcitation, ampSpringWidth, ampSpringDucking, ampSpringMid,
+  ampSpringPresence, ampSpringVolume, ampSpringModRate, ampSpringModDepth,
 };
 
 // The (touch-reworded when applicable) copy for a key.

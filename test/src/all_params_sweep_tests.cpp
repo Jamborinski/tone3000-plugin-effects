@@ -131,6 +131,10 @@ struct KindSpec {
   const char* intModeAxis2 = nullptr;
   int modeCount2 = 0;
   std::vector<std::pair<std::string, double>> axis2Companions;
+  // The stored-value count for toggleParam (0..count-1): the UniMod/RackDelay
+  // toggles are 0/1; AmpSpring's preamp voice axis carries all FIVE stored
+  // voices. Trailing field so the positional rows stay untouched.
+  int toggleCount = 2;
 };
 
 const std::vector<KindSpec>& kindTable() {
@@ -303,6 +307,27 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::Stress8, "stress8", "Stress8", true, "stress8AudioMode", 6, 1,
        kRenderLen, 0.5, false, false, false, false, nullptr, true,
        nullptr, "stress8DynamicsMode", 5, {{"stress8Ratio", 5.0}}},
+      // AmpSpring: the stereo spring reverb. The tank-model axis
+      // ampSpringModel (0..7: Zing / Drone / Clank / Bark / Glint /
+      // Tick / Tink / Surf) is the kind's mode axis -- a menu-style int axis outside
+      // paramsFor, so it rides the synthesized intModeAxis (Stress8
+      // precedent). The mix-mode axis ampSpringMixMode (0..2: Pre / Verb /
+      // Duck) rides intModeAxis2; the Ducking dial is inert outside the
+      // Duck mode, so it rides the axis-2 companions (ducking=0.8 makes
+      // the mode-2 pass render the ducking law). The Preamp voice axis
+      // ampSpringPreampType (0..4: the five stored voices) is a selector
+      // axis outside paramsFor (the imperator exclusion; the
+      // autowahDirection sweep precedent), so it rides toggleParam -- swept
+      // {0..4} (toggleCount=5) with the cluster + pairwise-audibility law
+      // at Pass A's mode. The row was
+      // planted inert in the DSP wave (paramsFor had no AmpSpring arm yet,
+      // so a registered sweep would have probed the fall-through knobs);
+      // the T3K_SWEEP_KIND_TEST(AmpSpring) registration landed with the UI
+      // wave that added the paramsFor arm, so the sweep now probes the real
+      // faces.
+      {EffectKind::AmpSpring, "ampspring", "AmpSpring", true, "ampSpringModel", 8, 1,
+       kRenderLen, 0.5, false, false, false, false, "ampSpringPreampType", true,
+       nullptr, "ampSpringMixMode", 3, {{"ampSpringDucking", 0.8}}, 5},
   };
   return t;
 }
@@ -330,6 +355,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "tapeEcho") b.tapeEchoMode = mode;
   else if (std::string(kindString) == "ampTremolo") b.ampTremoloStyle = mode;
   else if (std::string(kindString) == "stress8") b.stress8AudioMode = mode;
+  else if (std::string(kindString) == "ampspring") b.ampSpringModel = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -354,6 +380,17 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // these dials sweepable at all.)
       {"c1ChorusVibDepth", {{"c1ChorusMode", 1.0}}},
       {"c1ChorusVibRate", {{"c1ChorusMode", 1.0}}},
+      // AmpSpring ducking: the Ducking dial only scales the wet in Verb +
+      // Duck (mix mode 2); at the factory mode (Verb) it is inert BY DESIGN,
+      // so the sweep turns the companion on per the c1ChorusVib precedent.
+      {"ampSpringDucking", {{"ampSpringMixMode", 2.0}}},
+      // AmpSpring modulator (the mod wave): the drift LFO needs BOTH halves
+      // to move anything -- rate 0 freezes the LFO at its phase origin (depth
+      // alone renders identically at every position) and depth 0 removes the
+      // travel (rate alone renders identically) -- so each rides the other as
+      // the companion per the ampSpringDucking precedent.
+      {"ampSpringModRate", {{"ampSpringModDepth", 0.8}}},
+      {"ampSpringModDepth", {{"ampSpringModRate", 0.8}}},
       // JuneChorus voice-2 knobs: the M2-gated voice only renders when
       // juneChorusC2Enable is on (default off; the knob sweeps run at mode 0
       // where Ensemble's forced-on does not apply), so the sweep turns the
@@ -792,15 +829,16 @@ void sweepModes(const KindSpec& spec, const EffectParams& modeParam,
             << count << " distinct modes\n";
 }
 
-// A 0/1 toggle param (not a paramsFor knob): sweep the stored values {0,1}
-// with the same cluster + pairwise-audibility law as the knob sweeps.
-void sweepToggleParam(const KindSpec& spec, const char* param,
+// A toggle param (not a paramsFor knob): sweep the stored values
+// {0 .. count-1} with the same cluster + pairwise-audibility law as the
+// knob sweeps.
+void sweepToggleParam(const KindSpec& spec, const char* param, int count,
                       std::vector<std::string>& failures, int& swept) {
   const std::string key = std::string(spec.name) + ":" + param;
   std::vector<std::vector<float>> renders;
-  for (double v : {0.0, 1.0}) {
+  for (int i = 0; i < count; ++i) {
     std::vector<std::pair<std::string, double>> ov;
-    ov.emplace_back(param, v);
+    ov.emplace_back(param, static_cast<double>(i));
     renders.push_back(renderKind(spec, ov));
   }
   auto reps = clusterRenders(std::move(renders));
@@ -896,9 +934,9 @@ void runKindSweep(const KindSpec& spec) {
   // the sweepToggleMode kinds sweep theirs after the mode sweep below;
   // mode-less kinds reach their toggle only here.
   if (spec.toggleParam != nullptr && !spec.sweepToggleMode) {
-    sweepToggleParam(spec, spec.toggleParam, failures, swept);
+    sweepToggleParam(spec, spec.toggleParam, spec.toggleCount, failures, swept);
     if (spec.toggleParam2 != nullptr)
-      sweepToggleParam(spec, spec.toggleParam2, failures, swept);
+      sweepToggleParam(spec, spec.toggleParam2, 2, failures, swept);
   }
   // Pass B: one other mode, for kinds that have one, + the mode sweep.
   if (spec.hasMode) {
@@ -917,9 +955,9 @@ void runKindSweep(const KindSpec& spec) {
                             "Mode", 0.0, t3k::ui::help::Key::nodeMode};
       sweepModes(spec, mp, failures);
       if (spec.toggleParam != nullptr) {
-        sweepToggleParam(spec, spec.toggleParam, failures, swept);
+        sweepToggleParam(spec, spec.toggleParam, spec.toggleCount, failures, swept);
         if (spec.toggleParam2 != nullptr)
-          sweepToggleParam(spec, spec.toggleParam2, failures, swept);
+          sweepToggleParam(spec, spec.toggleParam2, 2, failures, swept);
       }
     }
   }
@@ -999,6 +1037,7 @@ T3K_SWEEP_KIND_TEST(Vibrato)
 T3K_SWEEP_KIND_TEST(Phaser)
 T3K_SWEEP_KIND_TEST(AutoWah)
 T3K_SWEEP_KIND_TEST(Stress8)
+T3K_SWEEP_KIND_TEST(AmpSpring)
 
 // PER-MODE liveness split (sweep-split wave): RackReverb's sweepAllModes full
 // coverage was ONE indivisible ~202.5 s TEST that pinned the default tier's
