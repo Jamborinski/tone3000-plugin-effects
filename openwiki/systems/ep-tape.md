@@ -5,7 +5,7 @@ description: "The EP Tape stereo tape-echo effect: a two-transport (MAIN/AUX) ta
 tags: [eptape, tape-echo, delay, effects, dsp]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-21T01:36:00.016Z
+    at: 2026-12-21T06:20:30.319Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -13,6 +13,8 @@ sources:
     resource: repo://plugin/include/effects/eptape/EpTapeDSP.h
   - id: openwiki-source-2e2cfd5107bb07a7fcace0bc
     resource: repo://plugin/include/effects/eptape/EpTapeRanges.h
+  - id: openwiki-source-9db8ce7bdfc42d195ba2ff58
+    resource: repo://plugin/src/effects/eptape/EpTapeDSP.cpp
   - id: openwiki-source-906b35776f47040ec6806bce
     resource: repo://plugin/src/ProcessorState.cpp
   - id: openwiki-source-0490e4977561f96691e5608f
@@ -23,17 +25,15 @@ sources:
     resource: repo://plugin/ui/testbed/SelfTests.cpp
   - id: openwiki-source-7fb62e48416333f990bd3d93
     resource: repo://plugin/ui/views/gallery/EffectTile.cpp
-  - id: openwiki-source-6c6aec85293529969361622d
-    resource: repo://plugin/ui/views/nodeview/NodeModel.cpp
   - id: openwiki-source-89d86f0570b08befb438b56a
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-c181f978df7f65c97221e13e
     resource: repo://test/src/all_params_sweep_tests.cpp
+  - id: openwiki-source-34942db957942a87aa1908e9
+    resource: repo://test/src/chain_load_param_restore_tests.cpp
   - id: openwiki-source-6caf4824b4a9ad64edc14c71
     resource: repo://test/src/eptape_tests.cpp
-  - id: openwiki-source-949fdcdad6535ec560064216
-    resource: repo://test/src/node_model_tests.cpp
-generated: { by: "pi", at: "2026-12-21T01:36:00.016Z" }
+generated: { by: "unknown", at: "2026-12-21T06:20:30.319Z" }
 ---
 
 # EP Tape
@@ -53,10 +53,12 @@ implementation `plugin/src/effects/eptape/EpTapeDSP.cpp`. A
 only MAIN runs); each mechanism carries its own preamp, tape ring,
 transport kernel and feedback state. Signal path per transport:
 
-1. **TapePreamp** — the record-stage colour, two characters (the
-   `preampType` axis): **Early** (~2.2 kHz pre-emphasis lift into an
+1. **TapePreamp** — the record-stage colour, NINE characters (the
+   `preampType` axis, append-only): **Early** (~2.2 kHz pre-emphasis lift into an
    asymmetric soft-clip) or **Late** (darker, gentler symmetric
-   saturation). A DC blocker precedes everything; the output passes a
+   saturation) — the two legacy characters, bit-exact — plus the appended
+   **FET / Tube / Clean / Grit / Modern / Fat / Air** (`kEpPreampVoicings`
+   calibration rows in `EpTapeRanges.h`). A DC blocker precedes everything; the output passes a
    fixed −5 dB loop-capture stage and the RECORD write gain through a
    ~0.5 ms capture smoother into the tape ring.
 2. **TapeDelayLine** — one power-of-two circular ring per mechanism, read
@@ -81,8 +83,13 @@ transport kernel and feedback state. Signal path per transport:
    offset (`kEpHeadWowPhaseOff`) — what makes the heads ensemble.
 4. **Feedback loop** — the read returns through an in-loop bandpass and a
    tape-saturation stage, scaled by the SUSTAIN law (feedback 0..10 on the
-   engine axis; self-oscillation lands near 5 at the factory record level).
-   A hard safety clip inside the loop and a NaN guard (`guard()`:
+   engine axis; self-oscillation lands near 5 at the factory record level),
+   times the per-mode `loopGainScale` from the mode's `kEpModeVoicings` row.
+   Since the 9×9 expansion wave the loop also carries a per-mode **`loopLpHz`
+   one-pole HF-loss corner** (`EpTapeDSP.cpp`): every lap loses its top, so
+   high-gain character modes decay dark instead of ringing. `loopLpHz == 0`
+   (every legacy row + Studio/Vintage/Worn/Slap) leaves the loop
+   bit-identical. A hard safety clip inside the loop and a NaN guard (`guard()`:
    non-finite state words forced to zero) on every feedback state word —
    bounded feedback by law.
 5. **Tone bank** — per channel: bass shelf (−15..+15 dB @ 100 Hz), mid
@@ -107,19 +114,34 @@ injection term.
 
 ## Modes and axes (the save contract)
 
-Three echo modes (`mode` int, append-only; `epModeName()`):
+Ten echo-mode ints (`kEpNumModes = 10`, append-only; `epModeName()`): the
+three legacy TOPOLOGIES (ints 0–2 never move) plus seven appended CHARACTER
+voicings (ints 3–9, all Echo topology):
 
 - **0 Echo** — the classic single-echo tape delay (SUSTAIN active).
 - **1 Off** — the delay out of the circuit: preamp + tape colour only; the
   rings drain (record write gated off).
 - **2 SoundOnSound** — the looping tape-recorder topology; SUSTAIN is NOT
-  operative (the loop runs at its ring gain).
+  operative (the loop runs at its ring gain). Hidden from the UI selectors;
+  a legacy project saved in it still loads.
+- **3 Studio / 4 Vintage / 5 Worn / 6 Slap / 7 Dub / 8 Cosmic / 9 Punch** —
+  character voicings, each a `kEpModeVoicings` row (tone-bank tilt, wear
+  wobble, noise bed, feedback law, wet trim, `loopGainScale`, `loopLpHz`)
+  applied over the EXISTING mechanisms only — no new DSP blocks. Punch is
+  the mid-forward / snappy / tight-decay row `{0, +2.5 mid, 0, +0.25, 0.4,
+  0.4, 0, 0.95, −2.50, 1500}`. The oscillation-audit retune moved Dub
+  `loopGainScale` 2.2 → 1.15 + 500 Hz in-loop loss and Cosmic 1.5 → 1.05 +
+  650 Hz: the pre-retune rows self-oscillated at rest; the retune bounds
+  every mode at the factory point (pinned by `OscillationAuditBoundedAtFactory`,
+  swept 80 Hz..15.5 kHz).
 
-Any mode TRANSITION re-inits both transport kernels and snaps the wet mix
-smoother onto its target (no ramp across a topology change). Two preamp
-characters (`preampType`: 0 Early / 1 Late). Factory defaults: mode Echo,
-preamp Early, delay 270 ms, sustain face 0.30, record 0.707 (−3 dB),
-varispeed 6.2 IPS.
+A TOPOLOGY transition re-inits both transport kernels and snaps the wet mix
+smoother onto its target (no ramp across a topology change); between two
+character modes the re-init law does NOT fire (`epModeIsCharacter`). Nine
+preamp characters (`preampType`: 0 Early / 1 Late legacy + appended FET /
+Tube / Clean / Grit / Modern / Fat / Air, `kEpPreampVoicings`). Factory
+defaults: mode Echo, preamp Early, delay 270 ms, sustain face 0.30, record
+0.707 (−3 dB), varispeed 6.2 IPS.
 
 The `Params` aggregate is POSITIONAL — the field order is the save
 contract; `ChainBlock::epTape*` fields, the ProcessorChain state places and
@@ -153,17 +175,23 @@ not engine latency); the prepare/latency arm rides at
 - `plugin/src/ProcessorState.cpp` — the 18-carrier restore pack
   (`:544`, `:1272`).
 - UI: gallery tile 8-col face (`epTapeFull` branch, `EffectTile.cpp:3349`),
-  mode menu (Echo/Off/SoundOnSound combo + Early/Late preamp dropdown,
-  `EffectTile.cpp:1346+`), node-strip specs (`eptapeStripSpecs`,
-  `NodeView.cpp:3432` — the MODE + PREAMP axes ride the header mode menu),
+  header mode combo (skips ONLY int 2 SoundOnSound; lists the 9 visible
+  modes) + preamp popup (all 9 characters), `EffectTile.cpp:1346+`),
+  node-strip specs (`eptapeStripSpecs`,
+  `NodeView.cpp:3432` — the MODE + PREAMP axes ride the two-column header
+  mode menu, with per-mode/per-voicing blurbs),
   palette kind `kKindEpTape` (`NodeModel.cpp:26`), Add-menu Delays leaf
   with dedicated help key `addEffectEpTape` (`AddMenuCategories.h:44`,
-  `Help.cpp:581`), KnobScale display laws (`KnobScale.h:425+`), tile icon
+  `Help.cpp:581`), KnobScale display laws (`KnobScale.h:425+`; the axis
+  static_assert now pins `kEpNumModes == 10 && kEpNumPreampTypes == 9`),
+  13 factory preset rows (`kEpTapePresets`, `NodeView.cpp:7354+` — the
+  legacy Default/Slap/Dub/Loop/Worn/Colour six + one appended row per
+  character mode, zero-seed law), tile icon
   + `goldens/eptape.png` golden.
 
 ## Tests and gates
 
-- `test/src/eptape_tests.cpp` — 30 behavioral tests (`EpTapeTest.*`):
+- `test/src/eptape_tests.cpp` — 33 behavioral tests (`EpTapeTest.*`):
   control-law tables, unity-at-defaults per mode, mode-switch level
   matching, preamp-switch level matching, bounded factory feedback,
   pairwise-distinct modes, echo onset vs derived delay, varispeed scaling,
@@ -171,12 +199,19 @@ not engine latency); the prepare/latency arm rides at
   in process, choice clamping, non-finite input guard, zero latency,
   chunking invariance, meters, erase, per-mode wet-leg response, mid-bell
   centre transparency, wow/flutter laws, head carrier defaults, head
-  multipliers, head routing.
+  multipliers, head routing, plus the expansion-wave guards
+  `AppendOnlyAxesKeepTheLegacyEntries` (legacy entries + engine behavior
+  bit-exact), `PunchIsMidForwardVersusEcho`, and
+  `OscillationAuditBoundedAtFactory` (per-mode boundedness swept
+  80 Hz..15.5 kHz, incl. the Punch arm).
 - Gate pins: `all_params_sweep_tests.cpp` (`T3K_SWEEP_KIND_TEST(EpTape)`,
-  mode axis 3 × preamp axis, `:352`/`:1070`), `node_model_tests.cpp`
+  mode axis 10 × preamp axis 9 — modeCount/toggleCount 10/9),
+  `node_model_tests.cpp`
   (palette pin 37, `eptape` in Delays, `:90`/`:100`),
   `SelfTests.cpp` inventory pins `{2, 6, 8, 11, 4, 4, 2}` total 37
-  (`:1404`/`:1428`/`:1469`), `chain_load_param_restore_tests.cpp`,
+  (`:1404`/`:1428`/`:1469`),
+  `chain_load_param_restore_tests.cpp` (`EpTapeAxisCarriersRoundTrip` — a
+  non-default Dub mode + Modern preamp survive save → restore bit-exact),
   `preset_tests.cpp`.
 
 ## Invariants
@@ -185,8 +220,11 @@ not engine latency); the prepare/latency arm rides at
   sum; the block-level Mix owns the dry blend (the tape-delay precedent);
   the engine's own MIX param is a state carrier only (the engine pins fully
   wet).
-- Feedback is bounded by law (in-loop clip + NaN guard), never NaN/Inf.
-- Mode/preamp ints are append-only save axes; the Params field order is
+- Feedback is bounded by law (in-loop clip + NaN guard + the per-mode
+  `loopGainScale`/`loopLpHz` retune), never NaN/Inf; the factory-point
+  boundedness of every mode is pinned by `OscillationAuditBoundedAtFactory`.
+- Mode/preamp ints are append-only save axes (0–2 modes and 0–1 preamps
+  never move; the legacy rows are bit-exact); the Params field order is
   the save contract.
 - H1-alone factory default is bit-identical to the pre-heads engine
   (headNorm == 1.0).
