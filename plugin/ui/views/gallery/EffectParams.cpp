@@ -1001,8 +1001,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
          help::Key::waveBurstRate},
         {&scales::waveBurstMs(), "waveBurstMs", "Len", b.waveBurstMs,
          help::Key::waveBurstMs},
+        // Mode/Rate/Len (the 2026-11-21 Burst wave) are node-strip-only: the
+        // wave FACE stays Output|Shape (user m08349); the tile gates them out
+        // via numParams_=2 (EffectTile.cpp), the strip picks all five up here.
     };
-  ;
   if (k == "compressor")
     return {
         {&scales::compRatio(), "compRatio", "Ratio", b.compRatio, help::Key::compRatio},

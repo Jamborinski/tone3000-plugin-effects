@@ -349,7 +349,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              block.effectKind == "overdrive" ? 5
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
-                             : (block.effectKind == "wave" ? 5
+                             : (block.effectKind == "wave" ? 2  // face = Output|Shape only (user m08349); the Burst params (Mode/Rate/Len) are node-strip-only -- paramsFor still lists all five for the strip, the studioCompressor strip-only pattern. numParams_=5 here (the 2026-11-21 Burst wave) made the tile add+wire knobC/D/E that resized()'s wave early-out never places -> stray (0,0) knobs over the power icon
                                 : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : (block.effectKind == "ampspring" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : (block.effectKind == "eptape" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : 3))))))))))))),
       compact_(size <= gallery::kStereoTileSize),
       // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
@@ -3023,10 +3023,12 @@ void EffectTile::fitLabelRows() {
     if (auto* k = dynamic_cast<Knob*>(getChildComponent(i)))
       if (k->isVisible() && k->getWidth() > 0 && !k->knobLabel().isEmpty()
           // Skip knobs resized() never placed: they keep their ctor origin
-          // (0,0) (e.g. the wave tile's Mode/Rate/Len, which paramsFor lists
-          // but the wave face does not lay out). Every real face knob sits at
-          // x>=4, y>=row1Y (>=30), so (0,0) means "constructed, not placed" --
-          // fitting it would churn a row that was never on the face.
+          // (0,0). Defensive now -- the wave tile's Mode/Rate/Len (which
+          // paramsFor lists but the wave face does not lay out) are gated out
+          // by numParams_=2, so no kind should reach here unplaced. Every real
+          // face knob sits at x>=4, y>=row1Y (>=30), so (0,0) means
+          // "constructed, not placed" -- fitting it would churn a row that was
+          // never on the face.
           && (k->getX() != 0 || k->getY() != 0))
         knobs.push_back(k);
   std::sort(knobs.begin(), knobs.end(), [](const Knob* a, const Knob* b) {
