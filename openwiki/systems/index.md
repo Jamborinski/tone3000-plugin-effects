@@ -10,7 +10,8 @@
 - [Cloud services & config](cloud-services.md)
 - [Compressor (generic laws) & FetCompressor](compressor.md) - The generic five-law compressor host (VCA/Tube/Opto/FET/Vari-Mu), Studio Delay's in-loop borrows of those laws, and the standalone FetCompressor effect — its three-axis circuit/detect/preset system (8 circuit modes, 5-detent Detect knob, 6 engine-pinned factory presets), the click-safety DSP audit fixes, and the append-only fetMode/fetDetect/fetPreset save contract.
 - [Effects DSP invariants](effects-invariants.md)
-- [Effects systems map](effects-map.md) - The 35 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation.
+- [Effects systems map](effects-map.md) - The 36 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation.
+- [EP Tape](ep-tape.md) - The EP Tape stereo tape-echo effect: a two-transport (MAIN/AUX) tape-delay engine with a tape preamp stage, fractional multi-head delay line, varispeed wobble, sound-on-sound loop, ducking and hum/noise bed.
 - [IR convolution & model loading](ir-convolution.md) - The EffectKind::Convolution IR path — ConvolutionReverb and its shared BudgetConvolver spread-OLA tail engine — the cost-budget gates, the crossfade NaN incident, IR ground-truth channel rules, and the 2026-12-16 CPU-optimization series (baseline decomposition, measured nulls, the landed packed r2c route, ranked root causes).
 - [June Chorus](june-chorus.md)
 - [NAM engine & amp tone](nam-amp-tone.md) - NAM integration and the amp/capture workflow: .nam/.wav/.IR local and catalog loading, baked-latency/polarity compensation, load robustness, the local-load routing guards (species guard, swapTone EFFECT reject, picker filter, species-aware gear gate), and the amphead power-tone law.

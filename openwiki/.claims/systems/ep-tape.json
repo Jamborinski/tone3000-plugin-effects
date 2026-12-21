@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:5e381c0821c1df791c0f6d71434709bbdaf5dd345890b8ee15e5d3bae03b5cd0",
+  "claims": [
+    {
+      "id": "claim_29dfdeb6f4404521947924bc37a035d1",
+      "statement": "EP Tape (EffectKind::EpTape, kind string \"eptape\", added 2026-12-20 as the enum tail after AmpSpring) is a distinct engine from the older TapeEcho block: effects/eptape/ with epTape* parameter fields; both live side by side.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/ChainBlock.h#L65-L65",
+          "version": "repo-lines-v1:sha256:2d799e57cb6b79ef2328590934c808bd1ad1b2ec2527cbcb5c6dbf473e9fac13:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L14-L16",
+          "version": "repo-lines-v1:sha256:39ad4db5803d602eda356acdd0d60d22e58a21bb91acce3fa222c20505bfbd9b:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGNmM2E5ODMwYzJkNDM0ZGI2ZDZkNmVhNTVlMWU2ZDU1MGEyNTUxOWNiOGE2YzQ1YTNiMmU2ZTdjYTdhNDMxNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIzY2I0YzEzZDY3NzU5ZDU0Zjc2NzFkNDQwMzQ5NzJkMDkwM2EzOWQwOGFmYWU3M2JiOTgxZWI5YWIwZGNmMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDEwNjE4OTlmYzVmNjAyN2M5OTliYWVkZmJlNTUwYjE5YjUxMTczMzExMzFiMDhhNjQwODBiOTU2MDM5NTQ3MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGUzOGI2OGM3YzdmYWFjYTE4NzkyNDM0MjQwZWFhZTJmMjkyMTNjZDc4MzZiYzhkNjZmZDU3MTUzM2I0OWZhOSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1298620452504ccca8b9b5a15a96e078",
+      "statement": "The engine is a two-transport design: MAIN echoes input-L and AUX echoes input-R (mono runs MAIN only); each mechanism carries a TapePreamp (Early ~2.2 kHz pre-emphasis + asymmetric soft clip, or Late darker/symmetric), a power-of-two tape ring with up to 3 fractional playback heads sharing one write (kEpHeadMult 1.0/1.9/2.75), a varispeed wobble transport kernel, and a bandpass+saturated feedback loop bounded by an in-loop clip and a NaN guard.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L17-L48",
+          "version": "repo-lines-v1:sha256:096034e81378a98a96bc373767f03aa2a1adbbf6b81158f95d639330ffe2bdcf:eyJzZWxlY3RlZExpbmVDb3VudCI6MzIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmNzZlZWI1NTc5OThhYTExYTUxNWFkNDJmNDVkNWU2ZjQ1NWIwZjIxMTUxNDc4MzZiNGNjYmYyYzM3YmEwNDciLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjhiYTY0ZmQyNzRlMmM3ZTQxMTUzZjVjMTNkZjdiNmJmMGUwOWFlNmI3YTgwNGNkOWNhZmVlOTQyNjU4Njc3OGYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjM5YWQ0ZGI1ODAzZDYwMmVkYTM1NmFjZGQwZDYwZDIyZTU4YTIxYmI5MWFjY2UzZmEyMjJjMjA1MDViZmJkOWIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImQwNDY0OTgzYWM4YmY0NDlkZTE5MjUzYjViMTg0OWVhZWEyYzRlYTkwNzc2ZjI2NGI5NWE3NzQxMDdhNzEwNjkifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeRanges.h#L242-L242",
+          "version": "repo-lines-v1:sha256:e61d033f23733fad600c0b832f59f4efb23f79f88782a4a39c37ebd639d82af8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYxZDAzM2YyMzczM2ZhZDYwMGMwYjgzMmY1OWY0ZWZiMjNmNzlmODg3ODJhNGEzOWMzN2ViZDYzOWQ4MmFmOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZTYxZDAzM2YyMzczM2ZhZDYwMGMwYjgzMmY1OWY0ZWZiMjNmNzlmODg3ODJhNGEzOWMzN2ViZDYzOWQ4MmFmOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGViOWQyYTIzZDRkYzBkYTBmODZhMzdjYjk0Y2Q5ODcyM2NhZGUwMThlMGY4ODdlMWIzMmU3MDc5ODUyZjQ2OSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTEzYzdmNWFlMjIxMmI1YzBkNTQ5MThlMDM1YmRmMDFmMmYzZTM1MTU1MTEwMGMxYTJmMzBiMzNmNDE3YjRkZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_f447962285744e42827bfd8818fe09cf",
+      "statement": "Three echo modes are an append-only int save axis: 0 Echo (classic single echo, SUSTAIN active), 1 Off (delay out of circuit, rings drain), 2 SoundOnSound (a second ~20 s loop buffer whose read passes attenuate ~1 dB per loop and replace the wet; SUSTAIN not operative); any mode transition re-inits both transport kernels and snaps the wet-mix smoother.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L52-L62",
+          "version": "repo-lines-v1:sha256:d5041448d65567d74f91416aca2b3ad309d1a76ecc41967b98f8b27d6d182fe0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMwMTliZjE0MGYzNGIxOGMyNDIwYjI1MmZhMDExN2Y5YTZiYzRkNDgwN2IzZGQyMzRkMmQ2MDY2ZmI1ODdkM2IiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjA5NjllMzBmOTdhYjVmNjA4ZTI4ODc3MWE0ODM1NDE5MjM1NWNiNTk2YjZlYWRkYjIzODcxMTFlNTMwYTQzNDciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQwNDY0OTgzYWM4YmY0NDlkZTE5MjUzYjViMTg0OWVhZWEyYzRlYTkwNzc2ZjI2NGI5NWE3NzQxMDdhNzEwNjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQzMjJjZDFlM2M5Y2U1NWYyYzM0MzM2YmJmYTIxZTY5ODliZTE3YzllZjQ5MDRjZTdjZGNkNDdhZjBiNDFlYzgifQ"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeRanges.h#L197-L210",
+          "version": "repo-lines-v1:sha256:f1a2a97259a2f07d848cf4347e1c6fc6d96962ca0ea9445f14515f319d70a01b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjIwNDNlOTZiMTQ4NzA1NDY4Mjk5OTRkOWUzNDIwYTA0Y2U5ZmU3YTYzZjYwMTliOGFkMTMyMDBiNGNkYjA2OWIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImQ1ODdkYzY4NzdjYzE3NTRlOTVmNjRkM2Y0M2ViZmQ4NGRiNTgyNTg3YTRiOGQ3OWY5MTc1ZTMxM2UwOTNjYzIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjAxMmI5YTY0MDgzMjQ0N2E3NzQ1YzhkNWE3MjMzZDU1YTZkOGMyOTgyOTNlODMzYjFjNzJhOWViMWU0OWQ1ZTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_c4f4c664073e4f81a552c59494719ea6",
+      "statement": "Head-count loop-gain law: the wet output is the unweighted head sum while the feedback-path sum is normalized by 1/activeHeadCount, so the per-lap loop gain stays calibrated at any head count; exactly 1.0 with one active head, making the factory H1-alone default bit-identical to the pre-heads engine.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L155-L162",
+          "version": "repo-lines-v1:sha256:583d73c58744c4502e019ed0f9bddf90f255c79184b7bf99964717f0649629aa:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Q0ZGM2ZWU0NWM5ODdhNTA1MDEzNTdjNTczNjc0N2IxY2JmMDAzNzkyYjdlOGExNDM1YmMwNzM0YjRmMjZlMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdlZDQ1ZWM5MGE5MGVhOWI3ODI2YTFjZmUwZWFjOTQxYjkzZjRjZmRlNjg3MmE5MjMxN2Q3OWMwNWFhMzdiZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzY3MmQ3YTRkMzE0ZTU0YWNiNWUxODQ5NzMyODE0MmFiZWM2NzRmMWM0YTg2MzMxMjJkOTE5NDM3ZDdmOGRjNiJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeRanges.h#L232-L240",
+          "version": "repo-lines-v1:sha256:1a7cf44020853c2141562d0cd0770679752a52f130e8ce0c75712141f88459c9:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTlmMjExNmFiMTUwZjQ0ZWE4ZWExMmE4MzJkMDcwZmUwYTcyMmNmN2I4MThiM2E0OThlMDk5ZGI2ZmVmMTEzYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNThjNWMxZGJjNmY1ZDc1Yzc3ZDQzY2M3M2U1OTc3Zjg5MzAxNGNlYzY5NzI4MjA4YTA1MWExNjcyMWMxMGQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODZjOTUzNGM0OGFkZDczZDdiZGUxYmM4YjM1Y2RmOTc5ZDhkYTY2ZDFlYzg2NDU2NTc1N2ZmZWY1ZDg1ODAxMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGY0Yjc0Y2I0OTdmNjAwZmNjODRkMGVjNDJlNGIxZWQ0OWRiODllOGMwMzU5ZjMxNjEyZmU2MTg1OTg3ZDY0MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1d6d3233de92496fa7da4a49372a2765",
+      "statement": "Every 0..1 face to real-unit law lives in the EpTapeRanges.h kEp* range table (single spelling; KnobScale.h static_asserts it), and the positional Params field order is the save contract mirrored exactly by ChainBlock's epTape* fields, the ProcessorChain state places and the ProcessorState restore pack.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeRanges.h#L49-L64",
+          "version": "repo-lines-v1:sha256:6677569e73f4025a98c481dde7e380b2bf91f64076e6256a8e997cca154ba5e0:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFmMjYzZTNmMTQyNWVlZGFhMzAzMmQzOTBiNmViZTRkMGZmNTc0YjZmZDZhMGM4NzYwZjBiY2Q1NWFkY2ZmZTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImE2Nzc0MGIxN2M0OWM0NWYxYWQwYTBlZjU0YWNhMDVlYjQ5OWM4ZDRkZmZlYjUzZDFkMGFkMWFmZmRmNzcxZWYiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijk1ZDMyM2Q2MTY3NWNlYWRmZjBlNTA5NzcwZTA5NzgxNzI4NzcwNjk5MmQ3NTcyNzdiNmQwYmE4Y2U3N2E3OWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjFmNDI2OTc4NmQzZTcwZmM0YjM2ZjcxNWZjMzMxYjBlMWRlMzlhOGIwZjUxNmVkMjM0NzBjNjc1ZDU0Y2UwOTQifQ"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorState.cpp#L544-L547",
+          "version": "repo-lines-v1:sha256:adb5c6077382cbcdcf6dd082c93715180c00684d15e7136fc0b567dc9ce78337:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTNiZTJmOTk1YjU2ZTdiY2U1Nzg0ZjlmZjg1ZTVlMThjMzI4YWNhZTJhNDYxYzE4YzAwMTk5NzUyNjE0NjQ5YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGQxMWZhZGFhOGZhNGFlYTNjYmUxMTg3YzFlMDljZjIzY2I0YjhhZTJjYzEyYmMwNDU3NjNjMjI3MWViM2YzOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDBiNWZhOTg2NzhmNzg0YWY3NDgxNmEwMmY1MTMyZTdjMGExYTYxYTk4MjdjZjlkOGJhYTM2MWY0M2U2NTY2NyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYzE0ZTMzYmUxODFlY2VlZWVlYzI2ZjRlYzFlMGNjNDZkZGFkMzhhMDYzNmQ0YTc1ODVhY2E4YjkwN2I3NGNmZiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/core/KnobScale.h#L425-L433",
+          "version": "repo-lines-v1:sha256:7ce02d6a59811c8e1f558eee86bfa0d823fe8dbef126b707a18b6b91b57e2117:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTlhOTk4MjQzZGIzZDVjNzdhOTM2ZjlmYmU3MTg2NTVkMzFiNWQ3YTViYjMwY2M3ODFhY2JjYzViYzUwN2U1MCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmQ4N2JkZDdlNzkxMGQ4ODJjYWMyZTg0YmYxYTcwODExZTVmYjBmNGQ4NGI4NDEwZmE5ZjlhM2M0YjAyMTYyZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDNlYjdlMjk4NTYzMWE4ZmQ3MjBiNDc3NGY1ZDU0MjgxZDA3MmUwNGE1NDUyNWQ3ZjdkZjZlMDYxYTNkNmMxNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmRhMDNlNjNhOWEzMWZkNTA1MDc2M2Q0MDg5NjE2YzM3NTY5OWMzMDNkZDc5OWQyNTdjNjQ0YzM2NGE1ZDQyYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_01ae7384be0642e6b7f2ad0692882d71",
+      "statement": "Threading follows the AmpSpringDSP contract (prepare does all allocation; setParams on the message thread under the chain mutex; process allocates nothing and takes no locks; all coefficients sample-rate derived) and latencySamples() reports 0 — every stage is a causal streaming read.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L112-L114",
+          "version": "repo-lines-v1:sha256:891e6e7142c9d51047afcdbdf6921d7c4e26dfa6cb3e4ab0e8744a049873cfea:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTcyYTQyOTM4MmIyZTE0NzE4ZTBlMzdiMDU3MGE4YTE3MDI5OTFmY2Q4NDk4Y2Q4NDA2MGE4YmY0ZjA1MDE3YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGU5ZWJiODVkNjY2OGZkOGNjZTQwNThhNzk3MjU2MTY4NDFkYjk3ODYyNWJhZWUwZTE2MDVkNDNiNjE5MTI1NiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmIwZDg5ZmY1NDc3NjZhMjliNjA1YjE3NjlhMTcyZGY3Njk5N2MwMjFkNDkxM2JiYmI3NTZiYTE1NjJmZjQ4ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGY1NzVlMDJjZTc2MjBkMjUwOWNmMGY2Mjc5M2M5MjM4NzdkZTViZTA2NzExOTgyNWFjZDZkZDc0NWE4MGM4ZSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L93-L100",
+          "version": "repo-lines-v1:sha256:a4c7d505366b646d0d9cb444693f2b8cb1643ee92e84df401fee13ba38708a26:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWQyMGEyMjBmMWEzYmIxZmUyYmFjY2NlYjcyMTMwZjg0ZWZjMmVlMDNhMmJlOTE0YjlhZDNmYTVmN2U2NDUxMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjIzY2I0YzEzZDY3NzU5ZDU0Zjc2NzFkNDQwMzQ5NzJkMDkwM2EzOWQwOGFmYWU3M2JiOTgxZWI5YWIwZGNmMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODI1OTk4Y2UxMDg5MjRkZmM0M2E4M2Y0NGVhY2E3ZGRmMWM3NTA1NWY3MjU1NDcwMTI4MDg5ODE1ZGNmZGU0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDM5Nzk0NzU1MzZmYTQ0MjYzMDJjMjc4OWFkZjM5YzIyNWFjYjFlNDg5YTVlM2VjMDBiMDcxMDNjZjQ2ZmZhZiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_62653fc9ac6d450d8e9e260fd01872d4",
+      "statement": "The engine is wet-only internally (process() replaces the buffer with the wet sum; the block Mix owns the dry blend; the engine MIX param is a state carrier only), with ducking from one pair-wide dry-input envelope follower using the (16^d - 1)/15 capped-0.33 curve, and a 60 Hz hum + tape-hiss noise bed injected when NOISE > 0.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L44-L47",
+          "version": "repo-lines-v1:sha256:8b8bbb2320ec7afd0ca07d4b31282d8859f4ff90bc4c45bc97b1e51108647319:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTU3ZDEwNGIxZWJjYjUyOTZlNWQ1ODQ5OWE4MTU2NjViNDU2YjFiMDdjYTc2ZDc0MjBkZjliNTI3YjVmY2U2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGQxZDBkNTIzMWU0MDVkYmU4YTYzYzM5YjIzMjdjMjQ5YzQ4NmI2MjVkNmU3NTk2ZDlhM2M4M2Y0YzBjZTJiOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzI3OTZlZmQyZGJlZTAxZjIxMTVhMGJmYTNhOWZmYTU5Y2U3NDdmYjNlNWUxZjIyOWViY2Y2OGJiMGJmMDVhMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjQ3YWI4MjJjMDRkZDU5YTIzOGZhNTIxNWMzM2ZmZWY5YjdkZmYzN2M3YmI2NDE3MDRiMGQ5YzJiMDAwNjY2YSJ9"
+        },
+        {
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h#L64-L76",
+          "version": "repo-lines-v1:sha256:7a96a11d84e31b6cb277079de44381f6d82c1781f8e6e780742d263888ac39c8:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE0NjM4MjhkYzkwMDYxNDlkZjIzOGJhNjJhYjVjNzAwNDc1MThlNjM4MjkwNjYyYjkzMTY4OGU3ZDQ2NmI1ODYiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjM5NDc2OWJjMTkwMmQxZDBjZTllODQyMTdhYWM4NTdlNjIyMjY3MjY1YzAyZjIwZWUxOGZlYjA5MDI5ZjJhYjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImU5ZGM2MTA0NzA4ZTgxMjRjMWJmZDJiMjNiZTk4ZGY4YjY1YWRmZTM4NjU3YzJkMzExNTFjOTEwNGVhNGNjNTYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImNlZDMzNmY4YzBmZWNiZTNkMTFmOGY4ZmM0YzFjZjU3YWRjNmM4YTA2MWYwNWM2YTAzY2M3N2RhYTZmM2JiMzQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_8b33e316dba24df9831f9737ee23f7d4",
+      "statement": "EP Tape ships 30 behavioral tests (test/src/eptape_tests.cpp, EpTapeTest.*) plus gate pins: the all-params sweep kind test (mode axis 3 x preamp axis), the node-model palette pin 37 with eptape in Delays, and the SelfTests inventory pins {2,6,8,11,4,4,2} total 37.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1404-L1428",
+          "version": "repo-lines-v1:sha256:0f370b125c80d86731ac6ebe237cf1e99c3b8d20a5ec78fa3a34f77deb495cf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYWU3MTRkNTE1ZmFkMzhkNTI4MWM3NDM5ZjA4YzVkMjk1MzYxNDE0NWM5NDY1NzQzODIwNTYzZjcxYjYzNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZDQ0YjMyMDMzZDM2OTU2NDU4ZTcyZTRiZjQ0ZmM4NDc2NDBjZDI1ZTM2MmI5YTdkNmZmMDM1YzkzZDc1OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNTI2NWZhZjU2ZjU2ZTAzODgxN2NiN2YxZjc5YzdmYTc5MDAxZjJlMTQ5OTkyMWU5OTYxYWIxY2RkMWNjOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MGMwMjkxMmMyNGQ4YjEwYWVhNDIzMGU1MmJjYTkxYzA1YTFjYzU0MTFiODljNDcwNzhiNmQ5ZmY3Mzc2YTcifQ"
+        },
+        {
+          "resource": "repo://test/src/all_params_sweep_tests.cpp#L352-L352",
+          "version": "repo-lines-v1:sha256:a4f5ee29325f1e1109a3c8962ea85f41a5b30f2f861031c5987e89daf099651c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYTRmNWVlMjkzMjVmMWUxMTA5YTNjODk2MmVhODVmNDFhNWIzMGYyZjg2MTAzMWM1OTg3ZTg5ZGFmMDk5NjUxYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYTRmNWVlMjkzMjVmMWUxMTA5YTNjODk2MmVhODVmNDFhNWIzMGYyZjg2MTAzMWM1OTg3ZTg5ZGFmMDk5NjUxYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDFhNDkyNmQ5Zjk1YjQ4MWFkMTVjNmVjODZhMGQwY2JlM2UxNWNlNjZmYjQ0NDY0MGE1OGE1NzI0NGI1NzZjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYmJiMzljZWEyYzg5NmRmZjk3OWQ3ODA5OGRjZWM1MjQ2N2RjYjY4Yzk5YzExYjc5ZWQ3NmE1ZTE3ZDRiZTM1OSJ9"
+        },
+        {
+          "resource": "repo://test/src/eptape_tests.cpp#L166-L166",
+          "version": "repo-lines-v1:sha256:0f3eb75b79372b522fbbace7e7c47600b1ffb24c22e9552457f1f690cef921a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGYzZWI3NWI3OTM3MmI1MjJmYmJhY2U3ZTdjNDc2MDBiMWZmYjI0YzIyZTk1NTI0NTdmMWY2OTBjZWY5MjFhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGYzZWI3NWI3OTM3MmI1MjJmYmJhY2U3ZTdjNDc2MDBiMWZmYjI0YzIyZTk1NTI0NTdmMWY2OTBjZWY5MjFhMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTVkZmJkZmFkZmFlOTdiZTBhNjg3YmMzMmIwNDkwNmRlZTM5ZWZjMjhlNWM0NzFhOTY4NDhkZTBjNzg2YWZiYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjI5MWJkZTM4MzI1ZDIzMDY1M2VlNmJiYjExZjJmYmZlMTI0ZTBhNzM0ZDA4MzVlMzA4ODhjYmVlOTczNGE4NyJ9"
+        },
+        {
+          "resource": "repo://test/src/node_model_tests.cpp#L87-L100",
+          "version": "repo-lines-v1:sha256:a3f98b1e0d21cb4157859d0eea62fe02d77ce523081517ed05a4ef04040f8998:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmJmOWJiMjE3ZWFhMWE4N2JlMzdmMDM5YzcyODZkNDhhMDY2NWVjNGJkMmY4NDMxYzM4ZTMyN2NlOTgxY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MWFlYmQ2MzlkNDgzYzEzYWYwYjdhYjI5MTkzNzY3NTI4YWJlNGY0YjUwMmIzMDUwYWY4ZmVmZTE1MWIyOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhYzc4YmI4ZjYxOTFlNmFiYzNhNGJhMGQyNDA1MzEwZDU0OWU3YzhkNGQxN2ZjZDgxODA4ZTE2ZmE4YWFhZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxNTFiYmQzYWJmZGZlNDY0OGJhNTZhZDYyMDg0ZDUyNjI5ODE0NzliMzU4ZmE3MTUzNjdkYTU1MzlhYjY0MDAifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3eeb7c9001564c5b932937292b8374c7",
+      "statement": "UI surfaces: an 8-column gallery face with a mode menu (Echo/Off/SoundOnSound) + Early/Late preamp dropdown, node-strip specs via eptapeStripSpecs (the MODE + PREAMP axes ride the header mode menu), palette kind kKindEpTape, and the Add-menu Delays leaf with dedicated help key addEffectEpTape.",
+      "evidence": [
+        {
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h#L44-L44",
+          "version": "repo-lines-v1:sha256:cb0e17a461df59ba9bb005210caca09ee4117638686bb1b8a84af4d337290a1a:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2IwZTE3YTQ2MWRmNTliYTliYjAwNTIxMGNhY2EwOWVlNDExNzYzODY4NmJiMWI4YTg0YWY0ZDMzNzI5MGExYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2IwZTE3YTQ2MWRmNTliYTliYjAwNTIxMGNhY2EwOWVlNDExNzYzODY4NmJiMWI4YTg0YWY0ZDMzNzI5MGExYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzVkNjE2NTdiMmVmYmNjNmIxOWYwZTMwNDZhYmQ1ZTJiZDY3ODE0ZDhjZTY0YmJkNjg4OWJjOGVmNTYzN2EzOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQzZTI5ZWE4MjFiZGJiYWQ0MDA1ZGEyMWExYzlkM2E2MjY1OGRlNDJkZjlmNThmYmQ2Y2Y0ODU0NDViZTljYiJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp#L1346-L1381",
+          "version": "repo-lines-v1:sha256:66a7f5865251224715ab3b39613fe1e11307c7ea84d20cb7c156fb8d2c7e5117:eyJzZWxlY3RlZExpbmVDb3VudCI6MzYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFlN2FiN2VhOTYwYWQyZDEyZTc0MzQxYjJhYjQ3NzIzZDFkZDk2ODBiYWY2OThlMjU4MmU4ZDNmZmE1MjczNzAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImI4ODNiZDY1MWEyYTZlYzE1ZDY3MzFlOTc1MDlhMTY5YTQ3MzdkMTMwMzUxMDkxNTkxOGE0NzI4ZmZmNGU2YTIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjJkZThjODg5Zjc1OGNjYjI5MTE3NGNkOTM2NjBhYmRmOTY0ZGI5NmI3NmRmZWE1Y2ZmYzhlNjFjZDlkMzUyZWMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjMxZTJlYTEzNjA5OWEwYzM2MzZmNGY5N2NlZmEyOGEzMTAxNzMwNTE2MWZmMzRiMjYzZDFlN2I2MmY1ZDE5ZGYifQ"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeModel.cpp#L26-L26",
+          "version": "repo-lines-v1:sha256:85d58cc7d431c045f113c8a62db9cb3e46c41cb546096802de2927c65da7dcda:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODVkNThjYzdkNDMxYzA0NWYxMTNjOGE2MmRiOWNiM2U0NmM0MWNiNTQ2MDk2ODAyZGUyOTI3YzY1ZGE3ZGNkYSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODVkNThjYzdkNDMxYzA0NWYxMTNjOGE2MmRiOWNiM2U0NmM0MWNiNTQ2MDk2ODAyZGUyOTI3YzY1ZGE3ZGNkYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzM1MWI4MDNhMjk4ODQxOTNhYTBhYzc0MGNjYzA0ODdiYWFjODI0YTBjMjQ5MDk0ZmI5OWQ5ODViMGNkNDdlNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZGM2NjQwMWJkYjdmMzIwNmNjYmYzZDAwMmViMWU3ODU3NTE5ZTRlYWUxZDA0MTA3NDE4M2U5Y2E4MzRkM2FjYyJ9"
+        },
+        {
+          "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp#L3432-L3432",
+          "version": "repo-lines-v1:sha256:5b0ebe4b55ad38d969e85bb87f6fcd31cbdef172416452dd944a48e467ddb6a8:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIwZWJlNGI1NWFkMzhkOTY5ZTg1YmI4N2Y2ZmNkMzFjYmRlZjE3MjQxNjQ1MmRkOTQ0YTQ4ZTQ2N2RkYjZhOCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWIwZWJlNGI1NWFkMzhkOTY5ZTg1YmI4N2Y2ZmNkMzFjYmRlZjE3MjQxNjQ1MmRkOTQ0YTQ4ZTQ2N2RkYjZhOCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTdiZjMyY2NjNTk1ODRiN2VjOTUzN2I5YTc2ZTYzYmYyNjZlZmVhMzIwYzFmMDU5YTlhNGRhM2UzNDgwOTI1YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWMzZGNlZTkzMzEyZjA3Y2FlMTAzYzViMTc3NzIyYWIyODlhMTFiZmQ1NWNkNzU2YzNhZmI0ZDU3MmE4MTc2MSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.9.0",
+    "at": "2026-12-21T01:36:00.016Z"
+  }
+}

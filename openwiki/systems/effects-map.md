@@ -1,11 +1,11 @@
 ---
 type: "Reference"
 title: "Effects systems map"
-description: "The 35 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
+description: "The 36 EffectKinds mapped to families, engine directories, and wiki pages, with the persistence-contract enum and the Timotheos clip permutation."
 tags: [effects-map, reference, effect-kinds, routing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T17:29:24.114Z
+    at: 2026-12-21T01:36:00.016Z
 sources:
   - id: openwiki-source-e2fb14576702431774114c7c
     resource: repo://plugin/include/ChainBlock.h
@@ -17,14 +17,14 @@ sources:
     resource: repo://plugin/include/effects/compressor/Compressor.h
   - id: openwiki-source-55cca1862380beb1c0358b46
     resource: repo://plugin/include/effects/delay/Delay.h
+  - id: openwiki-source-9b7dbfaee199654bc5e74661
+    resource: repo://plugin/include/effects/eptape/EpTapeDSP.h
   - id: openwiki-source-a96c3e6a6062309e86c426ba
     resource: repo://plugin/include/effects/oceanreverb/OceanReverb.h
   - id: openwiki-source-283997223c45550cf7f00a97
     resource: repo://plugin/include/effects/overdrive/Overdrive.h
   - id: openwiki-source-cae28cd39989113d05981d35
     resource: repo://plugin/include/effects/springreverb/SpringReverb.h
-  - id: openwiki-source-20ccbc7b2e0e740ecdc75d17
-    resource: repo://plugin/include/effects/studio_delay/StudioDelay.h
   - id: openwiki-source-d7453f8d409b0c39705afc9a
     resource: repo://plugin/include/effects/studiocompressor/StudioCompressor.h
   - id: openwiki-source-ab65d210c0da726dfeee04cc
@@ -35,6 +35,8 @@ sources:
     resource: repo://plugin/src/effects/timotheos/Timotheos.cpp
   - id: openwiki-source-188eb58cae406426dba902dc
     resource: repo://plugin/src/Processor.cpp
+  - id: openwiki-source-fd29254520bef2ca5ddb33d0
+    resource: repo://plugin/src/ProcessorChain.cpp
   - id: openwiki-source-0490e4977561f96691e5608f
     resource: repo://plugin/ui/core/AddMenuCategories.h
   - id: openwiki-source-91b4ff9757dfba3f149ba6d5
@@ -45,17 +47,17 @@ sources:
     resource: repo://plugin/ui/views/nodeview/NodeView.cpp
   - id: openwiki-source-949fdcdad6535ec560064216
     resource: repo://test/src/node_model_tests.cpp
-generated: { by: "pi", at: "2026-12-20T17:29:24.114Z" }
+generated: { by: "pi", at: "2026-12-21T01:36:00.016Z" }
 ---
 
 # Effects systems map
 
-The **35 EffectKinds**, their families, engine directories, and wiki
+The **36 EffectKinds**, their families, engine directories, and wiki
 pages. Engines are described by their in-repo identifiers only.
 
 ## The enum is stable
 
-`plugin/include/ChainBlock.h:64`:
+`plugin/include/ChainBlock.h:65`:
 
 ```
 enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
@@ -63,16 +65,19 @@ enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor,
   RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb,
   StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay,
   RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost,
-  AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring };
+  AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring,
+  EpTape };
 ```
 
 The order is the persistence contract — stored state references kinds by
 position/name (`effectKindToString`/`effectKindFromString`), so the enum
-never reorders. New kinds are APPENDED AT THE END: `AmpSpring` (2026-12-20,
-kind string `"ampspring"` in both map directions, `ChainBlock.h:99`/`:136`)
-is the newest tail entry, after `Stress8` (2026-12-18, kind string
-`"stress8"` in both map directions, `ChainBlock.h:98`/`:135`), which follows
-`C1Chorus` (2026-12-17, kind string `"c1Chorus"` in both map directions,
+never reorders. New kinds are APPENDED AT THE END: `EpTape` (2026-12-20,
+kind string `"eptape"` in both map directions, `ChainBlock.h:101`/`:139`)
+is the newest tail entry, after `AmpSpring` (2026-12-20, kind string
+`"ampspring"` in both map directions, `ChainBlock.h:99`/`:136`), which
+follows `Stress8` (2026-12-18, kind string `"stress8"` in both map
+directions, `ChainBlock.h:98`/`:135`), which follows `C1Chorus`
+(2026-12-17, kind string `"c1Chorus"` in both map directions,
 `ChainBlock.h:96`/`:132`), which follows `AutoWah` (2026-12-15, kind string
 `"autowah"`). Every kind has an engine directory under
 `plugin/include/effects/` (e.g. `studio_delay/`, `bbdchorus/`, `rackdelay/`,
@@ -88,13 +93,17 @@ is the newest tail entry, after `Stress8` (2026-12-18, kind string
 `Stress8Ranges.h` with the implementation in
 `plugin/src/effects/stress8/Stress8DSP.cpp`; `ampspring/` — `AmpSpringDSP.h`
 + `AmpSpringRanges.h` with the implementation in
-`plugin/src/effects/ampspring/AmpSpringDSP.cpp`).
+`plugin/src/effects/ampspring/AmpSpringDSP.cpp`; `eptape/` — `EpTapeDSP.h`
++ `EpTapeRanges.h` with the implementation in
+`plugin/src/effects/eptape/EpTapeDSP.cpp`).
 
 **Dispatch law (the fallback trap):** the process dispatch in
 `plugin/src/Processor.cpp` ends in a bare `else` that runs the Tremolo
 engine (`block->tremolo.process(buffer)`). Every kind — new ones included —
 needs an explicit `else if (block->effectKind == …)` branch BEFORE that
-fallback; `AmpSpring` rides at `Processor.cpp:2004` (its prepare/latency arm
+fallback; `EpTape` rides at `Processor.cpp:2012` (its prepare/latency arm
+at `:541` — latency is always 0, every stage causal), `AmpSpring` rides at
+`Processor.cpp:2004` (its prepare/latency arm
 at `:536` — latency is always 0, every stage causal), `Stress8` rides at
 `Processor.cpp:1977` (its `prepare` arm at `:907`), `C1Chorus` rides at
 `Processor.cpp:1963` (its `prepare` arm at `:899` — the peak-meter store that
@@ -107,20 +116,21 @@ renders through Tremolo.
 
 **Add-menu law:** both add menus build from ONE shared table
 (`plugin/ui/core/AddMenuCategories.h` — seven categories: Utility, Delays,
-Reverb, Modulation, Dynamics, Drive, Amp) holding 36 leaves: the 35
+Reverb, Modulation, Dynamics, Drive, Amp) holding 37 leaves: the 36
 EffectKinds plus the NAM Amp tile (a `ChainBlockType` surface, not an
 `EffectKind`). A kind missing from every category is not addable; the
 UiTestbed inventory pins assert the counts per category
-(`{2, 5, 8, 11, 4, 4, 2}` at `SelfTests.cpp:1404` — Reverb 8 with `ampspring`
-the third leaf right after `springReverb`, total 36 at `SelfTests.cpp:1428`
-and `:1469`; the palette pin is 36 at `node_model_tests.cpp:90` with
-`ampspring` in Reverb after `springReverb`, old pins 35/34/33/32/31/30
+(`{2, 6, 8, 11, 4, 4, 2}` at `SelfTests.cpp:1404` — Delays 6 with `eptape`
+the last leaf right after `rackDelay`, total 37 at `SelfTests.cpp:1428`
+and `:1469`; the palette pin is 37 at `node_model_tests.cpp:90` with
+`eptape` in Delays, old pins 36/35/34/33/32/31/30
 recorded in the in-test comments). Vibrato, Phaser, AutoWah, C1Chorus,
-Stress8 and AmpSpring each have dedicated help keys (`addEffectVibrato`,
+Stress8, AmpSpring and EpTape each have dedicated help keys
+(`addEffectVibrato`,
 `addEffectPhaser`, `addEffectAutoWah`, `addEffectC1Chorus`,
-`addEffectStress8`, `addEffectAmpSpring` — Vintage Spring is the 3rd Reverb
-leaf, right after Spring Reverb); AmpTremolo still reuses the Tremolo
-add-help key (no dedicated copy yet).
+`addEffectStress8`, `addEffectAmpSpring`, `addEffectEpTape` — EP Tape is
+the 6th Delays leaf, right after Rack Delay); AmpTremolo still reuses the
+Tremolo add-help key (no dedicated copy yet).
 
 ## Delay family
 
@@ -131,6 +141,7 @@ add-help key (no dedicated copy yet).
 | RackDelay | `rackdelay/` | [rack-delay](rack-delay.md) |
 | TapeEcho | `tapeecho/` | [tape-echo](tape-echo.md) |
 | BbdDelay | `bbd_delay/` | [bbd-delay](bbd-delay.md) |
+| EpTape | `eptape/` (stereo tape echo — tape preamp Early/Late × fractional multi-head delay line, varispeed wobble, sound-on-sound loop; added 2026-12-20) | [ep-tape](ep-tape.md) |
 
 ## Chorus & modulation family
 

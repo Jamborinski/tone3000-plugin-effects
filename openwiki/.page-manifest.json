@@ -37,11 +37,11 @@
       "completedRunId": "ed76a910-0a31-45af-9c15-d5ec32aae358"
     },
     "/openwiki/quickstart.md": {
-      "pageVersion": "sha256:c15908da0f9782a59004a40bb1a9e1bb32eb813603902245e6fb302838d56d33",
+      "pageVersion": "sha256:8004390defa74cf8cd3264e716ccf6b2384d65cef3b9125db545629790d8d7ab",
       "completedBy": "pi",
-      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
-      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
-      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
+      "completedRunId": "62a22054-655f-4321-9d3b-11766dff2fe1",
+      "gitHead": "a2691ba0f08fc273b92704019422b9506d62d285",
+      "sourceFingerprint": "sha256:6ded38c2e603b933ae0d2074e246ee8cc9a4630f8e05a60c4040ece9a2f33160"
     },
     "/openwiki/systems/amp-tremolo.md": {
       "gitHead": "43975a16597643db06016b4a5cc3ca135a2633ef",
@@ -114,11 +114,18 @@
       "completedRunId": "16d157e2-b7ef-4c12-b024-7b49bf098e4a"
     },
     "/openwiki/systems/effects-map.md": {
-      "pageVersion": "sha256:65865381b3bd0978c5e87eb782620375efb0eef005c0db3e400024565a2e3578",
+      "pageVersion": "sha256:c821a829e8f71338f9a4033834e227c292958e10d9944379d0e8ea6607ab13b6",
       "completedBy": "pi",
-      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
-      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
-      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
+      "completedRunId": "62a22054-655f-4321-9d3b-11766dff2fe1",
+      "gitHead": "a2691ba0f08fc273b92704019422b9506d62d285",
+      "sourceFingerprint": "sha256:6ded38c2e603b933ae0d2074e246ee8cc9a4630f8e05a60c4040ece9a2f33160"
+    },
+    "/openwiki/systems/ep-tape.md": {
+      "pageVersion": "sha256:5e381c0821c1df791c0f6d71434709bbdaf5dd345890b8ee15e5d3bae03b5cd0",
+      "completedBy": "pi",
+      "completedRunId": "62a22054-655f-4321-9d3b-11766dff2fe1",
+      "gitHead": "a2691ba0f08fc273b92704019422b9506d62d285",
+      "sourceFingerprint": "sha256:6ded38c2e603b933ae0d2074e246ee8cc9a4630f8e05a60c4040ece9a2f33160"
     },
     "/openwiki/systems/ir-convolution.md": {
       "gitHead": "5f3a28c46a0a0a1c1103c3cacfbff084d074b024",
@@ -177,11 +184,11 @@
       "completedRunId": "a956909d-f72f-4369-9263-f14f31f1ada6"
     },
     "/openwiki/systems/reverb-families.md": {
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6",
       "pageVersion": "sha256:f51226c84c580def4fe7533964a3ddbc21cfe09cf225b983dddb7a101bf91d28",
       "completedBy": "pi",
-      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
-      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
-      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb"
     },
     "/openwiki/systems/spring-reverb.md": {
       "gitHead": "20b2139a52443761c438d3a1acca5e45280b929b",
@@ -268,11 +275,11 @@
       "completedRunId": "5848ebd5-96e3-4cfa-997d-bec984bd7aa9"
     },
     "/openwiki/systems/vintage-spring.md": {
+      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
+      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6",
       "pageVersion": "sha256:74be4eddb4fa69f30441bdc8ff737dbf4ff769e4c71d48c372bbe3712cce1fa9",
       "completedBy": "pi",
-      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb",
-      "gitHead": "2a3c563090ff1f695de396c4dd59737020016cf3",
-      "sourceFingerprint": "sha256:a59e3425968f1c7c95353fc887aa72c6b9f76534a3e6dcb4ef74e860e40d08a6"
+      "completedRunId": "c7cddf07-0ee5-4ea0-bbb6-029a46f30afb"
     }
   }
 }

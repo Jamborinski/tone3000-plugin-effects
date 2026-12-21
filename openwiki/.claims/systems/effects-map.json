@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:65865381b3bd0978c5e87eb782620375efb0eef005c0db3e400024565a2e3578",
+  "pageVersion": "sha256:c821a829e8f71338f9a4033834e227c292958e10d9944379d0e8ea6607ab13b6",
   "claims": [
     {
       "id": "claim_f8cc53612bf148239eacc50d5bc729d9",
-      "statement": "Delay family: Delay = model-less house feedback delay (effects/delay/, sharing the directory with RackDelay.h and WetDelayBuffer.h, documented with the rack-delay page); StudioDelay (studio_delay/), RackDelay (rackdelay/), TapeEcho (tapeecho/), BbdDelay (bbd_delay/) each map to their systems pages.",
+      "statement": "Delay family: Delay = model-less house feedback delay (effects/delay/, sharing the directory with RackDelay.h and WetDelayBuffer.h, documented with the rack-delay page); StudioDelay (studio_delay/), RackDelay (rackdelay/), TapeEcho (tapeecho/), BbdDelay (bbd_delay/) and EpTape (eptape/, added 2026-12-20, mapped to the ep-tape page) each map to their systems pages.",
       "evidence": [
         {
           "resource": "repo://plugin/include/effects/delay/Delay.h",
-          "version": "repo-file-v1:sha256:01ae332a544d7e0d3ad400bf7e5cfab514707d4e2f42eba7b8973361da28848b"
+          "version": "repo-file-v1:sha256:7bde5032bb3f2191be67a849f345bc8b57fe24634626d29cbe3dc811be2057e5"
         },
         {
-          "resource": "repo://plugin/include/effects/studio_delay/StudioDelay.h",
-          "version": "repo-file-v1:sha256:0895482075fd89076d054eab7f7c3a6b8bdc37ab63582f4bb34919fd41d8a7cd"
+          "resource": "repo://plugin/include/effects/eptape/EpTapeDSP.h",
+          "version": "repo-file-v1:sha256:533bd15df5ecfe6b0b6e6e9fd630f6aaf31e11171494a75521fbf29ab9e42f6b"
         }
       ]
     },
@@ -21,8 +21,8 @@
       "statement": "Chorus & modulation family: Chorus (effects/chorus/) and StudioChorus (chorus/ core) map to the studio-chorus page; JuneChorus (junechorus/), BbdChorus (bbdchorus/), and UniMod (unimod/) map to their own pages; C1Chorus (c1chorus/) is promoted to its own dedicated page (c1-chorus.md — the classic 512-stage BBD chorus ensemble with Chorus/Vibrato modes, the single-intensity-knob law, vibrato dry-mute and dry-left/wet-right spread; added 2026-12-17, its Peak meter removed 2026-12-17 per user ruling); Vibrato (vibrato/) is promoted to its own dedicated page (vibrato.md — the 4-mode dedicated pitch-vibrato block Classic/Tape/Modern/Random with capped feedback and fixed-seed PRNGs; added 2026-12-15); Phaser (phaser/) is promoted to its own dedicated page (phaser.md — the 4-mode allpass-chain phaser Classic/Deep/Modern/Drift with bipolar feedback, fixed π/2 stereo width, and wet-only output; added 2026-12-15); AutoWah (autowah/) is promoted to its own dedicated page (autowah.md — the 4-mode envelope filter Vowel/Throat/Quack/Swell × Up/Down with the log drive law, TPT SVF, and Quack default; added 2026-12-15); Tremolo (effects/tremolo/) is documented via the map + source; AmpTremolo (amptremolo/, header-only engine) is promoted to its own dedicated page (amp-tremolo.md — three vintage tube-amp tremolo styles Optical/Bias/Harmonic with the display-only rename law; added 2026-12-15).",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L64-L64",
-          "version": "repo-lines-v1:sha256:ac5e8bfc850a8b76a7b3f2752c3c8fa93ff8f17ed6dc48b4d9b6b0fe954891f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L65-L65",
+          "version": "repo-lines-v1:sha256:2d799e57cb6b79ef2328590934c808bd1ad1b2ec2527cbcb5c6dbf473e9fac13:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         },
         {
           "resource": "repo://plugin/include/effects/c1chorus/C1Chorus.h#L47-L87",
@@ -54,7 +54,7 @@
       "evidence": [
         {
           "resource": "repo://plugin/include/ChainBlock.h",
-          "version": "repo-file-v1:sha256:ab2dc8271510666a434222fc3085caf8583bb3cf3862f7525daf6705604271cb"
+          "version": "repo-file-v1:sha256:2c8aba19c5e8e6b809046406f8f9ce6a39d24c4c2ef9cf4ee8bf8b60164f4426"
         },
         {
           "resource": "repo://plugin/include/effects/ampspring/AmpSpringDSP.h",
@@ -70,7 +70,7 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f45e233b933b79efeff6c6aed87e80a3c67c67dd2b0f8c1852b9ef521e26574b"
+          "version": "repo-file-v1:sha256:4305234b8f2330c8b0d5df27229006d563805582e4928ddc12878ccd7671b1df"
         }
       ]
     },
@@ -84,25 +84,25 @@
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f45e233b933b79efeff6c6aed87e80a3c67c67dd2b0f8c1852b9ef521e26574b"
+          "version": "repo-file-v1:sha256:4305234b8f2330c8b0d5df27229006d563805582e4928ddc12878ccd7671b1df"
         }
       ]
     },
     {
       "id": "claim_e16512dba3584a7faefe5e5fb82c2407",
-      "statement": "The EffectKind enum is the persistence contract and never reorders; as of 2026-12-20 it holds 35 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, and AmpSpring (kind string \"ampspring\" in both map directions at ChainBlock.h:99/:136) appended at the tail.",
+      "statement": "The EffectKind enum is the persistence contract and never reorders; as of 2026-12-20 it holds 36 kinds — the 25 originals plus Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring, and EpTape (kind string \"eptape\" in both map directions at ChainBlock.h:101/:139) appended at the tail.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L136-L136",
-          "version": "repo-lines-v1:sha256:0fbf9cb816ae88599fec99ae41f7ac079cbacdc5d2d2fd3b41d348944ce6e926:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGZiZjljYjgxNmFlODg1OTlmZWM5OWFlNDFmN2FjMDc5Y2JhY2RjNWQyZDJmZDNiNDFkMzQ4OTQ0Y2U2ZTkyNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGZiZjljYjgxNmFlODg1OTlmZWM5OWFlNDFmN2FjMDc5Y2JhY2RjNWQyZDJmZDNiNDFkMzQ4OTQ0Y2U2ZTkyNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiM2FiYzUyYmI2YTJlMmZkZTQ2MDVmYzQwMmY5NDAzNDU0MGQzOTc3ODM3MzQ4NzcwMDlmYTExNjUzYzBjYzIxOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFkOGEwNjcxY2IwMDEzZjViNjM3ZTBmOTQwZmRlMGNkNjA0ZTIwMjk1OTg0ZTI3MTAwYjVjMGI3MTY5NTg3YiJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L101-L101",
+          "version": "repo-lines-v1:sha256:bf548feb681d5a718d8c330ca5365b846d8d9674ac70b1abbca6d9f2c13cff69:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1NDhmZWI2ODFkNWE3MThkOGMzMzBjYTUzNjViODQ2ZDhkOTY3NGFjNzBiMWFiYmNhNmQ5ZjJjMTNjZmY2OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmY1NDhmZWI2ODFkNWE3MThkOGMzMzBjYTUzNjViODQ2ZDhkOTY3NGFjNzBiMWFiYmNhNmQ5ZjJjMTNjZmY2OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjMwZTY4MTY4MmE2NTI2NzM2OWI2OGY3M2E3NmNiZThjNmFkNzU2NjJhZDNhNzg0NTIxOGIzNjhmMmQxOTlmMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBlZjE3MmJjMWQxMzc4MjA5Y2VkZGYyMzczYTAzMjUxYTQyMWRmOWJkODUxNTQ1YjUxMGQ2ZmMxYjM3Njk1NSJ9"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L64-L64",
-          "version": "repo-lines-v1:sha256:ac5e8bfc850a8b76a7b3f2752c3c8fa93ff8f17ed6dc48b4d9b6b0fe954891f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L139-L139",
+          "version": "repo-lines-v1:sha256:4a0688ca0b92cf1c6264a34503a157bac7688a7b22b5fed71addffa3ec4d8368:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNGEwNjg4Y2EwYjkyY2YxYzYyNjRhMzQ1MDNhMTU3YmFjNzY4OGE3YjIyYjVmZWQ3MWFkZGZmYTNlYzRkODM2OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNGEwNjg4Y2EwYjkyY2YxYzYyNjRhMzQ1MDNhMTU3YmFjNzY4OGE3YjIyYjVmZWQ3MWFkZGZmYTNlYzRkODM2OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmI4YzlmM2I0YzBhNmJjYjU2ZWY2MWIyZDgwNzY5N2NjMDI1NDIwMTE0NzQ1MWJhOTdiZWFkNWM5YzkwNDhiMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmFkOGEwNjcxY2IwMDEzZjViNjM3ZTBmOTQwZmRlMGNkNjA0ZTIwMjk1OTg0ZTI3MTAwYjVjMGI3MTY5NTg3YiJ9"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L99-L99",
-          "version": "repo-lines-v1:sha256:4011c538c0f57b8c19965eefb60caca09624514169815b325e97cd8f3cba057c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNDAxMWM1MzhjMGY1N2I4YzE5OTY1ZWVmYjYwY2FjYTA5NjI0NTE0MTY5ODE1YjMyNWU5N2NkOGYzY2JhMDU3YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDAxMWM1MzhjMGY1N2I4YzE5OTY1ZWVmYjYwY2FjYTA5NjI0NTE0MTY5ODE1YjMyNWU5N2NkOGYzY2JhMDU3YyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWRmMWRiODU0Njg2YzI3YjQ5ZDIxZTU1YmU4ODQ4YmU1M2I2NTgyN2I0NDdmYmViYzUyYzMyZWE1ZWE2NjY4YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDBlZjE3MmJjMWQxMzc4MjA5Y2VkZGYyMzczYTAzMjUxYTQyMWRmOWJkODUxNTQ1YjUxMGQ2ZmMxYjM3Njk1NSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L65-L65",
+          "version": "repo-lines-v1:sha256:2d799e57cb6b79ef2328590934c808bd1ad1b2ec2527cbcb5c6dbf473e9fac13:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         }
       ]
     },
@@ -112,11 +112,11 @@
       "evidence": [
         {
           "resource": "repo://plugin/ui/views/gallery/EffectTile.cpp",
-          "version": "repo-file-v1:sha256:fcb5a2dab89e1f67e94c88ea41e08dcdb1434d6df4187147ef071fc43e6d6a21"
+          "version": "repo-file-v1:sha256:0abf51f6412252e021d1af2a3dba8a525db9c31305153342d0e575f6c69ec70f"
         },
         {
           "resource": "repo://plugin/ui/views/nodeview/NodeView.cpp",
-          "version": "repo-file-v1:sha256:f45e233b933b79efeff6c6aed87e80a3c67c67dd2b0f8c1852b9ef521e26574b"
+          "version": "repo-file-v1:sha256:4305234b8f2330c8b0d5df27229006d563805582e4928ddc12878ccd7671b1df"
         }
       ]
     },
@@ -139,30 +139,30 @@
       "statement": "The process dispatch in Processor.cpp ends in a bare else that runs the Tremolo engine (block->tremolo.process(buffer)) — every kind, new ones included, needs an explicit else-if branch BEFORE that fallback. AmpTremolo rides at Processor.cpp:1977-1978 (between Volume and the fallback) with its prepare call at :869 in prepareChain; a new kind without an explicit branch silently renders through Tremolo.",
       "evidence": [
         {
-          "resource": "repo://plugin/src/Processor.cpp#L2017-L2021",
+          "resource": "repo://plugin/src/Processor.cpp#L2025-L2029",
           "version": "repo-lines-v1:sha256:3ebac45194b80030c79fd833fb80b7f6e22fb4a17e8d4271535483364f0b4f85:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmRiYmJmODlhNmMxODU1YWY1YWVlM2M0MDI4OGU2MjY1M2RhYTlhZGQ1MGNiMDY1OGMyYmFmYjdiMjE5YTNkZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDg5M2Y0MGUzNzgxZWI4OTZjODJkMDQ2YTA4MDY3YTExZTM1Y2RmMmYxZGZhZjI2ZmVhOTBiOGRiNjY3NjQxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjIzOTI1MDM1NDAyMzk1MTVmYjdjZTdjMDRmZmE4NmE4YTMyNDg2ZDJkOTIwZmZkY2FiMTliZTUyNDIyMjhlYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDhkNDU2ZWY3ZjUxZGRmYzYxZDIyYWE0Y2RjOWY5NTIyM2EzNTc2MmNmZDMyOGNhMGIyNDNkNmFmZTY4Y2YzMCJ9"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L879-L881",
+          "resource": "repo://plugin/src/Processor.cpp#L884-L886",
           "version": "repo-lines-v1:sha256:ab68c18d65cbd030c29b40e191f2fd3706d2b512d247d66c089581951c83da74:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMTE4MmQxZGE4NDU1MzA1MDQwODU3MTUyYmMyMWE0MWQ3ZDlmODc4YTUxZThiOTJiNGM1YjkxZmM3Njk0ZjZlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWRkZDk4YzJlODFjNmUzNDQ2ZTZkNDdlNDUwMzhiMjAzNzUwMjA4MWQyYjMwMDhkODk2YmI0ZGVlZjZmZDA1MiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjljOWZjM2Y4NDFiN2EwZmI0NmU3ZjU0MTZiYWI0ZGRiMTg4NjRkYmQ2YTUxMjNiNmQ4YWE4ODEzYTAyM2RiMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNGNhNzdjMmQ5MzY1ZjYyYjA0MTU4N2ZjYzcxMTAxNWEyODliZDkwODM0Mjk0NTMyZTM3NGZiNDY2NmMyOTdiNSJ9"
         }
       ]
     },
     {
       "id": "claim_03cee1adfcc343c88231512af6cbb1c3",
-      "statement": "Both add menus build from ONE shared table (AddMenuCategories.h effectMenuCategories() — seven categories: Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); a kind missing from every category is not addable. The menu carries 36 leaves: the 35 EffectKinds plus the NAM Amp tile (a ChainBlockType surface, not an EffectKind). Dynamics holds four leaves with stress8 fourth; Reverb holds eight leaves with ampspring added right after springReverb (dedicated help key addEffectAmpSpring). The UiTestbed inventory pins assert per-category counts {2, 5, 8, 11, 4, 4, 2} and total 36 (SelfTests.cpp:1404/:1428/:1469), and the node-model palette pin is 36 with ampspring in Reverb after springReverb (node_model_tests.cpp:90).",
+      "statement": "Both add menus build from ONE shared table (AddMenuCategories.h effectMenuCategories() — seven categories: Utility, Delays, Reverb, Modulation, Dynamics, Drive, Amp); a kind missing from every category is not addable. The menu carries 37 leaves: the 36 EffectKinds plus the NAM Amp tile (a ChainBlockType surface, not an EffectKind). Delays holds six leaves with eptape last (dedicated help key addEffectEpTape); Dynamics holds four leaves with stress8 fourth; Reverb holds eight leaves with ampspring right after springReverb. The UiTestbed inventory pins assert per-category counts {2, 6, 8, 11, 4, 4, 2} and total 37 (SelfTests.cpp:1404/:1428/:1469), and the node-model palette pin is 37 with eptape in Delays (node_model_tests.cpp:90/:100).",
       "evidence": [
         {
-          "resource": "repo://plugin/ui/core/AddMenuCategories.h#L20-L28",
-          "version": "repo-lines-v1:sha256:a196345604b6cc65fabe9e2e1580b1f23b118fa3a3e4a65e1d638db1aaf40544:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZTFiOWNlMmYyOTA0YmNiNThkOGFmODhiYTAyOGU1NDBmYjhlMjA5ZTg3OTg4ZDkyYWY3MmEzM2UzOTNjODBkNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmY4NjNjMTI5YzJiN2JhMGE2YjYwZmI5ZmRlNmZmZmY5MTRiMWQ2NjM3ZDNlNjczZmRmMjk3MzFlZjY5MjdlZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZGYwYjQxZTQ1YzdlMGMxMGNhNjAzMjQ4OGE4YTBlOTE2ZmU4MGMzNjM4YjFkMTBiYzYyYTJiN2I2YzRlNjA1NSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzNjNzFhM2EzNTEwMTM1NmQwNDQ4NDY1ODkwYmQ5NGJjYmE0NjdiNDMzNzhhY2MzNjMyMGYzNTI4YjI4YmRhZSJ9"
+          "resource": "repo://plugin/ui/core/AddMenuCategories.h#L40-L44",
+          "version": "repo-lines-v1:sha256:33b2280e4a14db9312730032ed53d00e28985964475dc4c7f588a45675b99f6c:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzkyMzZlZjQ2Y2RmN2YyY2I0ZjRhNWNkOTg4ZmZhMjU5MjI5MWYzNTYxNWY0NTE3MDgzMTM3YmE5MjAzMGJhMCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiY2IwZTE3YTQ2MWRmNTliYTliYjAwNTIxMGNhY2EwOWVlNDExNzYzODY4NmJiMWI4YTg0YWY0ZDMzNzI5MGExYSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzAwMDJhMjg4Yzg4Yjg5Y2NjNTExZTc3Mjc2MGY3OGIwNWRiODdiZTQwMjQyZjRiMzdkNTE4NGIyMDk4MzI4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjQzZTI5ZWE4MjFiZGJiYWQ0MDA1ZGEyMWExYzlkM2E2MjY1OGRlNDJkZjlmNThmYmQ2Y2Y0ODU0NDViZTljYiJ9"
         },
         {
           "resource": "repo://plugin/ui/testbed/SelfTests.cpp#L1404-L1428",
-          "version": "repo-lines-v1:sha256:e0983441f99a43d63280f0fd2863ceb34008746afa5e3714762f49f1192ff4c9:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImEzMjJmYzdiNTIwMzZkZGQzMGQ4MTI3YmUzYTdjNjIyNDgzM2MxYmM3N2M4ZjdjZjdhMTMxODg4NmE4M2NlNjMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNlNjYwNjY3ODdlYzk0YjNjMTQ1MTU3Y2I4MGM5ZmZhZTc5OGQ3ZmViZWU5YTQ4NGI3MTQ2YTlmYWRkN2Q4YmMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNTI2NWZhZjU2ZjU2ZTAzODgxN2NiN2YxZjc5YzdmYTc5MDAxZjJlMTQ5OTkyMWU5OTYxYWIxY2RkMWNjOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MGMwMjkxMmMyNGQ4YjEwYWVhNDIzMGU1MmJjYTkxYzA1YTFjYzU0MTFiODljNDcwNzhiNmQ5ZmY3Mzc2YTcifQ"
+          "version": "repo-lines-v1:sha256:0f370b125c80d86731ac6ebe237cf1e99c3b8d20a5ec78fa3a34f77deb495cf4:eyJzZWxlY3RlZExpbmVDb3VudCI6MjUsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImMyYWU3MTRkNTE1ZmFkMzhkNTI4MWM3NDM5ZjA4YzVkMjk1MzYxNDE0NWM5NDY1NzQzODIwNTYzZjcxYjYzNzIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImY4ZDQ0YjMyMDMzZDM2OTU2NDU4ZTcyZTRiZjQ0ZmM4NDc2NDBjZDI1ZTM2MmI5YTdkNmZmMDM1YzkzZDc1OWUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYwNTI2NWZhZjU2ZjU2ZTAzODgxN2NiN2YxZjc5YzdmYTc5MDAxZjJlMTQ5OTkyMWU5OTYxYWIxY2RkMWNjOTkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjI3MGMwMjkxMmMyNGQ4YjEwYWVhNDIzMGU1MmJjYTkxYzA1YTFjYzU0MTFiODljNDcwNzhiNmQ5ZmY3Mzc2YTcifQ"
         },
         {
-          "resource": "repo://test/src/node_model_tests.cpp#L84-L90",
-          "version": "repo-lines-v1:sha256:f9c6610d4a61b71c59f164e10559e498e329b3d4571719bf4505d0316de7ca48:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNjU4ZWIzZDYyNGE3NzIzOTcwZGI0ZGExOGRkZGEzZTU5ZTU4NmFjZDJjNDUxYTIzNGU0ZjkzMjA2MGE1ODgwOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTMzMzc5NWRmYjQ1ZjdmZDVhZWY1OGJlYzk4YTVmNjA0ZWQ1MjgzMDk0YjAxMjhlZGQ2OTQ4NTVmMTliOGQ3NCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjg4MjA4ZWRkNjAyYTUwNTU0ZWFlNDU3OThiOWJhZGJhMmM4MTJlZDZmNzUwMjE1OWZiYzdkMjYzNmZkMzUwZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzczMTYzODUzNTY4NDY4YTM2MTUwNGNlNDIzODdhZmM0MDViMTY1M2U5ZjgzMTIyODAxODA2N2RlZGQ1MzFmYSJ9"
+          "resource": "repo://test/src/node_model_tests.cpp#L87-L100",
+          "version": "repo-lines-v1:sha256:a3f98b1e0d21cb4157859d0eea62fe02d77ce523081517ed05a4ef04040f8998:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQzYmJmOWJiMjE3ZWFhMWE4N2JlMzdmMDM5YzcyODZkNDhhMDY2NWVjNGJkMmY4NDMxYzM4ZTMyN2NlOTgxY2QiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImU1MWFlYmQ2MzlkNDgzYzEzYWYwYjdhYjI5MTkzNzY3NTI4YWJlNGY0YjUwMmIzMDUwYWY4ZmVmZTE1MWIyOWIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImZhYzc4YmI4ZjYxOTFlNmFiYzNhNGJhMGQyNDA1MzEwZDU0OWU3YzhkNGQxN2ZjZDgxODA4ZTE2ZmE4YWFhZjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjUxNTFiYmQzYWJmZGZlNDY0OGJhNTZhZDYyMDg0ZDUyNjI5ODE0NzliMzU4ZmE3MTUzNjdkYTU1MzlhYjY0MDAifQ"
         }
       ]
     },
@@ -171,22 +171,40 @@
       "statement": "Stress8 rides the explicit dispatch branch at Processor.cpp:1977 (prepare arm :907) per the dispatch law; its process arm additionally stores the negated gain-reduction amount (0..60, GR is -60..0 dB with 0 idle) on the block's stress8GrMeterDb atomic (ChainBlock.h:741) so the UI store's 0-dB clip latch never fires on it.",
       "evidence": [
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L744-L744",
+          "resource": "repo://plugin/include/ChainBlock.h#L747-L747",
           "version": "repo-lines-v1:sha256:872ef0d2160e422d50775b841e3f59b865a0c7aa101079138f337f54bec7b2ec:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyZWYwZDIxNjBlNDIyZDUwNzc1Yjg0MWUzZjU5Yjg2NWEwYzdhYTEwMTA3OTEzOGYzMzdmNTRiZWM3YjJlYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyZWYwZDIxNjBlNDIyZDUwNzc1Yjg0MWUzZjU5Yjg2NWEwYzdhYTEwMTA3OTEzOGYzMzdmNTRiZWM3YjJlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTE5NDA2MzljNzgxMDliYjdlZjg4ODE0NWI5MjE3OTRhODdlMzlkMGZjYWJmYmJmY2Q3ODJkMGMzMDEzY2FhZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTMzNWI1MGRhNDc0YWVlYTE4YThiM2QxYzkwYmFhYWNkODdiNDc4ZTBiZjRkNjQ2Yjg0YjhlMmM0OGZkZTBmMCJ9"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L1982-L1990",
+          "resource": "repo://plugin/src/Processor.cpp#L1988-L1996",
           "version": "repo-lines-v1:sha256:9a80e90a35170150a3161fdaabea77870dc636167880ab3edb558399550f168b:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODk4OTE3ZTUzN2ExODNhMTAwNGM4MzQ3NGYwZTU2OTJmMjAxMWE0NTA0YTAzYzIxZDUzNDI5ZWU3MGFiM2VlNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWI2MmY2MGQ4NTkwYTU3OWNmNDZmOGQ2NzM3OGM0YzU3MmI5NjJjZWNjZGI5MGM3YTVmN2I0MmI5NjA3ODJhNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNGMxODM1YzI3ZmUzZjc0NTg2N2ZiMTZkNTIyODQzZmFmMTQ3YzNlNDY5MjNiZmJmYWRjMDEyZmE1ZjRjMThjOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDExNTAxNGFhOWYwZjIwYzJmNGJmNWRjYWNlNjdiNGFjNDRiYTQ0NDBlNWNiOGEzMzBjMzk1MTllNjBjZmZhMCJ9"
         },
         {
-          "resource": "repo://plugin/src/Processor.cpp#L911-L911",
+          "resource": "repo://plugin/src/Processor.cpp#L916-L916",
           "version": "repo-lines-v1:sha256:c5fa7ab77b6b96a6115cab0ca27549ea47c61df4cae3e9657ecb842f312d350c:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzVmYTdhYjc3YjZiOTZhNjExNWNhYjBjYTI3NTQ5ZWE0N2M2MWRmNGNhZTNlOTY1N2VjYjg0MmYzMTJkMzUwYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzVmYTdhYjc3YjZiOTZhNjExNWNhYjBjYTI3NTQ5ZWE0N2M2MWRmNGNhZTNlOTY1N2VjYjg0MmYzMTJkMzUwYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2JlZWI1NTVkYzMzZTRjNjBiMTMxMTY2N2QxZWZlMmFmZDc4ZDU5ZTE3ZGI2MDhiZjY5ODgzODkxZTM3MmYyYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTlhZTFjMjBiYzg5NzkyMWMxZTdkOTNkNWMyNWY0ZGZlMmFhMDFmMDdiMTNmNTZkOGY3YmMyOWU5NGE0ZTM5MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_1018f0dce30348d5b09f8ea40113fb51",
+      "statement": "EpTape rides an explicit dispatch branch (Processor.cpp:2012, prepare/latency arm :541 — latency always 0, every stage causal) and its block-level Mix owns the dry path with the same post-splice re-arm as other delays (ProcessorChain.cpp:574); its defaults MUST match ChainBlock.h + EpTapeDSP.h per the house quiet/unity rule (ProcessorChain.cpp:2151).",
+      "evidence": [
+        {
+          "resource": "repo://plugin/src/Processor.cpp#L2012-L2012",
+          "version": "repo-lines-v1:sha256:91fde5f7b40a6239a229892c142f18fa86641ea8a843026fb47d9a51e34a7b4f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFmZGU1ZjdiNDBhNjIzOWEyMjk4OTJjMTQyZjE4ZmE4NjY0MWVhOGE4NDMwMjZmYjQ3ZDlhNTFlMzRhN2I0ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTFmZGU1ZjdiNDBhNjIzOWEyMjk4OTJjMTQyZjE4ZmE4NjY0MWVhOGE4NDMwMjZmYjQ3ZDlhNTFlMzRhN2I0ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNTBjZjdlNWM4ZjNhNmUyNWUyMWEyZmQ1MmIyMTRmYTA0ODQzNzdjZGNlMjJkOTlhZDc3OWQxYzRkMWFiZGIwOCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmY2YzViMjhhOGE3M2M4MDM3ZWY1Y2U4MDkyZGUzMDZjNWRkNThhODcyMTU0YzllOWZjYmJjOTViNTcyMDA0ZSJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L2151-L2152",
+          "version": "repo-lines-v1:sha256:50b1b2ab5bb31319c2083916acb0d762f61af6287411a5adf8bd29ffe7336722:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIzMTJmNWY1NjM0ZjAxNWM3MzJkMjg1MDUwNDcwMGUyYTc5YmMxZjcyM2Y5ZGJmNTNmZGMwNTk1MTVjZDkyYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZGY3NzcxMTEwNmI1ODdiYWRiZTQzM2NmYTBiYzUzOWYzNTJhZjcwZDc4YTljMzg5NTcxYmQ0NzlhYWI0ZmUwZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWU0OWM4NjA0MWVjZmRmOWVjMTU1ZTU1YjFhN2JiNWNhMjM5NjQ5OGIyMjljMmM0MDUyYzVjMTBkNDkzMTkyMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZmQ4NTRiZDhmMTQ4NDI0YTA3NGMxZjdlYmU1ZTZhMmViYThiYTY5MjMzZGFmYTIyM2E0NjZhNWFmN2Q4NDBiZiJ9"
+        },
+        {
+          "resource": "repo://plugin/src/ProcessorChain.cpp#L568-L575",
+          "version": "repo-lines-v1:sha256:65e5f4653b16f440b9d6a9b67ea5373aaa744daca7e73b6869d276a6afe45e47:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiY2NiY2Q5NTI4MjgxNTZjNWE3ODg2YWJjZWQ1ODc5YzMyZTNhZDJjNDFkODgyYjA2NDFkMWIwMTNkNzE0YjdlNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjNlNjhmNjA0N2FjZmVkOTk0MDMwYmE5MmM4ZDZjN2EwOTZmM2Y1MGNhMmYwMDA5MDRiOTQzYmM0ZTlhMDY5YSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMjU5MWUxZWNhNzhhOGI5YzZkZDdlZjQzNWYzZDdjYmNmNDk0NjMwODg2OGQzMDU5MTgxYTUwMDZiYzYxMjRjNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTRmY2Q3N2IzMmJhYWUzMTU0NTgyNTZjNzBiMWY0Yzc2OWI1MGEwNGIzMzIxYTk0NjdjYjRkMWVhOGIxYWZlNyJ9"
         }
       ]
     }
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-20T17:29:24.114Z"
+    "at": "2026-12-21T01:36:00.016Z"
   }
 }

@@ -5,7 +5,7 @@ description: "Build, run, test, and ship entry points for TONE 3000 — with thi
 tags: [quickstart, build, test, ship, routing]
 verified:
   - by: openwiki/0.9.0
-    at: 2026-12-20T17:29:24.114Z
+    at: 2026-12-21T01:36:00.016Z
 sources:
   - id: openwiki-source-5f5b95b3d6a215fa02ceb945
     resource: repo://.env.example
@@ -19,7 +19,7 @@ sources:
     resource: repo://script/test-dsp.sh
   - id: openwiki-source-2e86156505dd09c0183e033d
     resource: repo://script/win-standalone.sh
-generated: { by: "pi", at: "2026-12-20T17:29:24.114Z" }
+generated: { by: "pi", at: "2026-12-21T01:36:00.016Z" }
 ---
 
 # Quickstart
@@ -30,10 +30,11 @@ Build, run, test, and ship entry points — with this machine's constraints.
 
 TONE 3000 is a **JUCE-based guitar/bass plugin** (VST3 / AU / CLAP / LV2 /
 Standalone) that loads **Neural Amp Modeler (NAM) captures** and **IRs**
-alongside a built-in effects suite (**35 EffectKinds**,
-`plugin/include/ChainBlock.h:64` — AmpSpring appended 2026-12-20, after
-Stress8 2026-12-18, which followed C1Chorus the day before; earlier growth:
-34 with Stress8, 33 with C1Chorus, 32 with
+alongside a built-in effects suite (**36 EffectKinds**,
+`plugin/include/ChainBlock.h:65` — EpTape appended 2026-12-20, after
+AmpSpring the same day, which followed Stress8 2026-12-18, which followed
+C1Chorus the day before; earlier growth:
+35 with AmpSpring, 34 with Stress8, 33 with C1Chorus, 32 with
 AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos,
 and EchoBoost) with a native
 JUCE UI. Attributions for
@@ -96,7 +97,13 @@ start at stress-8** (the dual-axis dynamics compressor — six oversampled
 color modes × five dynamics laws, eight detector shapes under one Detector
 detent knob, tunable HPF + 3-band post EQ, unity-at-defaults drive law, 7-row
 factory preset set; its kind-registry entry lives on effects-map, the GR
-meter / latency wiring on the stress-8 page's metering section). **Preset-selector questions** — including the
+meter / latency wiring on the stress-8 page's metering section). **EP Tape
+questions start at ep-tape** (the stereo tape echo — two-transport
+MAIN/AUX tape-delay engine: tape preamp Early/Late, fractional multi-head
+delay line 1/1.9/2.75 with phase-offset ensemble, varispeed wobble,
+sound-on-sound loop, ducking, hum/noise bed, AGE wear; three modes Echo /
+Off / SoundOnSound; distinct from the older TapeEcho block — its
+kind-registry entry lives on effects-map). **Preset-selector questions** — including the
   2026-12-15 Default-row law (every selector kind's first "Default" row ==
   exact fresh-insert NSDMI), the Factory/Standard/Fresh renames, the
   rackDelay/studioreverb reachability repairs, and the rackReverb vint

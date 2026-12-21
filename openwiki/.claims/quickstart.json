@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "pageVersion": "sha256:c15908da0f9782a59004a40bb1a9e1bb32eb813603902245e6fb302838d56d33",
+  "pageVersion": "sha256:8004390defa74cf8cd3264e716ccf6b2384d65cef3b9125db545629790d8d7ab",
   "claims": [
     {
       "id": "claim_3d2a7d4963474704966dbe9c53b815a3",
-      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 35 EffectKinds (ChainBlock.h:64 — the enum ends …AutoWah, C1Chorus, Stress8, AmpSpring; AmpSpring appended 2026-12-20 after Stress8 2026-12-18; earlier growth: 34 with Stress8, 33 with C1Chorus, 32 with AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost).",
+      "statement": "Identity: TONE 3000 is a JUCE-based guitar/bass plugin (VST3/AU/CLAP/LV2/Standalone — README.md:3) that loads Neural Amp Modeler (NAM) captures and IRs alongside a built-in effects suite of 36 EffectKinds (ChainBlock.h:65 — the enum ends …Stress8, AmpSpring, EpTape; EpTape appended 2026-12-20 after AmpSpring the same day; earlier growth: 35 with AmpSpring, 34 with Stress8, 33 with C1Chorus, 32 with AutoWah, 31 with Phaser, 28 with AmpTremolo, 25 with Imperator, Timotheos, and EchoBoost).",
       "evidence": [
         {
           "resource": "repo://README.md#L3-L3",
           "version": "repo-lines-v1:sha256:8727fbd6d44e318eaec1b5010ebcbd7b12a03edc9edff912da24617769f0fdbb:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiODcyN2ZiZDZkNDRlMzE4ZWFlYzFiNTAxMGViY2JkN2IxMmEwM2VkYzllZGZmOTEyZGEyNDYxNzc2OWYwZmRiYiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZjQyYTMyMWM3YWUzYzRhMjBmODExOTVjMWE1NzQ2ZTNmOTRkNjkzMGQ0MjdmZTQxNzBjMGUzZmRkM2E3ZmU5MyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDlhMzgwMDhiYjk1MThkNTYwYTY2MzA5OWRkMjI1OGU3YzNjNTJhOGU5MTI1YzE3MGM0MDMwZWZjNjVlYmQyZCJ9"
         },
         {
-          "resource": "repo://plugin/include/ChainBlock.h#L64-L64",
-          "version": "repo-lines-v1:sha256:ac5e8bfc850a8b76a7b3f2752c3c8fa93ff8f17ed6dc48b4d9b6b0fe954891f2:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYWM1ZThiZmM4NTBhOGI3NmE3YjNmMjc1MmMzYzhmYTkzZmY4ZjE3ZWQ2ZGM0OGI0ZDliNmIwZmU5NTQ4OTFmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
+          "resource": "repo://plugin/include/ChainBlock.h#L65-L65",
+          "version": "repo-lines-v1:sha256:2d799e57cb6b79ef2328590934c808bd1ad1b2ec2527cbcb5c6dbf473e9fac13:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQ3OTllNTdjYjZiNzllZjIzMjg1OTA5MzRjODA4YmQxYWQxYjJlYzI1MjdjYmNiNWM2ZGJmNDczZTlmYWMxMyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOGIwNjBmMTlmNWY3MzY1YTNkZjcxZDM4ZWY1ZTVmZGYyYTA5OTNlZjBkMzkyNzU4MjVkODc2NWE0ZTRiMzgyZiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWQ4OGYxZmM1ODk5NjkxMGFjYmE3MjM5OTkzYWVlNWEzZDE0NTc1OTgyMjBkZTUzNmZkZDM4YTVmMGIwODIxNSJ9"
         }
       ]
     },
@@ -51,6 +51,6 @@
   ],
   "verification": {
     "by": "openwiki/0.9.0",
-    "at": "2026-12-20T17:29:24.114Z"
+    "at": "2026-12-21T01:36:00.016Z"
   }
 }
