@@ -238,12 +238,12 @@ TEST(OverdriveTest, SonicProbeBaseline) {
   // The per-mode TONE STACK (the measured tone-control curve) now dominates the
   // crest for the tone-active modes: the HF-boosting pedals (808/9/SD-1) and the
   // LF-cut/HF-boost tilts (the steep drive, the big fuzz) get a higher crest, while the no-tone
-  // modes (MXR Distortion, Fuzz Face, Treble Boost) are unchanged.
+  // modes (distortion, fuzz, treble-boost styles) are unchanged.
   const double crest[Overdrive::kNumModes] = {
       1.1325,  // Screamer 808 (tone stack: high shelf 800 Hz)
       1.1036,  // Screamer 9 (tone stack: high shelf 800 Hz)
       1.4175,  // Nashville Drive (ODR-1 core drive + SPECTRUM treble-boost)
-      1.1496,  // Overseer BD (Boss Blues Driver style: soft clip, smooth)
+      1.1496,  // Overseer BD (blues-driver style: soft clip, smooth)
       1.1231,  // Overseer DS (tone stack: high shelf 2500 Hz)
       1.8253,  // Rodent (resonant LP driven by TONE: 500 Hz dark -> 5 kHz bright)
       1.0250,  // Mixer Distortion (no tone)

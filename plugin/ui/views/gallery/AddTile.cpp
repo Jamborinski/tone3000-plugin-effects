@@ -20,6 +20,7 @@ const char* addLeafLabel(const char* kind) {
   if (kind == "delay") return "Delay";
   if (kind == "studioDelay") return "Studio Delay";
   if (kind == "bbdDelay") return "BBD Delay";
+  if (kind == "eptape") return "EP Tape";
   if (kind == "reverb") return "Reverb";
   if (kind == "springReverb") return "Spring Reverb";
   if (kind == "ampspring") return "Vintage Spring";

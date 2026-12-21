@@ -33,7 +33,7 @@ namespace t3k::ui {
 // tile-title pin loops allEffectKinds() and holds that line.
 juce::String tileTitleForKind(const juce::String& effectKind);
 
-class EffectTile : public GalleryTile, public SecondaryPressTarget {
+class EffectTile : public GalleryTile, public SecondaryPressTarget, private juce::Timer {
  public:
   JUCE_DECLARE_WEAK_REFERENCEABLE(EffectTile)
  public:
@@ -96,6 +96,11 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // the single-column PREAMP menu (display order, per-entry helptext).
   void syncPreAmpBtn();
   void openPreAmpMenu();
+  // EP Tape only: the tape-head indicator's animation tick (30 Hz while a
+  // full EP Tape tile is visible). Advances tapePhase_ and repaints ONLY the
+  // tape-window band (the head marker slides with the DELAY face; the wobble
+  // amplitude tracks tape age + varispeed deviation from the factory speed).
+  void timerCallback() override;
   // Delay: switch to mode m (combo / compact cycle) and land on
   // that mode's signature starting point (research/delay-modes.md).
   void enterDelayMode(int m);
@@ -201,6 +206,14 @@ class EffectTile : public GalleryTile, public SecondaryPressTarget {
   // (the header's second mode axis; Feed / FET / Program / Lift / AtMod).
   // Full tiles only; the node strip's mode menu carries the same axis.
   juce::TextButton dynPopup_;
+
+  // EP Tape only: the ERASE momentary (y=44 header band, full tiles; rides
+  // the fire-and-forget "epTapeErase" ACTION param -- no state, no undo --
+  // ProcessorChain's action arm zero-fills the tape rings) + the tape-head
+  // position indicator's animation phase (the 30 Hz timer below; started in
+  // the ctor for full EP Tape tiles only).
+  juce::TextButton epEraseBtn_;
+  double tapePhase_ = 0.0;
 
   // Compressor only: PUNCH parallel-blend toggle (sits right of the power button).
   juce::TextButton mbcToggle_;

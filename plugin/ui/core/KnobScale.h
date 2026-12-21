@@ -23,6 +23,9 @@
 // knob readouts (and the detent names) so the faces and the engine share ONE
 // spelling of every law.
 #include "AmpSpringRanges.h"
+// EpTapeRanges.h; same framework-free contract again, feeds the EP Tape knob
+// readouts so the faces and the engine share ONE spelling of every law.
+#include "EpTapeRanges.h"
 
 namespace t3k::ui {
 
@@ -411,6 +414,204 @@ inline const KnobScale& asModRateHz() {
 inline const KnobScale& asModDepthMs() {
   static const KnobScale s = ampspringTableScale(&ampspring::asModDepthMs, 0.0,
                                                  ampspring::kASModDepthMaxMs, "ms", 2);
+  return s;
+}
+
+// ---- EP Tape (the stereo tape echo) ---------------------------------------
+// The same identity-storage contract as Amp Spring: every continuous face is
+// stored as the normalised 0..1 face (the block param IS the face the engine
+// maps through EpTapeRanges.h), so each scale sets an explicit identity
+// storage pair -- knobToStored/knobFromStored must NOT fall back to the
+// display mapping. The display laws are the eptape:: table evaluators
+// themselves -- ONE spelling per concept -- and the kind/endpoint asserts
+// below pin the rows these scales assume (EpTapeRanges.h pins the table to
+// the engine; these pin the table to the readouts: a kind or endpoint flip
+// that slipped past the engine-side pins would silently mis-display here).
+static_assert(eptape::kEpDelay.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpDelay.lo == 10.0 && eptape::kEpDelay.hi == 1500.0,
+              "EP Tape delay law moved -- the Time scale reads it");
+static_assert(eptape::kEpSustain.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpSustain.lo == 0.0 && eptape::kEpSustain.hi == 10.0,
+              "EP Tape sustain law moved -- the Sust scale reads it");
+static_assert(eptape::kEpRecord.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpRecord.lo == 0.0 && eptape::kEpRecord.hi == 1.0,
+              "EP Tape record law moved -- the Rec scale reads it");
+static_assert(eptape::kEpVolume.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpVolume.lo == 0.0 && eptape::kEpVolume.hi == 1.0,
+              "EP Tape echo-volume law moved -- the Vol scale reads it");
+static_assert(eptape::kEpBass.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpBass.lo == -15.0 && eptape::kEpBass.hi == 15.0,
+              "EP Tape bass law moved -- the Bass scale reads it");
+static_assert(eptape::kEpTreble.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpTreble.lo == -15.0 && eptape::kEpTreble.hi == 15.0,
+              "EP Tape treble law moved -- the Treb scale reads it");
+static_assert(eptape::kEpVarispeed.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpVarispeed.lo == 3.0 && eptape::kEpVarispeed.hi == 15.0,
+              "EP Tape varispeed law moved -- the Speed scale reads it");
+static_assert(eptape::kEpNoise.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpNoise.lo == 0.0 && eptape::kEpNoise.hi == 100.0,
+              "EP Tape noise law moved -- the Noise scale reads it");
+static_assert(eptape::kEpDucking.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpDucking.lo == 0.0 && eptape::kEpDucking.hi == 100.0,
+              "EP Tape ducking law moved -- the Duck scale reads it");
+static_assert(eptape::kEpAge.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpAge.lo == 0.0 && eptape::kEpAge.hi == 100.0,
+              "EP Tape age law moved -- the Age scale reads it");
+static_assert(eptape::kEpIn.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpIn.lo == -48.0 && eptape::kEpIn.hi == 48.0,
+              "EP Tape In law moved (bipolar house convention) -- the In scale reads it");
+static_assert(eptape::kEpOut.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpOut.lo == -48.0 && eptape::kEpOut.hi == 48.0,
+              "EP Tape Out law moved (bipolar house convention) -- the Out Trim scale reads it");
+static_assert(eptape::kEpMix.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpMix.lo == 0.0 && eptape::kEpMix.hi == 100.0,
+              "EP Tape mix law moved -- the Int Mix scale reads it");
+static_assert(eptape::kEpMid.kind == eptape::EpMapKind::Linear
+                  && eptape::kEpMid.lo == -12.0 && eptape::kEpMid.hi == 12.0,
+              "EP Tape mid law moved -- the Mid scale reads it");
+static_assert(eptape::kEpWow.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpWow.lo == 0.0 && eptape::kEpWow.hi == 100.0,
+              "EP Tape wow law moved -- the Wow scale reads it");
+static_assert(eptape::kEpFlutter.kind == eptape::EpMapKind::Percent
+                  && eptape::kEpFlutter.lo == 0.0 && eptape::kEpFlutter.hi == 100.0,
+              "EP Tape flutter law moved -- the Flutter scale reads it");
+static_assert(eptape::kEpNumModes == 3 && eptape::kEpNumPreampTypes == 2,
+              "EP Tape mode axes moved -- the tile header + the strip's mode menu read them");
+
+// A face-stored scale whose display is one eptape:: table law: the block
+// param carries the 0..1 face (identity storage), the readout shows real
+// units via the table evaluator, and the inverse is the law's analytic
+// [lo..hi] inverse. The ampspringTableScale twin (same shape, same contract).
+inline KnobScale eptapeTableScale(double (*toUnit)(double), double lo, double hi,
+                                   juce::String unit, int decimals) {
+  KnobScale k = make(toUnit, [lo, hi](double d) {
+    return d <= lo ? 0.0 : (d - lo) / (hi - lo);
+  }, std::move(unit), decimals);
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  return k;
+}
+
+// A face-stored scale for the 0..1 laws that read as percentages (the record
+// level + the echo volume): the display multiplies the law by 100, the
+// inverse divides; storage stays the 0..1 face.
+inline KnobScale eptapePercentScale(double (*toUnit)(double)) {
+  KnobScale k = make([toUnit](double n) { return toUnit(n) * 100.0; },
+                     [](double d) { return d / 100.0; }, "%", 0);
+  k.toStored = [](double n) { return n; };
+  k.fromStored = [](double d) { return d; };
+  return k;
+}
+
+// Time: the echo delay, 10..1500 ms (the RackDelay time-span precedent; the
+// factory 270 ms sits at face 260/1490).
+inline const KnobScale& epDelayMs() {
+  static const KnobScale s = eptapeTableScale(&eptape::epDelayMs, 10.0, 1500.0, "ms", 0);
+  return s;
+}
+// Feedback: the tape-echo feedback control. STORES the 0..1 face (identity --
+// the engine law eptape::epSustain maps the face to 0..10 units, self-
+// oscillation near 5), DISPLAYS 0-100 % like the other effects' feedback
+// controls (the bbdDelayFeedback convention: the block param IS the face, the
+// readout is the percentage). The 2026-12 UI tweak wave renamed the knob
+// Sustain -> Feedback (display-only; the epTapeSustain param key and the
+// 0..10 engine law never move).
+inline const KnobScale& epSustain() {
+  static const KnobScale s = [] {
+    KnobScale c;
+    c.toDisplay = [](double n) { return n; };
+    c.fromDisplay = [](double d) { return d; };
+    c.toStored = [](double n) { return n; };
+    c.fromStored = [](double d) { return d; };
+    c.format = [](double n) { return juce::String(juce::roundToInt(n * 100.0)) + "%"; };
+    c.editText = [](double n) { return juce::String(juce::roundToInt(n * 100.0)); };
+    return c;
+  }();
+  return s;
+}
+// EP Tape mode DISPLAY name (the UI layer only -- the engine's epModeName and
+// the persisted mode ints are the save contract and never move): mode 1 renders
+// as "Preamp" (the display rename of the engine's "Off" slot). SoundOnSound is
+// hidden from the mode selectors (tile combo + strip menu), but a legacy project
+// saved in it still loads -- the mode line shows its stored name honestly.
+inline juce::String epTapeModeDisplayName(int m) {
+  if (m == 1) return juce::String("Preamp");
+  return juce::String(eptape::epModeName(m));
+}
+// Rec: the record level 0..100 % (100 % = unity record gain; the factory
+// -3 dB point sits at face 0.707).
+inline const KnobScale& epRecord() {
+  static const KnobScale s = eptapePercentScale(&eptape::epRecordLevel);
+  return s;
+}
+// Vol: the echo volume (the wet-return scalar), 0..100 %.
+inline const KnobScale& epEchoVolume() {
+  static const KnobScale s = eptapePercentScale(&eptape::epEchoVolume);
+  return s;
+}
+// Bass / Treb: the echo tone bank, -15..+15 dB shelves; the centre face IS
+// 0 dB (the factory-neutral position).
+inline const KnobScale& epBassDb() {
+  static const KnobScale s = eptapeTableScale(&eptape::epBassDb, -15.0, 15.0, "dB", 1);
+  return s;
+}
+inline const KnobScale& epTrebleDb() {
+  static const KnobScale s = eptapeTableScale(&eptape::epTrebleDb, -15.0, 15.0, "dB", 1);
+  return s;
+}
+// Mid: the tone bank's midrange peaking bell, -12..+12 dB; the centre face
+// IS 0 dB = flat/transparent (the 2026-12 8+8 wave added it between the
+// shelves).
+inline const KnobScale& epMidDb() {
+  static const KnobScale s = eptapeTableScale(&eptape::epMidDb, -12.0, 12.0, "dB", 1);
+  return s;
+}
+// Wow / Flutter: the two 0..100 % transport-depth faces (the WOW knob scales
+// the wear wobble law's depth; the FLUTTER knob drives the fast irregular
+// read-path shimmer -- 0 % = off).
+inline const KnobScale& epWow() {
+  static const KnobScale s = eptapeTableScale(&eptape::epWowPercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+inline const KnobScale& epFlutter() {
+  static const KnobScale s = eptapeTableScale(&eptape::epFlutterPercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+// Speed: the tape speed, 3..15 IPS (the factory 6.2 IPS sits at face
+// 0.2667; the read-rate offset is measured against the same reference).
+inline const KnobScale& epVarispeedIps() {
+  static const KnobScale s = eptapeTableScale(&eptape::epVarispeedIps, 3.0, 15.0, "ips", 1);
+  return s;
+}
+// Noise / Duck / Age: the three 0..100 % faces (the noise/hum bed, the
+// ducking depth, the tape age -- 100 % = freshly aligned, 0 % = worn).
+inline const KnobScale& epNoise() {
+  static const KnobScale s = eptapeTableScale(&eptape::epNoisePercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+inline const KnobScale& epDucking() {
+  static const KnobScale s = eptapeTableScale(&eptape::epDuckingPercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+inline const KnobScale& epAge() {
+  static const KnobScale s = eptapeTableScale(&eptape::epAgePercent, 0.0, 100.0, "%", 0);
+  return s;
+}
+// In / Out Trim: the engine's own trims, -48..+48 dB; the centre face IS
+// 0 dB. (The tile face carries the generic Out rail instead -- these two
+// ride the node strip; see EffectParams' eptape arm.)
+inline const KnobScale& epInDb() {
+  static const KnobScale s = eptapeTableScale(&eptape::epInDb, -48.0, 48.0, "dB", 1);
+  return s;
+}
+inline const KnobScale& epOutDb() {
+  static const KnobScale s = eptapeTableScale(&eptape::epOutDb, -48.0, 48.0, "dB", 1);
+  return s;
+}
+// Int Mix: the engine's internal wet/dry balance, 0..100 % (the block-level
+// Mix is separate surrounding machinery -- the two never replace each other).
+inline const KnobScale& epMix() {
+  static const KnobScale s = eptapeTableScale(&eptape::epMixPercent, 0.0, 100.0, "%", 0);
   return s;
 }
 // Preamp HPF: the bottom face is Off; any face above it reads the log

@@ -77,6 +77,7 @@ target_sources(DspTests PRIVATE
     src/amp_spring_rumble_probe.cpp
     src/rack_delay_tests.cpp
     src/tape_echo_tests.cpp
+    src/eptape_tests.cpp
     src/junechorus_tests.cpp
     src/vibrato_tests.cpp
     src/phaser_tests.cpp
@@ -215,6 +216,7 @@ target_sources(DspTests PRIVATE
     ../plugin/src/effects/c1chorus/C1Chorus.cpp
     ../plugin/src/effects/stress8/Stress8DSP.cpp
     ../plugin/src/effects/ampspring/AmpSpringDSP.cpp
+    ../plugin/src/effects/eptape/EpTapeDSP.cpp
     ../plugin/src/effects/rackdelay/RackDelay.cpp
     ../plugin/src/effects/rackdelay/WetDelayBuffer.cpp
     ../plugin/src/effects/springreverb/SpringReverb.cpp
@@ -301,6 +303,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/retroreverb/engine
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/c1chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/stress8
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/ampspring
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/eptape
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/rackdelay
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/chorus
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugin/include/effects/unimod

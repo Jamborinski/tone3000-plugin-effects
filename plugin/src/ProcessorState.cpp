@@ -541,6 +541,31 @@ blockState.setProperty("bbdChorusMode", block.bbdChorusMode, nullptr);
       // the bipolar -24..+24 In face, and every new save stamps the marker so
       // the remap runs exactly once.
       blockState.setProperty("ampSpringInLawV1", 1, nullptr);
+      // EpTape (EffectKind::EpTape) -- the 18-carrier positional pack
+      // (delay, sustain, record, volume, bass, treble, varispeed, noise,
+      // ducking, age, in, out, mix, mode, preamp type), all normalised 0..1
+      // faces except the two int choice axes. ORDER mirrors EpTapeDSP::Params.
+      blockState.setProperty("epTapeDelay", block.epTapeDelay, nullptr);
+      blockState.setProperty("epTapeSustain", block.epTapeSustain, nullptr);
+      blockState.setProperty("epTapeRecord", block.epTapeRecord, nullptr);
+      blockState.setProperty("epTapeVolume", block.epTapeVolume, nullptr);
+      blockState.setProperty("epTapeBass", block.epTapeBass, nullptr);
+      blockState.setProperty("epTapeTreble", block.epTapeTreble, nullptr);
+      blockState.setProperty("epTapeVarispeed", block.epTapeVarispeed, nullptr);
+      blockState.setProperty("epTapeNoise", block.epTapeNoise, nullptr);
+      blockState.setProperty("epTapeDucking", block.epTapeDucking, nullptr);
+      blockState.setProperty("epTapeAge", block.epTapeAge, nullptr);
+      blockState.setProperty("epTapeInGain", block.epTapeInGain, nullptr);
+      blockState.setProperty("epTapeOutGain", block.epTapeOutGain, nullptr);
+      blockState.setProperty("epTapeMix", block.epTapeMix, nullptr);
+      blockState.setProperty("epTapeMode", block.epTapeMode, nullptr);
+      blockState.setProperty("epTapePreampType", block.epTapePreampType, nullptr);
+      blockState.setProperty("epTapeMid", block.epTapeMid, nullptr);
+      blockState.setProperty("epTapeWow", block.epTapeWow, nullptr);
+      blockState.setProperty("epTapeFlutter", block.epTapeFlutter, nullptr);
+      blockState.setProperty("epTapeHead1", block.epTapeHead1, nullptr);
+      blockState.setProperty("epTapeHead2", block.epTapeHead2, nullptr);
+      blockState.setProperty("epTapeHead3", block.epTapeHead3, nullptr);
       // RackDelay (EffectKind::RackDelay) -- the continuous 10..1500 ms time (0..1)
       // plus feedback/drive/HP/Dark/bits.
       blockState.setProperty("rackDelayTime", block.rackDelayTime, nullptr);
@@ -1244,6 +1269,37 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // project's sound is unchanged (the factory sound IS the mod-off sound).
       block.ampSpringModRate = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringModRate", 0.0)));
       block.ampSpringModDepth = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("ampSpringModDepth", 0.0)));
+      // EpTape (EffectKind::EpTape): the 18-carrier pack; a save from before
+      // the kind existed carries no keys -> every carrier loads at the
+      // CURRENT factory default (house rule: match ChainBlock.h +
+      // EpTapeDSP.h -- the quiet/unity operating point).
+      block.epTapeDelay = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeDelay", eptape::kEpDelayDefaultFace)));
+      block.epTapeSustain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeSustain", eptape::kEpSustainDefaultFace)));
+      block.epTapeRecord = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeRecord", eptape::kEpRecordDefaultFace)));
+      block.epTapeVolume = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeVolume", eptape::kEpVolumeDefaultFace)));
+      block.epTapeBass = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeBass", eptape::kEpBassDefaultFace)));
+      block.epTapeTreble = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeTreble", eptape::kEpTrebleDefaultFace)));
+      block.epTapeVarispeed = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeVarispeed", eptape::kEpVarispeedDefaultFace)));
+      block.epTapeNoise = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeNoise", eptape::kEpNoiseDefaultFace)));
+      block.epTapeDucking = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeDucking", eptape::kEpDuckingDefaultFace)));
+      block.epTapeAge = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeAge", eptape::kEpAgeDefaultFace)));
+      block.epTapeInGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeInGain", eptape::kEpInDefaultFace)));
+      block.epTapeOutGain = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeOutGain", eptape::kEpOutDefaultFace)));
+      block.epTapeMix = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeMix", eptape::kEpMixDefaultFace)));
+      block.epTapeMode = juce::jlimit(0, EpTapeDSP::kNumModes - 1, static_cast<int>(blockState.getProperty("epTapeMode", eptape::kEpModeDefault)));
+      block.epTapePreampType = juce::jlimit(0, EpTapeDSP::kNumPreampTypes - 1, static_cast<int>(blockState.getProperty("epTapePreampType", eptape::kEpPreampTypeDefault)));
+      // Back-compat: pre-8+8 saves carry no mid/wow/flutter property -> all
+      // three load at the CURRENT factory faces (mid centre-flat, wow 100 %,
+      // flutter 25 %), so an old project loads at the documented factory state.
+      block.epTapeMid = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeMid", eptape::kEpMidDefaultFace)));
+      block.epTapeWow = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeWow", eptape::kEpWowDefaultFace)));
+      block.epTapeFlutter = juce::jlimit(0.0, 1.0, static_cast<double>(blockState.getProperty("epTapeFlutter", eptape::kEpFlutterDefaultFace)));
+      // Back-compat: pre-head saves carry no head keys -> the routing loads at
+      // the CURRENT factory law (H1 on, H2/H3 off -- the TapeEcho default), so
+      // an old project loads as the documented single-head factory state.
+      block.epTapeHead1 = static_cast<double>(blockState.getProperty("epTapeHead1", eptape::kEpHead1Default));
+      block.epTapeHead2 = static_cast<double>(blockState.getProperty("epTapeHead2", eptape::kEpHead2Default));
+      block.epTapeHead3 = static_cast<double>(blockState.getProperty("epTapeHead3", eptape::kEpHead3Default));
       // RackDelay (EffectKind::RackDelay): the continuous 10..1500 ms time
       // (0..1) plus feedback/drive/HP/Dark/bits. The load fallbacks carry the
       // CURRENT factory defaults (house rule: match ChainBlock.h + RackDelay.h;
@@ -1596,6 +1652,12 @@ void TONE3000Processor::applyBlockSettings(ChainBlock& block, const juce::ValueT
       // the engine clamps + re-derives every coefficient from the restored
       // faces.
       block.ampSpring.setParams(block.ampSpringParams());
+      // EpTape: no mode latch (the mode / preamp type are plain choice axes;
+      // the engine re-inits its transport kernels on a mode-transition edge
+      // inside setParams), so the plain setParams() is the whole restore --
+      // the engine clamps + re-derives every coefficient from the restored
+      // faces.
+      block.eptape.setParams(block.epTapeParams());
       // RackDelay: NON-LATCHING restore of the mode wave (the RackReverb
       // precedent above): setParamsFromState pre-syncs the mode latch edge so
       // the Smooth entry preset does NOT re-fire over a saved state (loading

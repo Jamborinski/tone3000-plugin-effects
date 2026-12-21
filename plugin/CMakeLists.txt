@@ -500,6 +500,9 @@ target_sources(${PROJECT_NAME}
         include/effects/ampspring/AmpSpringDSP.h
         include/effects/ampspring/AmpSpringRanges.h
         src/effects/ampspring/AmpSpringDSP.cpp
+        include/effects/eptape/EpTapeDSP.h
+        include/effects/eptape/EpTapeRanges.h
+        src/effects/eptape/EpTapeDSP.cpp
         include/effects/rackdelay/WetDelayBuffer.h
         src/effects/rackdelay/WetDelayBuffer.cpp
         include/effects/rackdelay/RackDelay.h
@@ -635,6 +638,7 @@ ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/junechorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/c1chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/stress8
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/ampspring
+        ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/eptape
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/rackdelay
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/chorus
         ${CMAKE_CURRENT_SOURCE_DIR}/include/effects/unimod

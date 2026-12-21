@@ -34,10 +34,10 @@
  *                tutorial, DSPRelated feedback-comb analysis, PASP
  *                time-varying delay, Tonalux comb notes (the host's
  *                .research/digital/; ticket 2 in research/delay-modes.md).
- *   1  Tape      idealized tape delay, Space-Echo character: organic
+ *   1  Tape      idealized tape delay, Cosmic-Echo character: organic
  *                wow/flutter on a fractional tap, multi-head even-interval
  *                reads, per-pass thinning + soft saturation (music-dsp 2002,
- *                hiSE faust thread, the space-echo service literature, an
+ *                hiSE faust thread, the cosmic-echo service literature, an
  *                open-source tape-delay reference).
  *   2  BBD       bucket-brigade: a LAW mode (unlike the amount modes, its
  *                cleanest setting is still coloured, not the Digital body).
@@ -60,7 +60,7 @@
  *                depth 0).
  *   4  Magnetic  warbly tape: the Tape head+core law (NAB E -> tanh core -> D,
  *                ~15 kHz ceiling) around a tap that WOVES -- the classic
- *                Echorec-style tape waver: the mode's UNIQUE real-Hz WOBBLE
+ *                magnetic-echo-style tape waver: the mode's UNIQUE real-Hz WOBBLE
  *                knob (0.5-30; slow = wow drift, fast = flutter) with the
  *                shared Mod knob as WOBBLE DEPTH. The tone is tape; the
  *                repeats ride. Provenance: Binson Echorec 6B1 (public
@@ -123,11 +123,11 @@ class Delay {
   static constexpr int kMinHeads = 1;
   static constexpr int kMaxHeads = 4;
   // Tape wow/flutter + softness (ticket 3; provenance: hiSE faust thread,
-  // the space-echo service literature, an open-source tape-delay reference,
-  // the music-dsp 2002 space-echo thread - the host's .research/tape/).
+  // the cosmic-echo service literature, an open-source tape-delay reference,
+  // the music-dsp 2002 cosmic-echo thread - the host's .research/tape/).
   static constexpr double kTapeWowHz = 1.2;   // flutter rate (organic wobble)
   static constexpr double kTapeWowMs = 1.5;   // flutter depth in ms
-  // Tape HEAD+CORE law (2026-10-06 physical stages; space-echo reference,
+  // Tape HEAD+CORE law (2026-10-06 physical stages; cosmic-echo reference,
   // clean-room; research/physical-stages-spec.md). The loop runs:
   // NAB emphasis E -> tanh core -> exact de-emphasis D = 1/E. The NAB pair
   // (zero 750 Hz, pole 3180 Hz, boost 3180/750 ~ +6.5 dB) makes the HIGH
@@ -138,7 +138,7 @@ class Delay {
   // bilinear 1st-order -> causal, zero sample delay.
   static constexpr double kTapeCoreGain = 1.25;  // noon head drive (gentle band)
   // Magnetic (4) capstan coupling: real tape speed waver moves the HF
-  // ceiling as well as the tap (Echorec warble). The ceiling alpha modulates
+  // ceiling as well as the tap (magnetic-echo warble). The ceiling alpha modulates
   // +/- this * depth (sigMod) with the SAME phase as the tap wobble, so
   // depth 0 stays bit-exact. Magnetic only (Tape keeps its intrinsic flutter).
   static constexpr float kMagToneCouple = 0.20f;
@@ -170,7 +170,7 @@ class Delay {
   static constexpr double kModWobbleHz = 5.0;   // classic vibrato rate (Digital/Mod)
   static constexpr double kModWobbleMs = 4.0;   // classic full-depth wobble ±ms
   // Phase 2 (2026-10-07; user confirmed the mechanism against the Memory
-  // Man / Echorec references BEFORE the build -- it is NOT a cumulative
+  // Man / magnetic-echo references BEFORE the build -- it is NOT a cumulative
   // per-pass transpose, it is the Doppler of the tap waver: pitch is a
   // function of delay time, so the waver IS the pitch float):
   //   Magnetic(4) + MemGuy(5): run the waver DEEPER so the siren is the
@@ -178,7 +178,7 @@ class Delay {
   //   4 ms reads as a hint). Rate is still each mode's own knob.
   //   Mod(3): a BRIGHTNESS waver -- the active repeats run a ceiling
   //   (kModCeilHz) that the waver LFO sways by +/- kModBrightCouple at
-  //   full depth (the tape-less line's Echorec-style swell; no pitch law).
+  //   full depth (the tape-less line's magnetic-echo-style swell; no pitch law).
   static constexpr double kDopplerWobbleMs = 10.0; // Magnetic/MemGuy full-depth waver ±ms
   static constexpr double kModCeilHz = 8000.0;     // Mod (3) active ceiling
   static constexpr float kModBrightCouple = 0.10f; // +/-10% alpha sway at full depth
@@ -199,7 +199,7 @@ class Delay {
     switch (juce::jlimit(0, kNumModes - 1, mode)) {
       case 1: return 2.0;    // Tape: gentle (the intrinsic wow already drifts)
       case 2: return 5.0;    // BBD: deep
-      case 4: return kDopplerWobbleMs;  // Magnetic: the Echorec warble (deep Doppler)
+      case 4: return kDopplerWobbleMs;  // Magnetic: the magnetic-echo warble (deep Doppler)
       case 5: return kDopplerWobbleMs;  // MemGuy: the Memory Man siren (deep Doppler)
       default: return kModWobbleMs;  // Digital / Mod: the classic law
     }
@@ -230,7 +230,7 @@ class Delay {
       the all-neutral scaffold (2026-10-06, "a good default, not 0-ish"):
       2026-10-06 physical-stages defaults (user-set): Digital **Ping 0**
       (neutral -- the clean body: the mode's character IS the routing
-      signature), Tape **Heads 1** (single head: the cleanest Space-Echo
+      signature), Tape **Heads 1** (single head: the cleanest Cosmic-Echo
       body), BBD a light vintage, Mod an audible wobble depth, MemGuy a
       MID-SWEEP chorus RATE (normalised 0.5 -> ~3.9 Hz on the real-Hz log
       face -- the stock chorus/vibrato landing). Magnetic (rate + tape tone)
@@ -404,7 +404,7 @@ class Delay {
   double modInc_ = 0.0;           // per-sample LFO phase advance = 2*pi*rate/sr
   double modPhase_ = 0.0;         // cross-block LFO phase (modulate with the audio)
   // Tape (1) + Magnetic (4) HEAD+CORE law (2026-10-06 physical stages;
-  // space-echo NAB emphasis E, the ~15 kHz ceiling on the shared lp line, the tanh core,
+  // cosmic-echo NAB emphasis E, the ~15 kHz ceiling on the shared lp line, the tanh core,
   // and the exact de-emphasis D = 1/E (two 1st-order sections -> two floats
   // each: x[n-1], y[n-1]). Causal, zero sample delay (bilinear 1st-order).
   // tape* b0/b1/a1 are computed in setParams; tapeCores_ is per-channel state

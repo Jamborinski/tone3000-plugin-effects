@@ -36,6 +36,7 @@
 #include "effects/c1chorus/C1Chorus.h"
 #include "effects/stress8/Stress8DSP.h"
 #include "effects/ampspring/AmpSpringDSP.h"
+#include "effects/eptape/EpTapeDSP.h"
 #include "effects/rackdelay/RackDelay.h"
 #include "effects/rackreverb/RackReverb.h"
 #include "Chorus.h"
@@ -61,7 +62,7 @@ enum class ChainBlockType { NAM, NAM_AMP, IR, INSERT, EFFECT };
 
 // Which built-in effect a ChainBlockType::EFFECT block runs (see Delay.h /
 // Chorus.h): one self-contained DSP module, no model to load or stream.
-enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring };
+enum class EffectKind { Delay, Chorus, Tremolo, Compressor, FetCompressor, Reverb, Convolution, Cabinet, Wave, Volume, StudioDelay, Overdrive, RetroReverb, SpringReverb, OceanReverb, BbdDelay, StudioReverb, StudioCompressor, TapeEcho, JuneChorus, BbdChorus, RackDelay, RackReverb, StudioChorus, UniMod, Imperator, Timotheos, EchoBoost, AmpTremolo, Vibrato, Phaser, AutoWah, C1Chorus, Stress8, AmpSpring, EpTape };
 inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::Chorus) return "chorus";
   if (kind == EffectKind::Tremolo) return "tremolo";
@@ -97,6 +98,7 @@ inline juce::String effectKindToString(EffectKind kind) {
   if (kind == EffectKind::C1Chorus) return "c1Chorus";
   if (kind == EffectKind::Stress8) return "stress8";
   if (kind == EffectKind::AmpSpring) return "ampspring";
+  if (kind == EffectKind::EpTape) return "eptape";
   return "delay";
 }
 inline EffectKind effectKindFromString(const juce::String& s) {
@@ -134,6 +136,7 @@ inline EffectKind effectKindFromString(const juce::String& s) {
   if (s == "c1Chorus") return EffectKind::C1Chorus;
   if (s == "stress8") return EffectKind::Stress8;
   if (s == "ampspring") return EffectKind::AmpSpring;
+  if (s == "eptape") return EffectKind::EpTape;
   return EffectKind::Delay;
 }
 
@@ -1627,6 +1630,58 @@ struct ChainBlock {
             ampSpringMid, ampSpringPresence, ampSpringVolume, ampSpringModel,
             ampSpringMixMode, ampSpringModRate, ampSpringModDepth};
   }
+  // EpTape (EffectKind::EpTape): the 'EP Tape' stereo tape echo (see
+  // effects/eptape/EpTapeDSP.h) -- a preamp drive stage feeding a
+  // variable-speed tape delay line with feedback/sustain, a sound-on-sound
+  // second loop, varispeed wobble, tape-age brightness loss, an echo-tone
+  // shelf pair and a hum/noise bed. All params normalised 0..1 faces; the
+  // engine's setParams() does the real-unit mapping (delay 10..1500 ms,
+  // sustain 0..10, record 0..1, echo volume 0..1, tone shelves +/-15 dB,
+  // varispeed 3..15 IPS, in/out +/-48 dB). Defaults are the quiet/unity
+  // operating point (270 ms, sustain 0, record -3 dB, 6.2 IPS). ORDER MUST
+  // MATCH EpTapeDSP::Params (positional).
+  // HOUSE RULE: these defaults MUST stay equal to the EpTapeDSP.h defaults.
+  double epTapeDelay = eptape::kEpDelayDefaultFace;         // 0..1 -> echo delay 10..1500 ms (270 ms factory)
+  double epTapeSustain = eptape::kEpSustainDefaultFace;     // 0..1 -> sustain 0..10 (self-oscillates near 5)
+  double epTapeRecord = eptape::kEpRecordDefaultFace;       // 0..1 -> record level 0..1 (0.707 = -3 dB)
+  double epTapeVolume = eptape::kEpVolumeDefaultFace;       // 0..1 -> echo volume 0..1
+  double epTapeBass = eptape::kEpBassDefaultFace;           // 0..1 -> echo tone bass -15..+15 dB (0.5 = 0 dB)
+  double epTapeTreble = eptape::kEpTrebleDefaultFace;       // 0..1 -> echo tone treble -15..+15 dB (0.5 = 0 dB)
+  double epTapeVarispeed = eptape::kEpVarispeedDefaultFace; // 0..1 -> varispeed 3..15 IPS (0.2667 = 6.2 factory)
+  double epTapeNoise = eptape::kEpNoiseDefaultFace;         // 0..1 -> noise/hum bed 0..100 % (60 Hz hum)
+  double epTapeDucking = eptape::kEpDuckingDefaultFace;     // 0..1 -> ducking depth 0..100 %
+  double epTapeAge = eptape::kEpAgeDefaultFace;             // 0..1 -> tape age 0..100 % (1.0 = clean tape)
+  double epTapeInGain = eptape::kEpInDefaultFace;           // 0..1 -> input trim -48..+48 dB (0.5 = 0 dB)
+  double epTapeOutGain = eptape::kEpOutDefaultFace;         // 0..1 -> output trim -48..+48 dB (0.5 = 0 dB)
+  double epTapeMix = eptape::kEpMixDefaultFace;             // 0..1 -> engine wet/dry mix 0..100 %
+  int epTapeMode = eptape::kEpModeDefault;                  // 0..EpTapeDSP::kNumModes-1 (Echo / Off / SoundOnSound)
+  int epTapePreampType = eptape::kEpPreampTypeDefault;      // 0..EpTapeDSP::kNumPreampTypes-1 (Early / Late)
+  double epTapeMid = eptape::kEpMidDefaultFace;             // 0..1 -> echo tone mid bell -12..+12 dB (0.5 = 0 dB flat)
+  double epTapeWow = eptape::kEpWowDefaultFace;             // 0..1 -> wow depth scale 0..100 % (1.0 = the full wear wobble law)
+  double epTapeFlutter = eptape::kEpFlutterDefaultFace;     // 0..1 -> read-path flutter depth 0..100 % (0.25 = subtle factory shimmer)
+  // The playback-head routing toggles (the TapeEcho head precedent; APPEND-only
+  // after flutter -- the save contract). Pure 0/1 routing: H1 = the base
+  // delay law, H2 = 1.9x, H3 = 2.75x (the eptape::kEpHeadMult law); the
+  // active heads' reads sum NORMALIZED by the active-head count (the
+  // head-count loop-gain law -- the shared feedback path stays calibrated
+  // at any head count). Defaults H1 on / H2+H3 off keep the pre-heads
+  // rendering bit-identical.
+  double epTapeHead1 = eptape::kEpHead1Default;       // 0/1: playback head 1 (1x the base time) into the sum
+  double epTapeHead2 = eptape::kEpHead2Default;       // 0/1: playback head 2 (1.9x the base time) into the sum
+  double epTapeHead3 = eptape::kEpHead3Default;       // 0/1: playback head 3 (2.75x the base time) into the sum
+  EpTapeDSP::Params epTapeParams() const {
+    // ORDER MUST MATCH EpTapeDSP::Params exactly (positional):
+    // {delay, sustain, record, volume, bass, treble, varispeed, noise,
+    //  ducking, age, inGain, outGain, mix, mode, preampType, mid, wow,
+    //  flutter, head1, head2, head3} (the head wave APPENDED the three
+    //  routing toggles after flutter -- the save contract is append-only).
+    return {epTapeDelay, epTapeSustain, epTapeRecord, epTapeVolume,
+            epTapeBass, epTapeTreble, epTapeVarispeed, epTapeNoise,
+            epTapeDucking, epTapeAge, epTapeInGain, epTapeOutGain,
+            epTapeMix, epTapeMode, epTapePreampType,
+            epTapeMid, epTapeWow, epTapeFlutter,
+            epTapeHead1, epTapeHead2, epTapeHead3};
+  }
   // RackDelay (EffectKind::RackDelay): the 80s studio rack delay (see
   // RackDelay.h). A continuous 10..1500 ms time plus feedback, drive, HP/Dark
   // tonal pair and 8/12/16-bit A/D depth. 100% wet send/parallel, no dry path.
@@ -2317,6 +2372,7 @@ struct ChainBlock {
   C1Chorus c1Chorus;
   Stress8DSP stress8;
   AmpSpringDSP ampSpring;
+  EpTapeDSP eptape;
   RackDelay rackDelay;
   RackReverb rackReverb;
   Chorus chorus;

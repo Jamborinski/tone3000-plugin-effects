@@ -25,6 +25,11 @@ namespace {
 // single header line.
 inline constexpr int kCompactKnobFace = 32;
 
+// EP Tape's ERASE momentary is HIDDEN (the 2026-12 UI tweak wave): the engine's
+// erase() + the epTapeErase action arm stay -- flip this to true (and restore
+// the tile header slot) to bring the button back.
+inline constexpr bool kEpTapeShowErase = false;
+
 // Studio ReVerb's space-mode names (0 = Tight, 1 = Normal, 2 = Lush).
 juce::String studioReverbSpaceName(double v) {
   const int s = juce::jlimit(0, 2, (int)std::round(v));
@@ -345,7 +350,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                              : (block.effectKind == "cabinet"
                              ? ((size <= gallery::kStereoTileSize) ? 3 : 6)
                              : (block.effectKind == "wave" ? 5
-                                : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : (block.effectKind == "ampspring" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : 3)))))))))))),
+                                : (block.effectKind == "volume" ? 1 : (block.effectKind == "stress8" ? ((size <= gallery::kStereoTileSize) ? 3 : 11) : (block.effectKind == "ampspring" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : (block.effectKind == "eptape" ? ((size <= gallery::kStereoTileSize) ? 3 : 14) : 3))))))))))))),
       compact_(size <= gallery::kStereoTileSize),
       // Echo Boost header strips: 10-px mono / 1-px pad so the [Tone][Style]
       // ([Link] when kEchoBoostShowLink) row fits the 224-px tile's y=44 band
@@ -468,7 +473,14 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   // stage (the renamed bipolar input gain; there is no separate block-level
   // input trim in the engine), so the In rail is suppressed; Out + Mix stay
   // (the Out is the block-level trim, distinct from the effect's Volume knob).
-  const bool noInRail = (block_.effectKind == "stress8" || block_.effectKind == "ampspring");
+  // EP Tape follows the same law: its In knob IS the record stage's input
+  // trim, so the block-level In would be a second input; Out + Mix stay (the
+  // Out is the block-level trim; the 2026-12 tweak wave removed the engine's
+  // own Out Trim + Int Mix knobs -- the engine pins its mix fully wet and the
+  // block Mix owns the blend).
+  const bool noInRail =
+      (block_.effectKind == "stress8" || block_.effectKind == "ampspring" ||
+       block_.effectKind == "eptape");
   if (!noTrioFace) {
     addAndMakeVisible(mix_);
     if (!noInRail) {
@@ -1331,6 +1343,73 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
     syncPreAmpBtn();
   }
 
+  if (block_.effectKind == "eptape" && !compact_) {
+    // EP Tape's header carries the TWO mode axes (the ERASE momentary is
+    // HIDDEN -- kEpTapeShowErase): the MODE combo (Echo / Preamp -- the
+    // stress8 COLOR combo pattern; the engine's SoundOnSound slot stays hidden
+    // from the UI and the persisted mode ints never move), the PREAMP popup
+    // (Early / Late -- the dynPopup_ precedent). Full tiles only, like the
+    // siblings (the compact face rides the node strip's mode menus).
+    for (int m = 0; m < EpTapeDSP::kNumModes; ++m) {
+      if (m == 2) continue;  // SoundOnSound: hidden from the UI selector (the engine slot stays)
+      modeCombo_.addItem(scales::epTapeModeDisplayName(m), m + 1);
+    }
+    // A legacy project saved in SoundOnSound has no matching combo item: the
+    // combo shows no selection (the engine keeps rendering the saved topology;
+    // the strip's mode line reports the stored mode honestly).
+    if (block_.epTapeMode < 2)
+      modeCombo_.setSelectedId(block_.epTapeMode + 1,
+                               juce::dontSendNotification);
+    modeCombo_.onChange = [this] {
+      const int m = modeCombo_.getSelectedId() - 1;
+      if (m >= 0) {
+        this->services().chain.setBlockParam(blockId(), "epTapeMode", (double)m);
+        this->block_.epTapeMode = m;
+      }
+    };
+    modeCombo_.setHelpText("EP Tape MODE axis (Echo / Preamp)");
+    addAndMakeVisible(modeCombo_);
+    modeCombo_.setVisible(true);
+    dynPopup_.setButtonText(juce::String(eptape::epPreampTypeName(
+        juce::jlimit(0, EpTapeDSP::kNumPreampTypes - 1, block_.epTapePreampType))));
+    dynPopup_.setClickingTogglesState(false);
+    dynPopup_.setHelpText("EP Tape PREAMP axis (Early / Late)");
+    dynPopup_.onClick = [this] {
+      juce::PopupMenu menu;
+      for (int d = 0; d < EpTapeDSP::kNumPreampTypes; ++d)
+        menu.addItem(d + 1, juce::String(eptape::epPreampTypeName(d)),
+                     true, block_.epTapePreampType == d);
+      menu.showMenuAsync(
+          juce::PopupMenu::Options().withTargetComponent(&dynPopup_),
+          [this](int result) {
+            if (result <= 0) return;
+            const int d = result - 1;
+            this->services().chain.setBlockParam(blockId(), "epTapePreampType", (double)d);
+            block_.epTapePreampType = d;
+            dynPopup_.setButtonText(juce::String(eptape::epPreampTypeName(d)));
+          });
+    };
+    addAndMakeVisible(dynPopup_);
+    dynPopup_.setVisible(true);
+    epEraseBtn_.setClickingTogglesState(false);
+    epEraseBtn_.setButtonText("Erase");
+    epEraseBtn_.setHelpText(help::text(help::Key::epTapeErase));
+    epEraseBtn_.onClick = [this] {
+      // Momentary ACTION (not a param): the value is ignored -- the arm
+      // zero-fills the tape rings + the sound-on-sound loop.
+      this->services().chain.setBlockParam(blockId(), "epTapeErase", 1.0);
+    };
+    // The ERASE button is HIDDEN (the 2026-12 UI tweak wave): the wiring +
+    // the engine's erase() arm stay -- kEpTapeShowErase restores it.
+    if constexpr (kEpTapeShowErase) {
+      addAndMakeVisible(epEraseBtn_);
+      epEraseBtn_.setVisible(true);
+    }
+    // The tape-head indicator animates while this full tile lives (the
+    // 30 Hz tick advances tapePhase_; timerCallback repaints the band).
+    startTimerHz(30);
+  }
+
   if (block_.effectKind == "studioreverb") {
     // 25-voice modelled studio reverb (see StudioReverb.h). The mode combo
     // drives studioReverbMode; the two rows of knobs (Decay/Pre/Size/
@@ -1774,6 +1853,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
   const bool isFetCompressor = block_.effectKind == "fetCompressor";
   const bool isStress8 = block_.effectKind == "stress8";
   const bool isAmpSpring = block_.effectKind == "ampspring";
+  const bool isEpTape = block_.effectKind == "eptape";
   const bool isBbdDelay = block_.effectKind == "bbdDelay";
   const bool isTapeEcho = block_.effectKind == "tapeEcho";
   const bool isStudioChorus = block_.effectKind == "studioChorus";
@@ -1805,6 +1885,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
            : isFetCompressor ? "FET Compressor"
            : isStress8 ? "Stress-8"
            : isAmpSpring ? "Vintage Spring"
+           : isEpTape ? "EP Tape"
            : isAmpTrem ? "Amp Tremolo"
            : isTrem ? "Tremolo" : (isComp ? "Compressor" : (isReverb ? "Reverb" : (isConv ? "Convolver" : (isWave ? "Wave" : (isVol ? "Volume" : "Chorus"))))));
   setHelpText(help::text(isDelay ? help::Key::effectDelay
@@ -1827,6 +1908,7 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
                   : isFetCompressor ? help::Key::effectFetCompressor
                   : isStress8 ? help::Key::effectStress8
                   : isAmpSpring ? help::Key::effectAmpSpring
+                  : isEpTape ? help::Key::effectEpTape
                   : (isTrem || isAmpTrem) ? help::Key::effectTremolo
                   : isComp ? help::Key::effectCompressor
                   : isReverb ? help::Key::effectReverb
@@ -1882,6 +1964,16 @@ void EffectTile::setBlock(const ChainItem& block) {
     dynPopup_.setButtonText(juce::String(ampspring::asMixModeName(
         juce::jlimit(0, AmpSpringDSP::kNumMixModes - 1, block_.ampSpringMixMode))));
     syncPreAmpBtn();
+  }
+  if (block_.effectKind == "eptape") {
+    // Resync BOTH header mode axes from the block (the node strip's mode
+    // menu can change them under the tile): the MODE combo + the PREAMP
+    // popup. The ERASE momentary carries no state to resync.
+    modeCombo_.setSelectedId(
+        juce::jlimit(0, EpTapeDSP::kNumModes - 1, block_.epTapeMode) + 1,
+        juce::dontSendNotification);
+    dynPopup_.setButtonText(juce::String(eptape::epPreampTypeName(
+        juce::jlimit(0, EpTapeDSP::kNumPreampTypes - 1, block_.epTapePreampType))));
   }
   if (block_.effectKind == "echoBoost") {
     // Resync the two cycle strips + the Link toggle from the block.
@@ -2969,6 +3061,7 @@ void EffectTile::resized() {
   const bool stress8Full = stress8 && !compact_;
   const bool ampSpring = (block_.effectKind == "ampspring");
   const bool ampSpringFull = ampSpring && !compact_;
+  const bool epTapeFull = (block_.effectKind == "eptape") && !compact_;
   const bool studioReverb = block_.effectKind == "studioreverb";
   const bool studioReverbFull = studioReverb && !compact_;
   const bool juneChorusFull = (block_.effectKind == "juneChorus") && !compact_;
@@ -3022,6 +3115,15 @@ void EffectTile::resized() {
     preAmpBtn_.setBounds(3, 44, 52, 26);
     modeCombo_.setBounds(W - 14 - 88, 44, 88, 26);
     dynPopup_.setBounds(W - 14 - 88 - 4 - 59, 44, 59, 26);
+  } else if (epTapeFull) {
+    // The ERASE momentary at x=3, the PREAMP popup to its right (52 px --
+    // the longest name is "Late"/"Early" at the house button metrics), the
+    // MODE combo right-anchored (96 px -- "SoundOnSound" is the longest of
+    // the three; the stress8 two-axis precedent). 3 + 44 + 4 + 52 = 103 <=
+    // W - 14 - 96 = 114: no overlap at the 224-px tile.
+    epEraseBtn_.setBounds(3, 44, 44, 26);
+    dynPopup_.setBounds(W - 14 - 96 - 4 - 52, 44, 52, 26);
+    modeCombo_.setBounds(W - 14 - 96, 44, 96, 26);
   } else if (studioReverb && !compact_) {
     // Single-column voice selector (25 voices, like the other effects) + the
     // Normal/Ambient space-size toggle sitting to its LEFT (beside the mode
@@ -3244,7 +3346,7 @@ void EffectTile::resized() {
   const bool convCompact = conv && compact_;
   const int cols = convFull ? 7
                             : (springReverbFull ? 8 : (oceanReverbFull ? 7 : (fetCompressorFull ? 7 : (cabFullTile ? 5
-                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : (stress8Full ? 7 : (ampSpringFull ? 8 : 3))))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law); Stress-8 is 7-col (the In trim + Gain drive + the generic Out rail joined the face; Out rides row 1 col 3); Amp Spring is 8-col (the control-rework 8x2 face: row 1 Mix/In/Out/Tens/Decay/Pre/Intens/Width, row 2 Duck/Vol/HPF/Mid/Pres/LPF/ModRate/ModDepth)
+                             : ((delayFull || compFull) ? 5 : (retroReverbFull ? 6 : (studioCompressorFull ? 6 : (studioReverbFull ? 6 : (tapeEchoFull ? 6 : (studioChorusFull ? 7 : (juneChorusFull ? 7 : (bbdChorusFull ? 7 : (uniModFull ? 6 : (reverbFull ? 6 : (springReverbCompact ? 4 : (studioDelayFull ? 7 : (bbdDelayFull ? 6 : (sdBbdCompact ? 4 : (driveFace ? 4 : (five ? 4 : (stress8Full ? 7 : (ampSpringFull ? 8 : (epTapeFull ? 8 : 3)))))))))))))))))))))));  // 2026-10-17 PLT face: 6-col even grid, rows use 6 (Mix on row 2, row 1 = 6 effect slots); June Chorus + BBD Chorus are 7-col (7x2); Studio Delay 7-col (studioChorus law), BBD Delay 6-col (tapeEcho law), their compact faces 4-col (five law); Stress-8 is 7-col (the In trim + Gain drive + the generic Out rail joined the face; Out rides row 1 col 3); Amp Spring is 8-col (the control-rework 8x2 face: row 1 Mix/In/Out/Tens/Decay/Pre/Intens/Width, row 2 Duck/Vol/HPF/Mid/Pres/LPF/ModRate/ModDepth)
   // Wave/Volume: trio-free faces (user m08349) — wave = Output|Shape on
   // row 1, volume = Volume alone; nothing on row 2. Early-out before the
   // per-kind row chains (convPlot is convFull-only, safe to skip).
@@ -3340,6 +3442,26 @@ void EffectTile::resized() {
     knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Pre
     knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Intens
     sigKnob_.setBounds(x, row1Y, colW, knobH);             // Width
+  } else if (epTapeFull) {
+    // 8-col EP Tape face (the 8x2 layout, the 2026-12 8+8 wave): row 1 =
+    // Mix | In | Out | Time | Fdbk | Rec | Vol | Wow -- the ps list binds
+    // slots in order (In, Time, Fdbk, Rec, Vol, Wow, Bass, Mid, Treb, Speed,
+    // Noise, Duck, Age, Flutter -> A, B, C, D, E, sig, mod, F, G, H, I, J,
+    // K, L). The generic Out rail (the block-level overall output trim) sits
+    // in col 3 right behind In (the stress8/ampspring trio order); the In
+    // rail stays suppressed (the engine's In knob IS the record stage's
+    // input stage); row 2 carries the tone/transport rest. The engine's Out
+    // Trim + Int Mix knobs were REMOVED in the 2026-12 tweak wave (the
+    // engine pins its mix fully wet -- the block Mix owns the blend; the
+    // state carriers stay pinned at their default faces).
+    mix_.setBounds(x, row1Y, colW, knobH); x += colW;      // Mix
+    knobA_.setBounds(x, row1Y, colW, knobH); x += colW;    // In (engine trim)
+    output_.setBounds(x, row1Y, colW, knobH); x += colW;   // Out (block rail)
+    knobB_.setBounds(x, row1Y, colW, knobH); x += colW;    // Time
+    knobC_.setBounds(x, row1Y, colW, knobH); x += colW;    // Fdbk
+    knobD_.setBounds(x, row1Y, colW, knobH); x += colW;    // Rec
+    knobE_.setBounds(x, row1Y, colW, knobH); x += colW;    // Vol
+    sigKnob_.setBounds(x, row1Y, colW, knobH);             // Wow
   } else if (studioReverbFull) {
     // 6-col studioreverb face: row 1 = Mix | Decay | Pre | Size | Diffuse |
     // LoCut (the core shape group on the top row; the rest of the 12 knobs
@@ -3519,13 +3641,17 @@ void EffectTile::resized() {
   // empty in Mod mode), Out (full delay)] / [Fb, (Mod in Mod mode else
   // unique), Out (compact delay)] / [p3, p4, Out] / [p2, Out].
   x = 4;
-  if (!convFull && !stress8 && !ampSpring) {
+  if (!convFull && !stress8 && !ampSpring && !epTapeFull) {
     // Dwell/In on row 2 (full reverb re-shown it after the Mix move); the
     // full conv tile parks Dwell on row 1, so row 2 starts at Width. The
     // Stress-8 face carries no In rail (its own Input trim + Gain drive
     // knobs); the generic Out rail still ends the row. Amp Spring likewise
     // carries no In rail (the Drive knob IS the input stage); its Out rides
-    // row 1 col 2 and row 2 ends on an empty slot.
+    // row 1 col 2 and row 2 ends on an empty slot. EP Tape's 8+8 face joins
+    // them (the 2026-12 wave): its In rail stays suppressed (the engine's In
+    // knob IS the record stage) and row 2 is FULL (8 knobs from col 0) --
+    // without this exclusion the hidden In slot would shift the row one
+    // column right and push Flutter off the face.
     input_.setBounds(x, row2Y, colW, knobH);
     x += colW;
   }
@@ -3587,6 +3713,19 @@ void EffectTile::resized() {
     knobJ_.setBounds(x, row2Y, colW, knobH); x += colW;     // LPF
     knobK_.setBounds(x, row2Y, colW, knobH); x += colW;     // ModRate
     knobL_.setBounds(x, row2Y, colW, knobH);                // ModDepth
+  } else if (epTapeFull) {
+    // 8-col EP Tape face row 2 (the 8x2 layout): Bass(mod) | Mid(F) |
+    // Treb(G) | Speed(H) | Noise(I) | Duck(J) | Age(K) | Flutter(L) -- the
+    // ps list binds slots in order; the row is full (the 14-param 8x2 face,
+    // the AmpSpring pattern).
+    modKnob_.setBounds(x, row2Y, colW, knobH); x += colW;   // Bass
+    knobF_.setBounds(x, row2Y, colW, knobH); x += colW;     // Mid
+    knobG_.setBounds(x, row2Y, colW, knobH); x += colW;     // Treb
+    knobH_.setBounds(x, row2Y, colW, knobH); x += colW;     // Speed
+    knobI_.setBounds(x, row2Y, colW, knobH); x += colW;     // Noise
+    knobJ_.setBounds(x, row2Y, colW, knobH); x += colW;     // Duck
+    knobK_.setBounds(x, row2Y, colW, knobH); x += colW;     // Age
+    knobL_.setBounds(x, row2Y, colW, knobH);                // Flutter
   } else if (studioReverbFull) {
     // 6-col studioreverb face row 2: In | HiCut | Tone | Width | ModRate | Out
     // (the ps list binds slots in order; In/Out bracket the row).
@@ -3737,8 +3876,8 @@ void EffectTile::resized() {
   } else {
     knobC_.setBounds(x, row2Y, colW, knobH); x += colW;
   }
-  if (!stress8Full && !ampSpringFull)
-    output_.setBounds(x, row2Y, colW, knobH);  // Stress-8 + Amp Spring full park Out on row 1 (stress8: col 3 behind In; ampspring: col 2 behind Mix)
+  if (!stress8Full && !ampSpringFull && !epTapeFull)
+    output_.setBounds(x, row2Y, colW, knobH);  // Stress-8 + Amp Spring + EP Tape full park Out on row 1 (stress8: col 3 behind In; ampspring: col 2 behind Mix; eptape: col 3 behind In)
   if (convFullTile) {
     convPlot_.setBounds(4, 50, W - 8, 40);
   }
@@ -3773,6 +3912,7 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "studioCompressor" ? "Studio Comp"
       : effectKind == "springReverb" ? "Spring Reverb"
       : effectKind == "ampspring" ? "Vintage Spring"
+      : effectKind == "eptape" ? "EP Tape"
       : effectKind == "oceanReverb" ? "Ocean Reverb"
       : effectKind == "fetCompressor" ? "FET Compressor"
       : effectKind == "cabinet" ? "Cabinet"
@@ -3791,6 +3931,18 @@ juce::String tileTitleForKind(const juce::String& effectKind) {
       : effectKind == "timotheos" ? "Timotheos"
       : effectKind == "stress8" ? "Stress-8"
       : "Chorus";
+}
+
+void EffectTile::timerCallback() {
+  // The EP Tape tape-head indicator's 30 Hz tick: advance the wobble phase
+  // and repaint ONLY the tape-window band (the head marker slides with the
+  // DELAY face; the wobble amplitude tracks tape age + varispeed deviation
+  // from the factory speed). The guard drops the timer the moment the tile
+  // stops being a full EP Tape face (the ctor starts it for that face only).
+  if (block_.effectKind != "eptape" || compact_ || !isVisible())
+    return;
+  tapePhase_ += 1.0 / 30.0;
+  repaint(juce::Rectangle<int>(2, 24, getWidth() - 4, 16));
 }
 
 void EffectTile::paint(juce::Graphics& g) {
@@ -3864,6 +4016,39 @@ void EffectTile::paint(juce::Graphics& g) {
   paint::text(g, title,
               juce::Rectangle<int>(titleX0, 4, W - titleX0 - (4 + chrome), chrome),
               font, theme::kMuted, juce::Justification::centred);
+
+  // EP Tape: the tape-transport window under the title -- the head marker
+  // slides along the tape path with the DELAY face (the base position) and
+  // wobbles with tape age + varispeed deviation from the factory speed (the
+  // 30 Hz timer drives tapePhase_). A visual transport readout, not engine
+  // telemetry: the engine's wow/flutter runs audio-side and is not metered.
+  // Full tiles only -- the compact face has no band for it.
+  if (block_.effectKind == "eptape" && !compact_) {
+    const float bx = 4.0f, by = 26.0f, bw = (float)W - 8.0f, bh = 11.0f;
+    g.setColour(theme::kSurface);
+    g.fillRoundedRectangle(juce::Rectangle<float>(bx, by, bw, bh), 2.0f);
+    g.setColour(theme::kWhite.withAlpha(0.16f));
+    g.drawRoundedRectangle(juce::Rectangle<float>(bx, by, bw, bh), 2.0f, 1.0f);
+    // The tape path: one horizontal line across the window.
+    const float midY = by + bh * 0.5f;
+    g.setColour(theme::kWhite.withAlpha(0.30f));
+    g.drawHorizontalLine(juce::roundToInt(midY), bx + 3.0f, bx + bw - 3.0f);
+    // The head: base position from the DELAY face + the wobble (worn tape
+    // wobbles more; speed deviation from the factory reference adds flutter).
+    const double delayFace = juce::jlimit(0.0, 1.0, block_.epTapeDelay);
+    const double ageFace = juce::jlimit(0.0, 1.0, block_.epTapeAge);
+    const double ips = eptape::epVarispeedIps(
+        juce::jlimit(0.0, 1.0, block_.epTapeVarispeed));
+    const double wobbleAmp = (1.0 - ageFace) * 1.1 +
+                             std::abs(ips - eptape::kEpVarispeedFactoryIps) / 12.0 * 0.7;
+    const float pad = 6.0f;
+    float hx = bx + pad + (float)delayFace * (bw - 2.0f * pad);
+    hx += (float)(wobbleAmp *
+                  std::sin(tapePhase_ * 2.0f * juce::MathConstants<float>::pi * 0.9f));
+    hx = juce::jlimit(bx + 3.0f, bx + bw - 3.0f, hx);
+    g.setColour(theme::kWhite.withAlpha(0.85f));
+    g.fillRect(juce::Rectangle<float>(hx - 1.0f, by + 1.5f, 2.0f, bh - 3.0f));
+  }
 }
 
 }  // namespace t3k::ui

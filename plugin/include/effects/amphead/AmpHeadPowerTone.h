@@ -30,7 +30,7 @@
  *
  * The exact corner / gain / Q numbers are per-circuit: real heads differ in
  * how their NFB presence behaves, so each tone-stack circuit maps to an
- * ARCHETYPE (NFB-aggressive, NFB-clean, Tweed/no-NFB, Vox, modern, baseline)
+ * ARCHETYPE (NFB-aggressive, NFB-clean, Tweed/no-NFB, chime, modern, baseline)
  * with its own curve. The audio path is zero-allocation: coefficients are
  * computed on the message thread (under chainMutex) and process() is a pure
  * TDF2 recurrence per stage per channel.

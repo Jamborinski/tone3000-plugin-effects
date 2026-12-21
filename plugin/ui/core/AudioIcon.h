@@ -98,6 +98,7 @@ inline const char* audioIconFor(EffectKind kind, int delayMode, int compMode, in
   if (kind == EffectKind::Stress8) return audio_icons::kStress8;  // the dedicated hardware-faceplate compressor art (2026-12 testing wave)
   if (kind == EffectKind::BbdDelay) return audio_icons::kBbd;  // the analog bucket-brigade delay stomp
   if (kind == EffectKind::TapeEcho) return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
+  if (kind == EffectKind::EpTape) return custom_icons::kFxEpTape;  // dedicated tape-echo faceplate art (same glyph on every surface, like springReverb/oceanReverb)
   if (kind == EffectKind::StudioChorus) return audio_icons::kCeChorus;  // the dedicated ce-chorus art
   if (kind == EffectKind::JuneChorus) return audio_icons::kJuneChorus;  // the two-voice crossing-waves art
   if (kind == EffectKind::C1Chorus) return audio_icons::kC1Chorus;  // the de-branded chorus-pedal panel art
@@ -194,6 +195,7 @@ inline const char* audioNodeIconFor(const ChainBlock& block) {
 inline const char* nodeKindGlyph(const char* kind) {
   if (kind == "delay") return custom_icons::kFxDelay;
   if (kind == "tapeEcho") return audio_icons::kSeDelayNode;
+  if (kind == "eptape") return custom_icons::kFxEpTape;  // dedicated tape-echo faceplate glyph
   if (kind == "studioChorus") return audio_icons::kCeChorusNode;  // the dedicated ce-chorus node art
   if (kind == "rackDelay") return audio_icons::kRackDelayNode;
   if (kind == "studioDelay") return audio_icons::kDelayNode;

@@ -1390,7 +1390,7 @@ struct DragScrollerTests : juce::UnitTest {
                                             "Dynamics", "Drive", "Amp"};
       const juce::String expectedLeaves[7][11] = {
           {"Wave", "Volume"},
-          {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet"},
+          {"Delay", "Studio Delay", "BBD Delay", "Cabinet", "Cabinet", "EP Tape"},
           {"Reverb", "Spring Reverb", "Vintage Spring", "Ocean Reverb", "Convolver",
            "Retro Reverb", "Rack Reverb", "Studio Reverb"},
           // The "Cabinet" entries in Delays/Modulation are the SHIPPED
@@ -1401,7 +1401,7 @@ struct DragScrollerTests : juce::UnitTest {
            "Studio Chorus", "Uni-Mod", "Vibrato", "Phaser", "Auto Wah"},
           {"Compressor", "FET Compressor", "Studio Compressor", "Stress-8"},
           {"Overdrive", "Imperator", "Timotheos", "Echo Boost"}, {"NAM Amp", "Cabinet"}};
-      const int expectedCount[7] = {2, 5, 8, 11, 4, 4, 2};  // Reverb 7->8 (ampspring); Dynamics 3->4 (stress8); Modulation 10->11 (c1Chorus)
+      const int expectedCount[7] = {2, 6, 8, 11, 4, 4, 2};  // Delays 5->6 (eptape); Reverb 7->8 (ampspring); Dynamics 3->4 (stress8); Modulation 10->11 (c1Chorus)
       int total = 0;
       for (int c = 0; c < 7; ++c) {
         const auto& cat = items[1 + c];
@@ -1425,7 +1425,7 @@ struct DragScrollerTests : juce::UnitTest {
         }
         total += expectedCount[c];
       }
-      expect(total == 36);  // OLD pin was 35 (pre-ampspring), 34 (pre-stress8)
+      expect(total == 37);  // OLD pin was 36 (pre-eptape), 35 (pre-ampspring), 34 (pre-stress8)
       for (int c = 0; c < 7; ++c)
         for (const auto& leaf : items[1 + c].submenu)
           if (leaf.onSelect) {
@@ -1435,11 +1435,11 @@ struct DragScrollerTests : juce::UnitTest {
           }
     }
 
-    beginTest("node-view add menu: the same 7 categories / 36 iconed leaves");
+    beginTest("node-view add menu: the same 7 categories / 37 iconed leaves");
     {
       // The node view's empty-slot menu builds from the SAME shared table as
-      // the gallery's AddTile menu: seven categories, 36 leaves (35 until
-      // ampspring landed -- OLD count was 35, 34 until stress8), each leaf a
+      // the gallery's AddTile menu: seven categories, 37 leaves (36 until
+      // eptape landed -- OLD count was 36, 35 until ampspring), each leaf a
       // bare kind label with the NODE artwork for its kind (nodeKindIcon),
       // no "+" icon. A regression to the flat 18-row list (or a missing kind
       // or icon) fails here.
@@ -1466,7 +1466,7 @@ struct DragScrollerTests : juce::UnitTest {
           total++;
         }
       }
-      expect(total == 36);  // OLD pin was 35 (pre-ampspring), 34 (pre-stress8)
+      expect(total == 37);  // OLD pin was 36 (pre-eptape), 35 (pre-ampspring), 34 (pre-stress8)
       // Every leaf's kind reaches the add callback exactly once (nothing
       // lost, nothing doubled across categories).
       for (const auto& cat : items)

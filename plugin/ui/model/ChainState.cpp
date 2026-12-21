@@ -501,6 +501,37 @@ ChainItem parseItem(const juce::var& v) {
     // both parse to 0 (the mod OFF), so an old project's sound is unchanged.
     item.ampSpringModRate = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringModRate", 0.0));
     item.ampSpringModDepth = juce::jlimit(0.0, 1.0, num(v["params"], "ampSpringModDepth", 0.0));
+    // EpTape (EffectKind::EpTape): the 18-carrier pack; a save from before
+    // the kind existed carries no keys -> every carrier parses at the
+    // CURRENT factory default (house rule: match ChainBlock.h +
+    // EpTapeDSP.h -- the quiet/unity operating point). Without these reads
+    // the knob display snaps back on every UiClock resync (the parse drops
+    // unread params; lessons.md 2026-11-24).
+    item.epTapeDelay = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeDelay", eptape::kEpDelayDefaultFace));
+    item.epTapeSustain = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeSustain", eptape::kEpSustainDefaultFace));
+    item.epTapeRecord = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeRecord", eptape::kEpRecordDefaultFace));
+    item.epTapeVolume = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeVolume", eptape::kEpVolumeDefaultFace));
+    item.epTapeBass = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeBass", eptape::kEpBassDefaultFace));
+    item.epTapeTreble = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeTreble", eptape::kEpTrebleDefaultFace));
+    item.epTapeVarispeed = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeVarispeed", eptape::kEpVarispeedDefaultFace));
+    item.epTapeNoise = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeNoise", eptape::kEpNoiseDefaultFace));
+    item.epTapeDucking = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeDucking", eptape::kEpDuckingDefaultFace));
+    item.epTapeAge = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeAge", eptape::kEpAgeDefaultFace));
+    item.epTapeInGain = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeInGain", eptape::kEpInDefaultFace));
+    item.epTapeOutGain = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeOutGain", eptape::kEpOutDefaultFace));
+    item.epTapeMix = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeMix", eptape::kEpMixDefaultFace));
+    item.epTapeMode = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(EpTapeDSP::kNumModes) - 1.0,
+        num(v["params"], "epTapeMode", eptape::kEpModeDefault)));
+    item.epTapePreampType = static_cast<int>(juce::jlimit(
+        0.0, static_cast<double>(EpTapeDSP::kNumPreampTypes) - 1.0,
+        num(v["params"], "epTapePreampType", eptape::kEpPreampTypeDefault)));
+    item.epTapeMid = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeMid", eptape::kEpMidDefaultFace));
+    item.epTapeWow = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeWow", eptape::kEpWowDefaultFace));
+    item.epTapeFlutter = juce::jlimit(0.0, 1.0, num(v["params"], "epTapeFlutter", eptape::kEpFlutterDefaultFace));
+    item.epTapeHead1 = num(v["params"], "epTapeHead1", eptape::kEpHead1Default);
+    item.epTapeHead2 = num(v["params"], "epTapeHead2", eptape::kEpHead2Default);
+    item.epTapeHead3 = num(v["params"], "epTapeHead3", eptape::kEpHead3Default);
     // Parse fallbacks carry the CURRENT factory defaults (2026-12 wave: Time
     // 1 270 ms, feedback 0.30, vint 1 + its latch set 24k/12-bit/80 Hz) --
     // house rule: every default site matches ChainBlock.h + RackDelay.h.

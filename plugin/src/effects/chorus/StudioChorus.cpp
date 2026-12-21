@@ -422,7 +422,7 @@ void StudioChorus::setParams(const Params& in) {
     rotHornInc_ = static_cast<float>(hornHz / sr);          // cycles/sample
     rotDrumInc_ = static_cast<float>(-hornHz * 0.35 / sr);  // counter-spin
     rotTremInc_ = static_cast<float>(hornHz * 0.5 / sr);    // horn AM
-    // Leslie rotor INERTIA: the phase accumulators run on rot*IncRun_, which
+    // Rotor INERTIA: the phase accumulators run on rot*IncRun_, which
     // one-poles toward the targets above with tau ~0.7 s (the spin-up/down
     // glide; phase-continuous by construction -- the phase always advances by
     // the CURRENT increment, so a rate step never teleports the read position).
@@ -970,10 +970,10 @@ void StudioChorus::processOrganic(const float* inL, const float* inR, float* out
 }
 
 //--------------------------------------------------------------------------
-// Mode 7: Rotary -- dual-band Leslie.
+// Mode 7: Rotary -- dual-band rotary speaker.
 //   LR2-style crossover (Tone shifts it 400..1600 Hz) splits the signal:
 //   HIGH "horn" ring gets a fast quadrature (0/90 deg) Doppler delay mod plus
-//   an AM tremolo that scales with the smoothed horn-band level (Leslie
+//   an AM tremolo that scales with the smoothed horn-band level (rotary
 //   directivity proxy, up to ~0.5 deep on a hot band) and a Color brightness
 //   tilt; LOW "drum" ring gets a slower COUNTER-rotating LFO (negative
 //   increment) plus tanh warmth (Color).

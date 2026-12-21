@@ -126,6 +126,10 @@ function(t3k_add_native_ui target)
         # readouts include AmpSpringRanges.h bare; ChainBlock.h pulls in
         # AmpSpringDSP.h -- the same dirs the plugin build adds).
         "${T3K_UI_DIR}/../include/effects/ampspring"
+        # EP Tape: the same bare-include contract (ChainBlock.h pulls in
+        # EpTapeDSP.h; ChainState.h reads EpTapeRanges.h -- the same dirs the
+        # plugin build adds).
+        "${T3K_UI_DIR}/../include/effects/eptape"
         "${T3K_UI_DIR}/../include/effects/rackdelay"
         "${T3K_UI_DIR}/../include/effects/rackreverb"
         "${T3K_UI_DIR}/../include/effects/retroreverb"

@@ -175,7 +175,7 @@ void Delay::setParams(const Params& p) {
     bbdLoss_ = 1.0f;
   }
   // Tape (1) + Magnetic (4) HEAD+CORE law (2026-10-06 physical stages,
-  // space-echo reference / clean-room): NAB emphasis E -> tanh core (g =
+  // cosmic-echo reference / clean-room): NAB emphasis E -> tanh core (g =
   // kTapeCoreGain) -> exact de-emphasis D = 1/E on the wet read, plus the
   // ~15 kHz tape-limited ceiling riding the damp slot. Bilinear 1-pole
   // shelves (causal, zero sample delay). NOTE the shelf numerics: b0~1,
@@ -375,7 +375,7 @@ void Delay::process(juce::AudioBuffer<float>& buffer) {
         // Tape (mode 1, Heads >= 2): the cluster of heads lives in the
         // [T/2, T] window at even spacing (slowest head at half time, so a
         // synced subdivision lands on its own beat; the even head spacing
-        // gives the even comb that is the Space-Echo character). Each head
+        // gives the even comb that is the Cosmic-Echo character). Each head
         // drifts on the shared wow/flutter phase with a per-head
         // decorrelation, so the cluster breathes instead of sitting on a
         // fixed grid. The heads alias the SAME echo train (an even comb -
@@ -420,7 +420,7 @@ void Delay::process(juce::AudioBuffer<float>& buffer) {
         // repeats run the kModCeilHz ceiling (the tape-less line's body),
         // and the waver LFO sways that ceiling by +/- kModBrightCouple at
         // full depth, L + / R - and in the SAME phase as the tap waver
-        // above -- the Echorec-style swell, with no pitch-law change.
+        // above -- the magnetic-echo-style swell, with no pitch-law change.
         // modOn_ is false at depth 0 -> alpha stays dampAlpha exactly and
         // the read path is bit-identical to the pre-Phase-2 build.
         const float side = (((lane_ + ch) >= 1) ? -1.0f : +1.0f);
@@ -433,7 +433,7 @@ void Delay::process(juce::AudioBuffer<float>& buffer) {
       if (tapeCoreOn_ && modOn_ && params_.mode == 4) {
         // Magnetic capstan coupling (2026-10-06): the tape speed waver moves
         // the HF ceiling as well as the tap -- the warble gets a brightness
-        // swell on top of the time waver (the Echorec "running loop" feel).
+        // swell on top of the time waver (the magnetic-echo "running loop" feel).
         // Same LFO phase as the tap wobble above, same L+/R- side, scaled by
         // depth (sigMod) -> at depth 0 the ceiling is exactly
         // tapeCeilAlpha_ again (bit-exact contract).

@@ -56,14 +56,14 @@
  *                incommensurate speeds) + a fixed-rate (~37 Hz corner) Color-
  *                scaled MICRO tape-flutter jitter walk. Sustained chords never
  *                reveal a cycle.
- *   7 Rotary   : dual-band Leslie. Phase-coherent (~6 dB/oct Butterworth
+ *   7 Rotary   : dual-band rotary speaker. Phase-coherent (~6 dB/oct Butterworth
  *                LP+HP, Tone = 400..1600 Hz crossover) split: HIGH "horn" band
  *                gets fast quadrature (0/90 deg) Doppler delay modulation +
  *                AM tremolo scaled with the smoothed horn-band level (up to
  *                ~0.5 on a hot band); LOW "drum" band gets a slower
  *                COUNTER-rotating LFO + tanh warmth. Rate scales both rotors
  *                through a ~0.7 s one-pole rotor INERTIA, so a Rate move
- *                glides (Leslie spin-up/down) instead of stepping.
+ *                glides (rotary spin-up/down) instead of stepping.
  *   8 Shimmer  : lush chorus tap (0.85) riding ABOVE the dual-speed ring-
  *                traversing pitch shifter mix (0.45: +12 octave, plus a
  *                Color-gated +7 fifth) feeding a DAMPED feedback loop (< 1,
@@ -265,7 +265,7 @@ class StudioChorus {
   float rotHornInc_ = 0.0f;    // horn LFO increment target (fast, quadrature L/R)
   float rotDrumInc_ = 0.0f;    // drum LFO increment target (NEGATIVE = counter-spin)
   float rotTremInc_ = 0.0f;    // horn AM tremolo increment target
-  // Leslie rotor INERTIA (improvement wave P5): the increments the phase
+  // Rotor INERTIA (improvement wave P5): the increments the phase
   // accumulators actually run on, one-pole ramped toward the targets above
   // with tau ~0.7 s -- the spin-up/down glide. Phase-continuous by
   // construction (the phase always advances by the CURRENT increment).

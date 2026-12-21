@@ -1586,7 +1586,7 @@ TEST(StudioChorusTest, StandardPresetRateAndExcursionLaw) {
 }
 
 TEST(StudioChorusTest, RotarySpeedGlidesNotSteps) {
-  // P5 pin (improvement wave): the Leslie signature is the spin-up/down
+  // P5 pin (improvement wave): the rotary signature is the spin-up/down
   // glide; pre-fix the Rate knob STEPPED both rotors instantly (the increment
   // went straight into the phase accumulator's law). Now the horn and drum
   // increments ramp with a one-pole inertia (tau ~0.7 s, phase-continuous).
@@ -1645,7 +1645,7 @@ TEST(StudioChorusTest, RotarySpeedGlidesNotSteps) {
 
 TEST(StudioChorusTest, RotaryHornAmScalesWithBandLevel) {
   // P5 pin (improvement wave): the horn AM tremolo was a FIXED 0.10-0.20
-  // depth regardless of level; the Leslie horn's directivity tremolo is much
+  // depth regardless of level; the rotary horn's directivity tremolo is much
   // deeper on a hot band. The depth now scales with the smoothed horn-band
   // level (up to ~0.5). Pin the LEVEL DIFFERENTIAL: the envelope modulation
   // depth at a hot input must exceed the depth at a quiet input by a clear

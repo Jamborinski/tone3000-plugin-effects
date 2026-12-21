@@ -771,6 +771,68 @@ const DefaultPin kDefaultPins[] = {
      [](const t3k::ui::ChainItem& it) { return it.ampSpringModRate; }},
     {EffectKind::AmpSpring, "ampspring", "ampSpringModDepth", 0.0,
      [](const t3k::ui::ChainItem& it) { return it.ampSpringModDepth; }},
+    // EP Tape: the fresh-insert defaults across every mirror (the AmpSpring
+    // pattern -- the ChainBlock row, the ProcessorState load fallback and the
+    // ChainState parse fallback). EP Tape is a DELAY-family kind, so the 2026-12
+    // mix law keeps it out of the fully-wet list and the block-level Mix 50%
+    // law rides EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent's KindPin
+    // list, NOT this pack -- these 15 rows pin the ENGINE carriers at the
+    // quiet/unity operating point (270 ms delay, no feedback, -3 dB record,
+    // full echo volume, tone centred, 6.2 IPS, silent bed, no ducking, clean
+    // tape, trims centred, half engine wet, Echo mode, Early preamp). The faces
+    // are the eptape:: constants: the NSDMI defaults and the pins are the SAME
+    // double, and the delay (260/1490) + varispeed faces are not clean decimals
+    // a literal could pin exactly.
+    {EffectKind::EpTape, "eptape", "epTapeDelay", eptape::kEpDelayDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeDelay; }},
+    {EffectKind::EpTape, "eptape", "epTapeSustain", eptape::kEpSustainDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeSustain; }},
+    {EffectKind::EpTape, "eptape", "epTapeRecord", eptape::kEpRecordDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeRecord; }},
+    {EffectKind::EpTape, "eptape", "epTapeVolume", eptape::kEpVolumeDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeVolume; }},
+    {EffectKind::EpTape, "eptape", "epTapeBass", eptape::kEpBassDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeBass; }},
+    {EffectKind::EpTape, "eptape", "epTapeTreble", eptape::kEpTrebleDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeTreble; }},
+    {EffectKind::EpTape, "eptape", "epTapeVarispeed", eptape::kEpVarispeedDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeVarispeed; }},
+    {EffectKind::EpTape, "eptape", "epTapeNoise", eptape::kEpNoiseDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeNoise; }},
+    {EffectKind::EpTape, "eptape", "epTapeDucking", eptape::kEpDuckingDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeDucking; }},
+    {EffectKind::EpTape, "eptape", "epTapeAge", eptape::kEpAgeDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeAge; }},
+    {EffectKind::EpTape, "eptape", "epTapeInGain", eptape::kEpInDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeInGain; }},
+    {EffectKind::EpTape, "eptape", "epTapeOutGain", eptape::kEpOutDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeOutGain; }},
+    {EffectKind::EpTape, "eptape", "epTapeMix", eptape::kEpMixDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeMix; }},
+    {EffectKind::EpTape, "eptape", "epTapeMid", eptape::kEpMidDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeMid; }},
+    {EffectKind::EpTape, "eptape", "epTapeWow", eptape::kEpWowDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeWow; }},
+    {EffectKind::EpTape, "eptape", "epTapeFlutter", eptape::kEpFlutterDefaultFace,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeFlutter; }},
+    {EffectKind::EpTape, "eptape", "epTapeMode",
+     static_cast<double>(eptape::kEpModeDefault),
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.epTapeMode);
+     }},
+    {EffectKind::EpTape, "eptape", "epTapePreampType",
+     static_cast<double>(eptape::kEpPreampTypeDefault),
+     [](const t3k::ui::ChainItem& it) {
+       return static_cast<double>(it.epTapePreampType);
+     }},
+    // The playback-head routing toggles (the TapeEcho head precedent): the
+    // factory law is H1 on, H2/H3 off -- the pre-heads single-head state.
+    {EffectKind::EpTape, "eptape", "epTapeHead1", eptape::kEpHead1Default,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeHead1; }},
+    {EffectKind::EpTape, "eptape", "epTapeHead2", eptape::kEpHead2Default,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeHead2; }},
+    {EffectKind::EpTape, "eptape", "epTapeHead3", eptape::kEpHead3Default,
+     [](const t3k::ui::ChainItem& it) { return it.epTapeHead3; }},
     // No "mix" pin here on purpose: the load/parse fallbacks are deliberately
     // kind-agnostic at 100% wet (see the comment in
     // EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent); the fresh-insert
@@ -862,12 +924,96 @@ TEST(ChainLoadParamRestoreTest, AuditedDefaultsAgreeAcrossEveryMirror) {
   }
 }
 
+// --- EP TAPE: the 8+8 wave's three new carriers ride save -> restore -------
+//
+// epTapeMid / epTapeWow / epTapeFlutter are APPENDED carriers (positional
+// save contract). This pins the non-default round trip: a saved chain with
+// the three faces at distinctive non-default values restores them bit-exact
+// with zero knob touches (the AuditedDefaultsAgreeAcrossEveryMirror test
+// above pins the DEFAULT-face side of the same carriers).
+TEST(ChainLoadParamRestoreTest, EpTapeMidWowFlutterCarriersRoundTrip) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::EpTape, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Distinctive non-default faces: mid cut hard, wow off, flutter maxed.
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeMid", 0.10));
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeWow", 0.00));
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeFlutter", 0.90));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+
+  struct Carrier {
+    const char* key;
+    double expected;
+  };
+  const Carrier carriers[] = {
+      {"epTapeMid", 0.10}, {"epTapeWow", 0.00}, {"epTapeFlutter", 0.90},
+  };
+  for (const auto& c : carriers) {
+    const juce::var v = rowParamValue(proc, "eptape", c.key);
+    ASSERT_TRUE(v.isInt() || v.isDouble())
+        << c.key << " missing from the restored row";
+    EXPECT_DOUBLE_EQ(static_cast<double>(v), c.expected)
+        << c.key << ": the appended carrier did not survive save -> restore";
+  }
+}
+
+// --- EP TAPE: the head-wave's three routing toggles ride save -> restore ----
+//
+// epTapeHead1/2/3 are APPENDED carriers (positional save contract). This
+// pins the non-default round trip: a saved chain with all three heads on
+// restores them bit-exact with zero knob touches (the
+// AuditedDefaultsAgreeAcrossEveryMirror test above pins the DEFAULT-face
+// side: H1 on, H2/H3 off).
+TEST(ChainLoadParamRestoreTest, EpTapeHeadCarriersRoundTrip) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::EpTape, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Distinctive non-default routing: H1 off, H2 + H3 on.
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeHead1", 0.0));
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeHead2", 1.0));
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeHead3", 1.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+
+  struct Carrier {
+    const char* key;
+    double expected;
+  };
+  const Carrier carriers[] = {
+      {"epTapeHead1", 0.0}, {"epTapeHead2", 1.0}, {"epTapeHead3", 1.0},
+  };
+  for (const auto& c : carriers) {
+    const juce::var v = rowParamValue(proc, "eptape", c.key);
+    ASSERT_TRUE(v.isInt() || v.isDouble())
+        << c.key << " missing from the restored row";
+    EXPECT_DOUBLE_EQ(static_cast<double>(v), c.expected)
+        << c.key << ": the appended head carrier did not survive save -> restore";
+  }
+}
+
 TEST(ChainLoadParamRestoreTest, EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent) {
   // The user's 2026-12-17 mix law: EVERY delay and reverb kind defaults its
   // block Mix to 50% on fresh insert. The seed lives in one place -- the
   // fully-wet kinds ternary in ProcessorChain.cpp addEffectBlock -- and this
   // test is the fresh-insert side of the law: it pins the serialized row
-  // (mirror 1 of the audited-defaults structure above) for all twelve kinds,
+  // (mirror 1 of the audited-defaults structure above) for all fourteen kinds,
   // so re-adding any of them to the fully-wet list fails here.
   // The kind-agnostic load/parse fallbacks (ProcessorState getProperty("mix",
   // 1.0f), ChainState parse BlockParams::mix = 1) are NOT checked here: they
@@ -886,6 +1032,7 @@ TEST(ChainLoadParamRestoreTest, EveryDelayAndReverbKindSeedsFreshMixAtFiftyPerce
       {EffectKind::BbdDelay, "bbdDelay"},
       {EffectKind::TapeEcho, "tapeEcho"},
       {EffectKind::RackDelay, "rackDelay"},
+      {EffectKind::EpTape, "eptape"},
       // Reverbs.
       {EffectKind::Reverb, "reverb"},
       {EffectKind::Convolution, "convolution"},

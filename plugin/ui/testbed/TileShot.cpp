@@ -167,6 +167,9 @@ std::vector<Shot> shots() {
       {"ampSpring", gallery::kTileSize,
        "Vintage Spring defaults (two-row face; header carries the PREAMP voice button + tank-model + mix-mode selects)",
        [] { return effectItem("ampspring"); }, noKernel, false},
+      {"eptape", gallery::kTileSize,
+       "EP Tape defaults (8x2 face; header carries the PREAMP popup + MODE combo -- the ERASE momentary is hidden per the 2026-12 tweak wave; the tape-head window under the title animates with the delay face -- the wobble is time-based, so goldens carry its phase)",
+       [] { return effectItem("eptape"); }, noKernel, false},
       // Round-9 roster verification: the tank-model selector showing each new
       // variant name. The default tile carries Surf (slot 7 -- the factory
       // default since the Surf wave); the first three select the round-9

@@ -328,6 +328,29 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::AmpSpring, "ampspring", "AmpSpring", true, "ampSpringModel", 8, 1,
        kRenderLen, 0.5, false, false, false, false, "ampSpringPreampType", true,
        nullptr, "ampSpringMixMode", 3, {{"ampSpringDucking", 0.8}}, 5},
+      // EP Tape: the stereo tape echo. The mode axis epTapeMode (0..2: Echo /
+      // Off / SoundOnSound) is the kind's mode axis -- a menu param outside
+      // paramsFor -- so it rides the synthesized intModeAxis (all 3 modes
+      // pairwise-audible per eptape_tests.cpp's ModesProduceDistinctOutputs).
+      // The factory detent is Echo (mode 0, the NON-bypass full engine), and
+      // the harness's knob passes render the FACTORY mode (modeOverride is
+      // empty at every kind -- the c1ChorusVibDepth companion law), so every
+      // paramsFor knob is live at the detent and NO companion/exempt row is
+      // needed (the Off/SOS modes' inert echo knobs are a mode property, pinned
+      // by eptape_tests.cpp, not a sweep liveness gap). The PREAMP axis
+      // epTapePreampType (0..1: Early / Late) is a selector outside paramsFor
+      // (the AmpSpring ampSpringPreampType precedent), so it rides toggleParam
+      // -- swept {0,1} (toggleCount=2) with the cluster + pairwise-audibility
+      // law. 1 s render: the 270 ms factory delay + its feedback repeats land
+      // in-window (the TapeEcho/RackDelay law).
+      // The WOW knob scales the WEAR wobble law's depth, and the factory Age
+      // (100 % = freshly aligned) zeroes that law -- so at the factory
+      // detent Wow is inert BY DESIGN; it rides the epTapeAge companion per
+      // the ampSpringDucking/c1ChorusVib precedent (age 0.5 makes the wobble
+      // audible). Mid (centre-flat bell) and Flutter (25 % factory shimmer)
+      // are live at the detent with no companion.
+      {EffectKind::EpTape, "eptape", "EpTape", true, "epTapeMode", 3, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, "epTapePreampType", true},
   };
   return t;
 }
@@ -356,6 +379,7 @@ void applyModeField(ChainItem& b, const char* kindString, int mode) {
   else if (std::string(kindString) == "ampTremolo") b.ampTremoloStyle = mode;
   else if (std::string(kindString) == "stress8") b.stress8AudioMode = mode;
   else if (std::string(kindString) == "ampspring") b.ampSpringModel = mode;
+  else if (std::string(kindString) == "eptape") b.epTapeMode = mode;
 }
 
 // Companion overrides: params that are only audible once a COMPANION param is
@@ -391,6 +415,11 @@ const std::map<std::string, std::vector<std::pair<std::string, double>>>& compan
       // the companion per the ampSpringDucking precedent.
       {"ampSpringModRate", {{"ampSpringModDepth", 0.8}}},
       {"ampSpringModDepth", {{"ampSpringModRate", 0.8}}},
+      // EP Tape wow: the wear wobble law is wear-scaled (AGE 100 % factory =
+      // zero wobble), so the Wow dial is inert at the factory detent BY
+      // DESIGN; the sweep turns the age companion down per the
+      // ampSpringDucking precedent (0.5 = a half-worn tape wobbles).
+      {"epTapeWow", {{"epTapeAge", 0.5}}},
       // JuneChorus voice-2 knobs: the M2-gated voice only renders when
       // juneChorusC2Enable is on (default off; the knob sweeps run at mode 0
       // where Ensemble's forced-on does not apply), so the sweep turns the
@@ -1038,6 +1067,7 @@ T3K_SWEEP_KIND_TEST(Phaser)
 T3K_SWEEP_KIND_TEST(AutoWah)
 T3K_SWEEP_KIND_TEST(Stress8)
 T3K_SWEEP_KIND_TEST(AmpSpring)
+T3K_SWEEP_KIND_TEST(EpTape)
 
 // PER-MODE liveness split (sweep-split wave): RackReverb's sweepAllModes full
 // coverage was ONE indivisible ~202.5 s TEST that pinned the default tier's

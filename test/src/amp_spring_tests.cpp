@@ -42,10 +42,12 @@
 // aligned/nothrow forms keep the library defaults (their pairing with
 // malloc/free here stays compatible).
 // ---------------------------------------------------------------------------
-namespace {
+// The counters live at EXTERNAL linkage so the EP Tape suite's
+// NoAllocationInProcess test can reuse this program-wide operator-new gate (a
+// program may replace operator new only once). gtest runs test cases
+// sequentially, so the shared tracking flag never races.
 std::atomic<long> g_asAllocCount{0};
 std::atomic<bool> g_asTrackAllocs{false};
-}  // namespace
 
 void* operator new(std::size_t size) {
   if (g_asTrackAllocs.load(std::memory_order_relaxed))

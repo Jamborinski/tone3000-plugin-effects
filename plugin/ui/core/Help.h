@@ -122,6 +122,17 @@ enum class Key {
   ampSpringPreampType, ampSpringPredelay, ampSpringTension, ampSpringDecay,
   ampSpringExcitation, ampSpringWidth, ampSpringDucking, ampSpringMid,
   ampSpringPresence, ampSpringVolume, ampSpringModRate, ampSpringModDepth,
+  // EP Tape (the stereo tape echo). Block Mix rides effectMix like every
+  // other block; the engine's internal mix + output trim carry dedicated
+  // keys (epTapeMix / epTapeOutGain) because the engine's wet leg and the
+  // block blend are separate machinery. The MODE (Echo / Off /
+  // SoundOnSound) + PREAMP (Early / Late) axes ride the header selector +
+  // the node strip's family menu; the ERASE momentary carries epTapeErase.
+  addEffectEpTape, effectEpTape, epTapeInGain, epTapeDelay, epTapeSustain,
+  epTapeRecord, epTapeVolume, epTapeBass, epTapeMid, epTapeWow,
+  epTapeFlutter, epTapeTreble, epTapeVarispeed, epTapeNoise, epTapeDucking,
+  epTapeAge, epTapeOutGain, epTapeMix, epTapeMode, epTapePreampType,
+  epTapeErase, epTapeHead1, epTapeHead2, epTapeHead3,
 };
 
 // The (touch-reworded when applicable) copy for a key.

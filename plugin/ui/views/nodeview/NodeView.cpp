@@ -61,7 +61,7 @@ constexpr int kMargin = 36;  // In / Out label gutters on each side
 
 // Strip geometry (docked to the BOTTOM, full width — m01857). Single-row
 // knob grid: the value readout paints ABOVE the face, the Knob's own label
-// below it (Line 6 stadium style — one row, no vertical cap).
+// below it (stadium-style hardware floorboard — one row, no vertical cap).
 constexpr int kStripBottomGap = 16;
 constexpr int kStripHeadH = 56;  // header incl. the mode type line
 constexpr float kKnobFace = 44.0f;
@@ -223,7 +223,7 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
       "maximum stereo spread: full width with heavy L/R offset",
       "fast, bright ensemble thicken: high rate, wide, more colour",
       "non-cyclic random modulation, never repeats",
-      "dual-band Leslie: rotating horn + warm drum",
+      "dual-band rotary: rotating horn + warm drum",
       "octave-up shimmer feedback chorus",
       "through-zero flanger/chorus with bipolar comb"};
   // RackDelay's mode wave (DISPLAY-ONLY grouping: Normal = Standard/Smooth,
@@ -372,6 +372,19 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
   if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
   if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
+  // EP Tape's three modes (the 2026-12 wave: Echo / Off / SoundOnSound --
+  // display names + blurbs only; the mode ints are the save contract and
+  // never move). Engine truth from EpTapeRanges.h's mode comments.
+  static const char* ep[EpTapeDSP::kNumModes] = {
+      // Echo:
+      "the classic single-echo tape delay: the record stage writes the tape rings, the read head returns them through the tone bank, and Feedback (0-100 %) sets the repeats (self-oscillation near 50 %)",
+      // Preamp (the engine slot is "Off"):
+      "the delay out of the circuit: the preamp + tape-colour stage only (the record write is gated off; the rings drain)",
+      // SoundOnSound:
+      "the looping tape-recorder topology: the wet return additionally writes into a ~20 s loop whose passes attenuate ~1 dB each (Feedback not operative here)"};
+  if (kind == "eptape")
+    return juce::String(juce::CharPointer_UTF8(
+        ep[juce::jlimit(0, EpTapeDSP::kNumModes - 1, m)]));
   if (kind == "bbdDelay") return bd[juce::jlimit(0, BbdDelay::kNumModes - 1, m)];
   if (kind == "juneChorus") return jc[juce::jlimit(0, JuneChorus::kNumModes - 1, m)];
   if (kind == "bbdChorus") return bc[juce::jlimit(0, BbdChorus::kNumModes - 1, m)];
@@ -495,6 +508,33 @@ static juce::String ampspringAxisBlurb(const std::string& axisParam, int m) {
       tank[juce::jlimit(0, AmpSpringDSP::kNumModels - 1, m)]));
 }
 
+// EP Tape's two header axes, one hover line per menu row (the
+// stress8AxisBlurb law): MODE = the 3 tape topologies (epTapeMode), PREAMP =
+// the 2 record-stage characters (epTapePreampType); engine truth from
+// EP Tape's ERASE momentary is HIDDEN (the 2026-12 UI tweak wave): the engine's
+// erase() + the epTapeErase action arm stay -- flip this to true (and restore
+// the header-slot layout in layoutStripKnobs) to bring the button back.
+static constexpr bool kEpTapeShowErase = false;
+
+// EpTapeRanges.h's mode/preamp comments + EpTapeDSP's stage tables. The
+// openModeMenu axisItem lambda attaches these as ContextMenu::Item::helpText.
+// ASCII-only copy, still decoded through CharPointer_UTF8 -- the house UTF-8
+// law keeps ONE decode path for every blurb table.
+static juce::String eptapeAxisBlurb(const std::string& axisParam, int m) {
+  static const char* mode[eptape::kEpNumModes] = {
+      "the classic single-echo tape delay: record, playback through the tone bank, Feedback (0-100 %) sets the repeats",
+      "Preamp: the delay out of the circuit -- preamp + tape colour only (the rings drain)",
+      "the looping tape-recorder topology: the wet return writes into a ~20 s loop (Feedback not operative)"};
+  static const char* pre[eptape::kEpNumPreampTypes] = {
+      "the brighter front end: ~2.2 kHz pre-emphasis into an asymmetric soft clip",
+      "the darker, softer stage: gentler symmetric saturation with a warmer low-mid bend"};
+  if (axisParam == "epTapePreampType")
+    return juce::String(juce::CharPointer_UTF8(
+        pre[juce::jlimit(0, eptape::kEpNumPreampTypes - 1, m)]));
+  return juce::String(juce::CharPointer_UTF8(
+      mode[juce::jlimit(0, eptape::kEpNumModes - 1, m)]));
+}
+
 // The reverb TYPE row's blurb (mode 5's six subtypes carry their own;
 // the other modes' single self-type reuses the mode character).
 static juce::String reverbTypeBlurb(int m, int t) {
@@ -580,6 +620,7 @@ bool presetEmpty(const std::vector<ChainItem>& lane) {
 const char* kindSvg(const juce::String& k) {
   if (k == "delay") return custom_icons::kFxDelay;
   if (k == "tapeEcho") return audio_icons::kSeDelayNode;  // the SE-style tape-echo delay art
+  if (k == "eptape") return custom_icons::kFxEpTape;  // the dedicated tape-echo faceplate glyph
   if (k == "studioDelay") return audio_icons::kDelayNode;  // the concentric-arc delay art (m02706: the -Node unit read as a face)
   if (k == "chorus") return custom_icons::kFxChorus;
   if (k == "tremolo") return custom_icons::kFXTremolo;
@@ -1766,7 +1807,7 @@ void NodeView::paint(juce::Graphics& g) {
     }
   }
 
-  // Two-row transition (Line 6 stadium): NO snake elbow. Row 0's line ends
+  // Two-row transition (stadium-style hardware floorboard): NO snake elbow. Row 0's line ends
   // at the grid's right edge with a small out arrow; row 1 starts at the
   // grid's left edge with an in arrow. Both rows flow left -> right.
   if (nRows == 2) {
@@ -1867,11 +1908,13 @@ void NodeView::resized() {
   // 3 trio + 9 params = 12 knobs in the n>=12 2-row layout (2x9) -- the T1/T2
   // tap buttons ride the header row beside the "Tone" bar, not the grid --
   // the 2nd row needs its height budgeted here or the strip clips it (the
-  // user's single-row screenshot).
+  // user's single-row screenshot). EP Tape: Mix + the generic Out rail + 13
+  // engine params = 15 knobs in the n>=12 2-row layout (8 + 7) -- same law.
   const bool srStrip =
       selB != nullptr && selB->isEffect
       && (selB->effectKind == "springReverb" || selB->effectKind == "oceanReverb"
           || selB->effectKind == "ampspring"
+          || selB->effectKind == "eptape"
           || selB->effectKind == "fetCompressor"
           || selB->effectKind == "studioCompressor"
           || selB->effectKind == "tapeEcho"
@@ -2829,6 +2872,85 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
                    juce::jlimit(0, AmpSpringDSP::kNumPreampTypes - 1,
                                 b.ampSpringPreampType)));
     st.typeB().setVisible(false);
+  } else if (k == "eptape") {
+    // EP Tape: the mode line carries BOTH header mode axes -- the active
+    // MODE (Echo / Off / SoundOnSound) and the active PREAMP character
+    // (Early / Late; the mode button's two-column menu picks them, the
+    // gallery tile's header combo + preamp popup are the same axes). The
+    // ERASE momentary rides the header slot as a 44-px button (the
+    // bbdChorus Clean single-button pattern; the preset bar shifts right
+    // around it -- see layoutStripKnobs). The type button stays hidden --
+    // eptape is listed in the second chain's shared preset-bar branch,
+    // whose tb state this kind must assert itself (the stress8 precedent).
+    // The active-heads summary rides the line in the TapeEcho format
+    // ("Echo · Early · H1+H3"; "No heads" when every head is off) -- it
+    // live-updates as the header toggles flip (refreshModeLine runs on every
+    // same-block chain revision).
+    juce::String heads;
+    if (b.epTapeHead1 >= 0.5) heads += "H1";
+    if (b.epTapeHead2 >= 0.5) { if (heads.isNotEmpty()) heads += "+"; heads += "H2"; }
+    if (b.epTapeHead3 >= 0.5) { if (heads.isNotEmpty()) heads += "+"; heads += "H3"; }
+    if (heads.isEmpty()) heads = "No heads";
+    modeLine = scales::epTapeModeDisplayName(b.epTapeMode) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) +
+               juce::String(eptape::epPreampTypeName(
+                   juce::jlimit(0, EpTapeDSP::kNumPreampTypes - 1,
+                                b.epTapePreampType))) +
+               juce::String(juce::CharPointer_UTF8(" \u00b7 ")) + heads;
+    // The ERASE momentary: a fire-and-forget setBlockParam on the
+    // epTapeErase ACTION param (no state, no undo -- ProcessorChain's
+    // action arm zero-fills the tape rings + the sound-on-sound loop).
+    // Momentary: NOT a toggle (the value is ignored; the call IS the
+    // action), so the toggle state stays off and the click re-fires every
+    // press (the tap-button contract, minus the toggle).
+    // The momentary rides tapE now: tapA/B/C are the H1/H2/H3 head toggles
+    // below (the head wave took the old Erase slot's buttons).
+    st.tapE().setClickingTogglesState(false);
+    st.tapE().setButtonText("Erase");
+    st.tapE().setHelpText(help::text(help::Key::epTapeErase));
+    st.tapE().onClick = [this] {
+      services_.chain.setBlockParam(model_.selectedId, "epTapeErase", 1.0);
+    };
+    // The ERASE momentary is HIDDEN (the 2026-12 UI tweak wave): the engine's
+    // erase() + the epTapeErase action arm above stay -- kEpTapeShowErase
+    // restores the button (and the header-slot layout in layoutStripKnobs).
+    if constexpr (kEpTapeShowErase) {
+      st.tapE().setVisible(true);
+      st.addAndMakeVisible(st.tapE());
+    } else {
+      st.tapE().setVisible(false);
+    }
+    // The H1/H2/H3 playback-head toggles ride the header row right of the
+    // mode button, left of the preset bar (the TapeEcho head pattern: pure
+    // 0/1 routing buttons; STRIP-HEADER placement per the operator call --
+    // the gallery tile face is unchanged). The mode line carries the
+    // active-heads summary above.
+    {
+      juce::TextButton* tbs[3] = {&st.tapA(), &st.tapB(), &st.tapC()};
+      const char* tparams[3] = {"epTapeHead1", "epTapeHead2", "epTapeHead3"};
+      const char* tlabels[3] = {"H1", "H2", "H3"};
+      const help::Key tkeys[3] = {help::Key::epTapeHead1, help::Key::epTapeHead2,
+                                  help::Key::epTapeHead3};
+      const bool ton[3] = {b.epTapeHead1 >= 0.5, b.epTapeHead2 >= 0.5,
+                           b.epTapeHead3 >= 0.5};
+      for (int i = 0; i < 3; ++i) {
+        tbs[i]->setClickingTogglesState(true);
+        tbs[i]->setButtonText(tlabels[i]);
+        tbs[i]->setToggleState(ton[i], juce::dontSendNotification);
+        tbs[i]->setHelpText(help::text(tkeys[i]));
+        const std::string param = tparams[i];
+        const char* label = tlabels[i];
+        tbs[i]->onClick = [this, param, label, btn = tbs[i]]() {
+          const bool on = btn->getToggleState();
+          btn->setButtonText(juce::String(label) + (on ? ": On" : ": Off"));
+          services_.chain.setBlockParam(
+              model_.selectedId, juce::String(param), on ? 1.0 : 0.0);
+        };
+        tbs[i]->setVisible(true);
+        st.addAndMakeVisible(*tbs[i]);
+      }
+    }
+    st.typeB().setVisible(false);
   } else {
     modeLine = "Tone";
   }
@@ -2943,7 +3065,8 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
              || k == "studioChorus" || k == "springReverb"
              || k == "oceanReverb" || k == "ampTremolo" || k == "uniMod"
              || k == "vibrato" || k == "phaser" || k == "autowah" || k == "rackDelay"
-             || k == "fetCompressor" || k == "stress8" || k == "ampspring") {
+             || k == "fetCompressor" || k == "stress8" || k == "ampspring"
+             || k == "eptape") {
     // Preset bar: the retroreverb one carries the factory-224 preset table;
     // the studioreverb one carries the Default row (the 2026-12-15
     // default-preset law wave gave it a factory table -- before that its
@@ -3297,6 +3420,53 @@ static std::vector<EffectParams> ampspringStripSpecs(const ChainItem& b) {
   return list;
 }
 
+// EP Tape strip face (16 knobs, 2 rows via the generic n >= 12 branch --
+// 8 + 8, the n > 14 perRow=8 law). Row 1 = Mix | In | Out | Time | Feedback |
+// Record | Echo Volume | Wow; row 2 = Bass | Mid | Treble | Speed | Noise |
+// Ducking | Age | Flutter (the 2026-12 8+8 wave added MID, WOW, FLUTTER).
+// The 2026-12 UI tweak wave REMOVED the engine's Out Trim + Engine Mix knobs
+// (the engine pins its mix fully wet -- the block Mix owns the blend; both
+// state carriers stay, pinned at their default faces). The MODE + PREAMP axes ride the header mode
+// menu (the openModeMenu eptape branch); the ERASE momentary is HIDDEN
+// (kEpTapeShowErase).
+static std::vector<EffectParams> eptapeStripSpecs(const ChainItem& b) {
+  std::vector<EffectParams> list;
+  auto add = [&](const KnobScale* scale, const char* param, const char* label,
+                 double raw, help::Key hk) {
+    list.push_back(EffectParams{scale, param, label, raw, hk});
+  };
+  add(&scales::percent(), "mix", "Mix", b.params.mix, help::Key::effectMix);
+  add(&scales::epInDb(), "epTapeInGain", "In", b.epTapeInGain,
+      help::Key::epTapeInGain);
+  add(&scales::gainDb(), "outputGain", "Out", b.params.outputGain,
+      help::Key::effectOutput);
+  add(&scales::epDelayMs(), "epTapeDelay", "Time", b.epTapeDelay,
+      help::Key::epTapeDelay);
+  add(&scales::epSustain(), "epTapeSustain", "Feedback", b.epTapeSustain,
+      help::Key::epTapeSustain);
+  add(&scales::epRecord(), "epTapeRecord", "Record", b.epTapeRecord,
+      help::Key::epTapeRecord);
+  add(&scales::epEchoVolume(), "epTapeVolume", "Echo Volume", b.epTapeVolume,
+      help::Key::epTapeVolume);
+  add(&scales::epWow(), "epTapeWow", "Wow", b.epTapeWow, help::Key::epTapeWow);
+  add(&scales::epBassDb(), "epTapeBass", "Bass", b.epTapeBass,
+      help::Key::epTapeBass);
+  add(&scales::epMidDb(), "epTapeMid", "Mid", b.epTapeMid,
+      help::Key::epTapeMid);
+  add(&scales::epTrebleDb(), "epTapeTreble", "Treble", b.epTapeTreble,
+      help::Key::epTapeTreble);
+  add(&scales::epVarispeedIps(), "epTapeVarispeed", "Speed", b.epTapeVarispeed,
+      help::Key::epTapeVarispeed);
+  add(&scales::epNoise(), "epTapeNoise", "Noise", b.epTapeNoise,
+      help::Key::epTapeNoise);
+  add(&scales::epDucking(), "epTapeDucking", "Ducking", b.epTapeDucking,
+      help::Key::epTapeDucking);
+  add(&scales::epAge(), "epTapeAge", "Age", b.epTapeAge, help::Key::epTapeAge);
+  add(&scales::epFlutter(), "epTapeFlutter", "Flutter", b.epTapeFlutter,
+      help::Key::epTapeFlutter);
+  return list;
+}
+
 // C-1 Chorus strip face (8 knobs, ONE row -- the default layout branch lays
 // it out, the delay/tremolo 8-knob precedent): trio + the 5 continuous dials.
 // Stereo Spread is a strip knob now (the spc-1797562717247 wave replaced the
@@ -3431,6 +3601,14 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // (refreshModeLine); the
     // Preamp cycle rides the header row as a CycleToggle (refreshModeLine).
     kMaxKnobs = 16;
+  } else if (b.isEffect && b.effectKind == "eptape") {
+    // EP Tape: Mix + In + the generic Out rail + 13 engine params = 16 knobs
+    // in a 2-row strip (the generic n >= 12 / n > 14 perRow=8 branch lays 16
+    // out as 8 + 8; no face flag needed -- the kMaxKnobs == table-size law).
+    // eptapeStripSpecs() is the single source of that order. The MODE + PREAMP axes ride the header mode menu (modeTable) +
+    // the mode line (refreshModeLine); the ERASE momentary is HIDDEN
+    // (kEpTapeShowErase -- it no longer rides the header row).
+    kMaxKnobs = 16;
   } else if (b.isEffect && b.effectKind == "juneChorus") {
     // June Chorus: 3 trio + 11 effect = 14 knobs in a 2-row strip of 7 (the
     // juneChorusStrip branch in layoutStripKnobs handles the logical
@@ -3504,6 +3682,13 @@ void NodeView::rebuildStripKnobs(NodeStrip& st, const ChainItem& b) {
     // build + resync + labels + readouts can't drift (the studioComp MAJOR-1
     // lesson).
     list = ampspringStripSpecs(b);
+  } else if (b.isEffect && b.effectKind == "eptape") {
+    // EP Tape strip face (16 knobs, 2 rows of 8 via the generic n >= 12 /
+    // n > 14 perRow=8 branch): eptapeStripSpecs() is the single source of
+    // that order -- the resync
+    // path (updateStripKnobValues) iterates the SAME table, so build + resync
+    // + labels + readouts can't drift (the studioComp MAJOR-1 lesson).
+    list = eptapeStripSpecs(b);
   } else if (b.isEffect && b.effectKind == "bbdDelay") {
     // BBD Delay strip face (15 knobs, 2 rows): bbdDelayStripSpecs() is the
     // single source of that order -- the resync path
@@ -3916,6 +4101,21 @@ void NodeView::updateStripKnobValues(NodeStrip& st, const ChainItem& b) {
            specs[i].scale == &scales::gainDb());
       setv(i, specs[i].scale, specs[i].raw, identity);
     }
+  } else if (b.isEffect && b.effectKind == "eptape") {
+    // EP Tape strip face: resync EVERY knob from the SAME eptapeStripSpecs
+    // table the build uses (the stress8 pattern), so build + resync + labels
+    // + readouts can't drift. Every continuous face carries the identity
+    // storage contract (the block param IS the 0..1 face), so knobFromStored
+    // routes them exactly. The MODE + PREAMP axes + the ERASE momentary are
+    // NOT in this table: they resync through refreshModeLine's header
+    // controls (the bbdChorus/rackReverb recipe).
+    const auto specs = eptapeStripSpecs(b);
+    for (size_t i = 0; i < specs.size(); ++i) {
+      const bool identity =
+          (specs[i].scale == &scales::percent() ||
+           specs[i].scale == &scales::gainDb());
+      setv(i, specs[i].scale, specs[i].raw, identity);
+    }
   } else if (b.isEffect) {
     const bool noTrio = (b.effectKind == "wave" || b.effectKind == "volume");
     if (!noTrio) {
@@ -4063,6 +4263,12 @@ void NodeView::layoutStripKnobs() {
         px += 3 * 44 + 6;
       if (blk0 && blk0->isEffect && blk0->effectKind == "retroreverb")
         px += 44 + 6;      // Alt holds the header slot (the retro branch below lays it out)
+      if (blk0 && blk0->isEffect && blk0->effectKind == "eptape")
+        // H1/H2/H3 head toggles hold the header slot (the eptape branch
+        // below lays them out). The trio is 3 x 44 + 2 x 6 = 144 px wide, so
+        // the bar shifts by 144 + a 6 px gap (the n*44+6 idiom under-shifts
+        // 3-button rows by 6 px -- the overlap the first shot caught).
+        px += 3 * 44 + 2 * 6 + 6;
       // AutoWah: the Up/Down direction CycleToggle holds the header slot
       // beside the mode button (the 2026-12-15 cycle wave). It is the ONE
       // content-sized header control in this block (the others are fixed
@@ -4130,6 +4336,10 @@ void NodeView::layoutStripKnobs() {
     // bar (the rackReverb 24k/Vint pattern -- no !presetB guard; the preset
     // bar is shifted right to make room, see above).
     const bool bd = blk && blk->isEffect && blk->effectKind == "bbdDelay";
+    // EP Tape: the H1/H2/H3 head toggles ride this header slot beside the
+    // mode bar (the bbdDelay trio pattern; the preset bar shifts right --
+    // the +3*44+6 entry above).
+    const bool eptapeHeads = blk && blk->isEffect && blk->effectKind == "eptape";
     // AutoWah: the Up/Down direction cycle rides the same header slot (the
     // scComp pattern). NOTE: the old tapC direction toggle had NO layout
     // branch -- it rendered at stale bounds; this branch is its first real
@@ -4173,6 +4383,24 @@ void NodeView::layoutStripKnobs() {
           tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
         tbs[2]->setBounds(14, 45, 44, 18);
       }
+    } else if (eptapeHeads) {
+      // EP Tape: H1 / H2 / H3 head toggles (3 x 44-px buttons, the bbdDelay
+      // trio pattern -- same slots, same overflow wrap). The (hidden) Erase
+      // momentary rides tapE and would sit after the trio when
+      // kEpTapeShowErase is restored.
+      juce::TextButton* tbs[3] = {&st.tapA(), &st.tapB(), &st.tapC()};
+      const int tx = 14 + nameW + 8;
+      const int rowW = 3 * 44 + 2 * 6;
+      if (tx + rowW <= st.getWidth() - 44) {
+        for (int i = 0; i < 3; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+      } else {
+        for (int i = 0; i < 2; ++i)
+          tbs[i]->setBounds(tx + i * (44 + 6), 23, 44, 22);
+        tbs[2]->setBounds(14, 45, 44, 18);
+      }
+      if constexpr (kEpTapeShowErase)
+        st.tapE().setBounds(tx + 3 * (44 + 6), 23, 44, 22);
     } else if (uni) {
       // Uni-Mod: the /2 sub-octave toggle + the Fat toggle (2 x 44-px
       // buttons, the june/rev header slot; the 2026-12 mode wave dropped the
@@ -4965,6 +5193,18 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                           [](int m) {
                             return juce::String(ampspring::asModelName(m));
                           }};
+  // EP Tape: the MODE axis (the 3 tape topologies) is the kind's simple-list
+  // mode axis -- a menu param outside paramsFor (the gallery tile carries the
+  // same axis as its header combo; the PREAMP axis rides the same menu as a
+  // second column -- see openModeMenu's eptape branch). The names come from
+  // the engine's law table (eptape::epModeName); the selection rides the
+  // epTapeMode param through setBlockParam -- no re-seed needed (the engine's
+  // setParams is stateless per call).
+  if (kind == "eptape")
+    return ModeTableEntry{EpTapeDSP::kNumModes, "epTapeMode",
+                          [](int m) {
+                            return scales::epTapeModeDisplayName(m);
+                          }};
   return std::nullopt;
 }
 }  // namespace
@@ -5119,6 +5359,45 @@ void NodeView::openModeMenu() {
                    ampspring::asPreampTypeName(stored)));
     }
     cols.push_back(std::move(preampCol));
+    showStripMenu(std::move(cols), anchor);
+    return;
+  }
+  if (k == "eptape") {
+    // EP Tape: the TWO header mode axes as a stress8-style two-column family
+    // menu -- MODE (the 2 visible tape modes, epTapeMode: Echo + Preamp; the
+    // engine's SoundOnSound slot stays hidden from the UI -- a legacy project
+    // saved in it still loads and the mode line shows its stored name) and
+    // PREAMP (the 2 record-stage characters, epTapePreampType). Neither axis
+    // is a preset loader: the plain setBlockParam is the whole action. Two
+    // columns -> default row metrics (148px).
+    auto axisItem = [this, id](const std::string& axisParam, int m,
+                               juce::String name) -> ContextMenu::Item {
+      ContextMenu::Item it;
+      it.label = name;
+      it.help = help::Key::nodeMode;
+      // Per-row hover text (the Rack Delay makeItem rule): the help line
+      // says what THIS choice does, not the generic axis text.
+      it.helpText = eptapeAxisBlurb(axisParam, m);
+      it.onSelect = [this, id, axisParam, m] {
+        services_.chain.setBlockParam(id, axisParam, (double)m);
+      };
+      return it;
+    };
+    std::vector<ContextMenu::Column> cols;
+    ContextMenu::Column modeCol;
+    modeCol.header = "Mode";
+    for (int m = 0; m < EpTapeDSP::kNumModes; ++m) {
+      if (m == 2) continue;  // SoundOnSound: hidden from the UI selector (the engine slot stays)
+      modeCol.items.push_back(
+          axisItem("epTapeMode", m, scales::epTapeModeDisplayName(m)));
+    }
+    cols.push_back(std::move(modeCol));
+    ContextMenu::Column preCol;
+    preCol.header = "Preamp";
+    for (int d = 0; d < EpTapeDSP::kNumPreampTypes; ++d)
+      preCol.items.push_back(
+          axisItem("epTapePreampType", d, eptape::epPreampTypeName(d)));
+    cols.push_back(std::move(preCol));
     showStripMenu(std::move(cols), anchor);
     return;
   }
@@ -5892,6 +6171,36 @@ static std::vector<t3k::presets::PresetValue> presetCapture(const ChainItem& b) 
         {"ampSpringVolume", b.ampSpringVolume},
         {"ampSpringModRate", b.ampSpringModRate},
         {"ampSpringModDepth", b.ampSpringModDepth},
+    };
+  if (b.effectKind.toStdString() == "eptape")
+    return {
+        // The discrete axes FIRST (the juneChorus/uniMod rule): epTapeMode +
+        // epTapePreampType lead, then all sixteen faces in the engine's
+        // Params order. The engine's setParams is stateless per call (no
+        // re-seed law to order around). Key order mirrors the
+        // presetFactoryTable eptape rows. Block mix / inputGain / outputGain
+        // are NEVER captured (the block-level rails).
+        {"epTapeMode", (double)b.epTapeMode},
+        {"epTapePreampType", (double)b.epTapePreampType},
+        {"epTapeDelay", b.epTapeDelay},
+        {"epTapeSustain", b.epTapeSustain},
+        {"epTapeRecord", b.epTapeRecord},
+        {"epTapeVolume", b.epTapeVolume},
+        {"epTapeBass", b.epTapeBass},
+        {"epTapeTreble", b.epTapeTreble},
+        {"epTapeVarispeed", b.epTapeVarispeed},
+        {"epTapeNoise", b.epTapeNoise},
+        {"epTapeDucking", b.epTapeDucking},
+        {"epTapeAge", b.epTapeAge},
+        {"epTapeInGain", b.epTapeInGain},
+        {"epTapeOutGain", b.epTapeOutGain},
+        {"epTapeMix", b.epTapeMix},
+        {"epTapeMid", b.epTapeMid},
+        {"epTapeWow", b.epTapeWow},
+        {"epTapeFlutter", b.epTapeFlutter},
+        {"epTapeHead1", b.epTapeHead1},
+        {"epTapeHead2", b.epTapeHead2},
+        {"epTapeHead3", b.epTapeHead3},
     };
   if (b.effectKind.toStdString() != "retroreverb") return {};
   return {
@@ -6979,6 +7288,109 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
           {"ampSpringVolume", p.volume},
           {"ampSpringModRate", p.modRate},
           {"ampSpringModDepth", p.modDepth},
+      };
+      out.push_back(std::move(pr));
+    }
+    return out;
+  }
+  if (kind == "eptape") {
+    // The EP Tape factory set: Default (the exact fresh-insert NSDMI -- the
+    // 2026-12-15 default-preset law: Echo mode, Early preamp, the 270 ms /
+    // no-feedback / quiet operating point) + five character rows (Slap /
+    // Dub / Loop / Worn / Colour -- the SoundOnSound + Off modes each get a
+    // row, the Late preamp is exercised by Colour; the transport characters
+    // carry the rest). Names are product language only. Key order mirrors
+    // presetCapture's eptape branch (the two discrete axes lead). Every row
+    // carries ALL params (the zero-seed law). Applying a row drives every
+    // value through setBlockParam; the engine's setParams is stateless per
+    // call, so there is no re-seed law to order around.
+    struct EpTapePreset {
+      const char* name;
+      double mode, preampType;
+      double delay, sustain, record, volume;
+      double bass, treble, varispeed;
+      double noise, ducking, age;
+      double inGain, outGain, mix;
+      double mid, wow, flutter;
+      double head1, head2, head3;
+    };
+    static const EpTapePreset kEpTapePresets[] = {
+        // Default: the EXACT fresh-insert NSDMI (ChainBlock.h eptape fields
+        // via the eptape:: constants -- byte-exact by construction): Echo
+        // mode, Early preamp, 270 ms, no feedback, -3 dB record, full echo
+        // volume, tone centred, the 6.2 IPS factory speed, silent bed, no
+        // ducking, freshly aligned tape, trims centred, half wet.
+        {"Default", (double)eptape::kEpModeDefault,
+                    (double)eptape::kEpPreampTypeDefault,
+                    eptape::kEpDelayDefaultFace, eptape::kEpSustainDefaultFace,
+                    eptape::kEpRecordDefaultFace, eptape::kEpVolumeDefaultFace,
+                    eptape::kEpBassDefaultFace, eptape::kEpTrebleDefaultFace,
+                    eptape::kEpVarispeedDefaultFace, eptape::kEpNoiseDefaultFace,
+                    eptape::kEpDuckingDefaultFace, eptape::kEpAgeDefaultFace,
+                    eptape::kEpInDefaultFace, eptape::kEpOutDefaultFace,
+                    eptape::kEpMixDefaultFace, eptape::kEpMidDefaultFace,
+                    eptape::kEpWowDefaultFace, eptape::kEpFlutterDefaultFace,
+                    eptape::kEpHead1Default, eptape::kEpHead2Default,
+                    eptape::kEpHead3Default},
+        // Slap: the bright studio slapback -- ~90 ms, no feedback, the tone
+        // lifted a touch, the tape fresh. Single head (the slap IS the base
+        // echo; extra heads would space copies past the slap character).
+        {"Slap",    0.0, 0.0,  0.054, 0.00, 0.707, 1.00,
+                    0.55, 0.60, 0.26666666666666666, 0.00, 0.00, 0.85,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
+        // Dub: the long regenerating echo -- ~600 ms, sustain past half (the
+        // repeats bloom and decay), the tone darkened, a whisper of bed.
+        // H1+H2: the 1.9x ensemble pair doubles the repeat spacing without
+        // crowding the long tail.
+        {"Dub",     0.0, 0.0,  0.400, 0.45, 0.80, 0.90,
+                    0.60, 0.35, 0.22, 0.05, 0.00, 0.60,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.30, 1.0, 1.0, 0.0},
+        // Loop: the SoundOnSound topology -- the wet return writes into the
+        // ~20 s loop; sustain not operative (carried at the factory face).
+        // Heads ride the main echo path only (the SOS loop is separate), so
+        // the row carries the factory single-head routing.
+        {"Loop",    2.0, 0.0,  0.230, 0.00, 0.85, 1.00,
+                    0.50, 0.55, 0.26666666666666666, 0.00, 0.00, 0.70,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
+        // Worn: the well-used machine -- a slow, draggy tape speed, dark
+        // tone, a worn (wobbly) transport, the noise/hum bed up. All three
+        // heads: the full ensemble spread is the worn-machine character.
+        {"Worn",    0.0, 0.0,  0.180, 0.20, 0.65, 0.95,
+                    0.35, 0.30, 0.12, 0.25, 0.00, 0.15,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.60, 1.0, 1.0, 1.0},
+        // Colour: the Off mode -- the delay out of the circuit, the Late
+        // preamp + tape colour only (the record write gated off). The heads
+        // are inert there (no read); the row carries the factory routing.
+        {"Colour",  1.0, 1.0,  0.174, 0.00, 0.707, 1.00,
+                    0.50, 0.50, 0.26666666666666666, 0.00, 0.00, 0.90,
+                    0.55, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
+    };
+    std::vector<t3k::presets::Preset> out;
+    for (const auto& p : kEpTapePresets) {
+      t3k::presets::Preset pr;
+      pr.name = p.name;
+      pr.values = {
+          {"epTapeMode", p.mode},
+          {"epTapePreampType", p.preampType},
+          {"epTapeDelay", p.delay},
+          {"epTapeSustain", p.sustain},
+          {"epTapeRecord", p.record},
+          {"epTapeVolume", p.volume},
+          {"epTapeBass", p.bass},
+          {"epTapeTreble", p.treble},
+          {"epTapeVarispeed", p.varispeed},
+          {"epTapeNoise", p.noise},
+          {"epTapeDucking", p.ducking},
+          {"epTapeAge", p.age},
+          {"epTapeInGain", p.inGain},
+          {"epTapeOutGain", p.outGain},
+          {"epTapeMix", p.mix},
+          {"epTapeMid", p.mid},
+          {"epTapeWow", p.wow},
+          {"epTapeFlutter", p.flutter},
+          {"epTapeHead1", p.head1},
+          {"epTapeHead2", p.head2},
+          {"epTapeHead3", p.head3},
       };
       out.push_back(std::move(pr));
     }

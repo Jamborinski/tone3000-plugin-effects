@@ -212,7 +212,7 @@ w("pitch.svg",  # pitch shifter: wave + up arrow
   '<path d="M3 9c1.5-3 3-3 4.5 0s3 3 4.5 0 3-3 4.5 0 3 3 4.5 0"/>'
   '<path d="M12 13.5v7"/>'
   '<path d="m8.5 17 3.5-3.5L15.5 17"/>')
-w("mag-echo.svg",  # magnetic echo (Memory Man / Echorec-style console): reel + 2 corner knobs
+w("mag-echo.svg",  # magnetic echo (Memory Man / magnetic-echo-style console): reel + 2 corner knobs
   '<rect x="4" y="4" width="16" height="16" rx="2"/>'
   '<circle cx="12" cy="12" r="3.2"/>'
   '<circle cx="12" cy="12" r="0.7" fill="#ffffff" stroke="none"/>'

@@ -91,6 +91,12 @@ inline constexpr const char* kFxSpringReverb =
 // text, no product markings.
 inline constexpr const char* kFxAmpSpring =
     R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5.5" width="20" height="13" rx="1.8"/><path d="M5.5 8.6v6.8M18.5 8.6v6.8"/><path d="M5.5 12a1.625 1.625 0 0 1 3.25 0a1.625 1.625 0 0 0 3.25 0a1.625 1.625 0 0 1 3.25 0a1.625 1.625 0 0 0 3.25 0" stroke-width="1.7"/></svg>)svg";
+// EP Tape: a tape-echo faceplate -- two supply/take-up reels over a tape
+// path with the record/play head tick at its centre. Original art in the
+// house faceplate language (the kFxAmpSpring rect+mechanism precedent);
+// generic tape-transport vocabulary only.
+inline constexpr const char* kFxEpTape =
+    R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="1.8"/><circle cx="7.5" cy="9.8" r="2.3" stroke-width="1.7"/><circle cx="16.5" cy="9.8" r="2.3" stroke-width="1.7"/><path d="M5.2 15.6h13.6" stroke-width="1.7"/><path d="M12 14.2v2.8" stroke-width="1.7"/></svg>)svg";
 // Ocean Reverb: a curling breaking wave over a wavy water line -- the ocean
 // metaphor, distinct from the plate/spring reverb art and the generic
 // waveform glyphs (Wave/Chorus).

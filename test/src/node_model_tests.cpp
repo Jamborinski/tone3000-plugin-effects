@@ -84,10 +84,12 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   // 35 when stress8 landed in Dynamics (right after studioCompressor -- the
   // Stress-8 stereo-compressor wave; OLD pin was 34u), then to 36 when
   // ampspring landed in Reverb (right after springReverb -- the Amp Spring
-  // stereo-spring-reverb wave; OLD pin was 35u). The order IS the menu
+  // stereo-spring-reverb wave; OLD pin was 35u), then to 37 when eptape
+  // landed in Delays (right after rackDelay -- the EP Tape stereo tape-echo
+  // wave; OLD pin was 36u). The order IS the menu
   // contract, shared with the gallery's AddTile menu.
   const auto p = Model::paletteKinds();
-  ASSERT_EQ(p.size(), 36u);
+  ASSERT_EQ(p.size(), 37u);
   EXPECT_EQ(p[0].toStdString(), "wave");
   EXPECT_EQ(p[1].toStdString(), "volume");
   EXPECT_EQ(p[2].toStdString(), "delay");
@@ -95,35 +97,36 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_EQ(p[4].toStdString(), "bbdDelay");
   EXPECT_EQ(p[5].toStdString(), "tapeEcho");
   EXPECT_EQ(p[6].toStdString(), "rackDelay");
-  EXPECT_EQ(p[7].toStdString(), "reverb");
-  EXPECT_EQ(p[8].toStdString(), "springReverb");
-  EXPECT_EQ(p[9].toStdString(), "ampspring");
-  EXPECT_EQ(p[10].toStdString(), "oceanReverb");
-  EXPECT_EQ(p[11].toStdString(), "convolution");
-  EXPECT_EQ(p[12].toStdString(), "retroreverb");
-  EXPECT_EQ(p[13].toStdString(), "rackreverb");
-  EXPECT_EQ(p[14].toStdString(), "studioreverb");
-  EXPECT_EQ(p[15].toStdString(), "chorus");
-  EXPECT_EQ(p[16].toStdString(), "tremolo");
-  EXPECT_EQ(p[17].toStdString(), "ampTremolo");
-  EXPECT_EQ(p[18].toStdString(), "juneChorus");
-  EXPECT_EQ(p[19].toStdString(), "bbdChorus");
-  EXPECT_EQ(p[20].toStdString(), "c1Chorus");
-  EXPECT_EQ(p[21].toStdString(), "studioChorus");
-  EXPECT_EQ(p[22].toStdString(), "uniMod");
-  EXPECT_EQ(p[23].toStdString(), "vibrato");
-  EXPECT_EQ(p[24].toStdString(), "phaser");
-  EXPECT_EQ(p[25].toStdString(), "autowah");
-  EXPECT_EQ(p[26].toStdString(), "compressor");
-  EXPECT_EQ(p[27].toStdString(), "fetCompressor");
-  EXPECT_EQ(p[28].toStdString(), "studioCompressor");
-  EXPECT_EQ(p[29].toStdString(), "stress8");
-  EXPECT_EQ(p[30].toStdString(), "overdrive");
-  EXPECT_EQ(p[31].toStdString(), "imperator");
-  EXPECT_EQ(p[32].toStdString(), "timotheos");
-  EXPECT_EQ(p[33].toStdString(), "echoBoost");
-  EXPECT_EQ(p[34].toStdString(), "namamp");
-  EXPECT_EQ(p[35].toStdString(), "cabinet");
+  EXPECT_EQ(p[7].toStdString(), "eptape");
+  EXPECT_EQ(p[8].toStdString(), "reverb");
+  EXPECT_EQ(p[9].toStdString(), "springReverb");
+  EXPECT_EQ(p[10].toStdString(), "ampspring");
+  EXPECT_EQ(p[11].toStdString(), "oceanReverb");
+  EXPECT_EQ(p[12].toStdString(), "convolution");
+  EXPECT_EQ(p[13].toStdString(), "retroreverb");
+  EXPECT_EQ(p[14].toStdString(), "rackreverb");
+  EXPECT_EQ(p[15].toStdString(), "studioreverb");
+  EXPECT_EQ(p[16].toStdString(), "chorus");
+  EXPECT_EQ(p[17].toStdString(), "tremolo");
+  EXPECT_EQ(p[18].toStdString(), "ampTremolo");
+  EXPECT_EQ(p[19].toStdString(), "juneChorus");
+  EXPECT_EQ(p[20].toStdString(), "bbdChorus");
+  EXPECT_EQ(p[21].toStdString(), "c1Chorus");
+  EXPECT_EQ(p[22].toStdString(), "studioChorus");
+  EXPECT_EQ(p[23].toStdString(), "uniMod");
+  EXPECT_EQ(p[24].toStdString(), "vibrato");
+  EXPECT_EQ(p[25].toStdString(), "phaser");
+  EXPECT_EQ(p[26].toStdString(), "autowah");
+  EXPECT_EQ(p[27].toStdString(), "compressor");
+  EXPECT_EQ(p[28].toStdString(), "fetCompressor");
+  EXPECT_EQ(p[29].toStdString(), "studioCompressor");
+  EXPECT_EQ(p[30].toStdString(), "stress8");
+  EXPECT_EQ(p[31].toStdString(), "overdrive");
+  EXPECT_EQ(p[32].toStdString(), "imperator");
+  EXPECT_EQ(p[33].toStdString(), "timotheos");
+  EXPECT_EQ(p[34].toStdString(), "echoBoost");
+  EXPECT_EQ(p[35].toStdString(), "namamp");
+  EXPECT_EQ(p[36].toStdString(), "cabinet");
   // paletteLabel agrees with the kind table.
   EXPECT_STREQ(Model::paletteLabel("reverb"), "Rev");
   EXPECT_STREQ(Model::paletteLabel("wave"), "Wave");
@@ -137,6 +140,7 @@ TEST(NodeModel, paletteOffersThirtyBuiltInEffectsInCategoryOrder) {
   EXPECT_STREQ(Model::paletteLabel("studioCompressor"), "Studio Comp");
   EXPECT_STREQ(Model::paletteLabel("stress8"), "Stress-8");
   EXPECT_STREQ(Model::paletteLabel("ampspring"), "Vintage Spring");
+  EXPECT_STREQ(Model::paletteLabel("eptape"), "EP Tape");
   EXPECT_STREQ(Model::paletteLabel("uniMod"), "Uni-Mod");
   EXPECT_STREQ(Model::paletteLabel("imperator"), "Imperator");
   EXPECT_STREQ(Model::paletteLabel("timotheos"), "Timotheos");

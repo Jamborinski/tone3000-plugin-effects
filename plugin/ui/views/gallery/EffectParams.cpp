@@ -775,6 +775,61 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         {&scales::asModDepthMs(), "ampSpringModDepth", "Depth", b.ampSpringModDepth,
          help::Key::ampSpringModDepth},
     };
+  if (k == "eptape")
+    return {
+        // EP Tape stereo tape echo (see EpTapeDSP.h / the shared
+        // EpTapeRanges.h law table). Every continuous face is stored 0..1
+        // and displayed through the eptape:: table laws in KnobScale.h (the
+        // identity storage contract: the block param IS the face). The MODE
+        // (Echo / Preamp -- the engine's SoundOnSound slot is hidden from the
+        // UI) and PREAMP (Early / Late) axes ride the header's mode selector
+        // + the node strip's family menu, so they are not entries here. Entry
+        // order IS the tile slot order (EffectTile::knobAt: A-E, sig, mod,
+        // F-L): the tile face binds ALL FOURTEEN entries (numParams_ = 14 on
+        // the 8x2 face -- row 1 = Mix | In | Out | Time | Fdbk | Rec | Vol |
+        // Wow, row 2 = Bass | Mid | Treb | Speed | Noise | Duck | Age |
+        // Flutter; the 2026-12 8+8 wave). The tile keeps the
+        // generic Out rail + the block Mix and SUPPRESSES the generic In rail
+        // (the engine's In knob IS the input stage -- the AmpSpring law), so
+        // there are no duplicate Input/Output pairs on the face. The 2026-12
+        // UI tweak wave REMOVED the engine's Out Trim + Engine Mix strip knobs
+        // (the engine pins its mix fully wet -- the block Mix owns the blend);
+        // their state carriers stay pinned at the default faces. The strip
+        // face (eptapeStripSpecs in NodeView.cpp) carries all sixteen.
+        {&scales::epInDb(), "epTapeInGain", "In", b.epTapeInGain,
+         help::Key::epTapeInGain},
+        {&scales::epDelayMs(), "epTapeDelay", "Time", b.epTapeDelay,
+         help::Key::epTapeDelay},
+        // "Fdbk" not "Feedback" / "Vol" not "Volume" (the tile-face
+        // abbreviation law: the 7-col face's 30-px column pitch cannot clear
+        // the full words at the label-fit floor -- the AmpSpring "Tens" /
+        // "Intens" precedent). The strip carries the full name ("Feedback",
+        // the 2026-12 display rename of Sustain -- the epTapeSustain param key
+        // and the 0..10 engine law never move; the readout is 0-100 %).
+        {&scales::epSustain(), "epTapeSustain", "Fdbk", b.epTapeSustain,
+         help::Key::epTapeSustain},
+        {&scales::epRecord(), "epTapeRecord", "Rec", b.epTapeRecord,
+         help::Key::epTapeRecord},
+        {&scales::epEchoVolume(), "epTapeVolume", "Vol", b.epTapeVolume,
+         help::Key::epTapeVolume},
+        {&scales::epWow(), "epTapeWow", "Wow", b.epTapeWow,
+         help::Key::epTapeWow},
+        {&scales::epBassDb(), "epTapeBass", "Bass", b.epTapeBass,
+         help::Key::epTapeBass},
+        {&scales::epMidDb(), "epTapeMid", "Mid", b.epTapeMid,
+         help::Key::epTapeMid},
+        {&scales::epTrebleDb(), "epTapeTreble", "Treb", b.epTapeTreble,
+         help::Key::epTapeTreble},
+        {&scales::epVarispeedIps(), "epTapeVarispeed", "Speed", b.epTapeVarispeed,
+         help::Key::epTapeVarispeed},
+        {&scales::epNoise(), "epTapeNoise", "Noise", b.epTapeNoise,
+         help::Key::epTapeNoise},
+        {&scales::epDucking(), "epTapeDucking", "Duck", b.epTapeDucking,
+         help::Key::epTapeDucking},
+        {&scales::epAge(), "epTapeAge", "Age", b.epTapeAge, help::Key::epTapeAge},
+        {&scales::epFlutter(), "epTapeFlutter", "Flut", b.epTapeFlutter,
+         help::Key::epTapeFlutter},
+    };
   if (k == "studioreverb")
     return {
         // 25-voice modelled studio reverb (see StudioReverb.h). The mode

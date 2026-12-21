@@ -253,7 +253,7 @@ TEST(PresetManagerTest, MoveShiftsByDeltaWithinTheSection) {
 TEST(PresetManagerTest, SanitizeFileStemIsValidEverywhere) {
   using PM = PresetManager;
   // Plain names pass through, spaces and unicode included.
-  EXPECT_EQ(PM::sanitizeFileStem("Marshall Bluesbreaker"), juce::String("Marshall Bluesbreaker"));
+  EXPECT_EQ(PM::sanitizeFileStem("Stage Combo"), juce::String("Stage Combo"));
   EXPECT_EQ(PM::sanitizeFileStem(juce::CharPointer_UTF8("Für Élise 東京")),
             juce::String(juce::CharPointer_UTF8("Für Élise 東京")));
   // The union of every platform's forbidden characters becomes "-", one per
@@ -287,18 +287,18 @@ TEST(PresetManagerTest, SaveUsesTheDisplayNameAsFilenameAndAUuidAsId) {
   TempPresetDir tmp;
   PresetManager mgr(tmp.dir);
 
-  const auto info = mgr.save("Marshall Bluesbreaker", makePreset("m"));
+  const auto info = mgr.save("Stage Combo", makePreset("m"));
   ASSERT_TRUE(info.id.startsWith("user:"));
   const juce::String rawId = info.id.fromFirstOccurrenceOf("user:", false, false);
   EXPECT_EQ(rawId.length(), 32);  // juce::Uuid hex, no dashes
   EXPECT_TRUE(rawId.containsOnly("0123456789abcdef"));
 
-  EXPECT_EQ(presetFileNames(tmp.dir), files({"Marshall Bluesbreaker"}));
+  EXPECT_EQ(presetFileNames(tmp.dir), files({"Stage Combo"}));
   // The id lives inside the file, and load() resolves through it.
   juce::ValueTree loaded = mgr.load(info.id);
   ASSERT_TRUE(loaded.isValid());
   EXPECT_EQ(loaded.getProperty("id").toString(), rawId);
-  EXPECT_EQ(loaded.getProperty("name").toString(), juce::String("Marshall Bluesbreaker"));
+  EXPECT_EQ(loaded.getProperty("name").toString(), juce::String("Stage Combo"));
 
   // Forbidden characters in the name only affect the filename.
   const auto slashy = mgr.save("Clean / Lead", makePreset("s"));

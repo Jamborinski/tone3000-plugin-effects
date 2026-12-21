@@ -13,6 +13,7 @@
 // the same framework-free header KnobScale.h reads).
 #include "Stress8Ranges.h"
 #include "AmpSpringRanges.h"
+#include "EpTapeRanges.h"
 
 namespace t3k::ui {
 
@@ -442,6 +443,33 @@ struct ChainItem {
   // (rate 0 / depth 0) -- the fresh-insert sound is untouched.
   double ampSpringModRate = 0.0;     // 0..1 -> drift rate 0..8 Hz (face^2 skew)
   double ampSpringModDepth = 0.0;    // 0..1 -> drift travel 0..2 ms (linear)
+  // EpTape (EffectKind::EpTape): stereo tape echo -- preamp drive into a
+  // variable-speed tape delay with feedback/sustain, sound-on-sound loop,
+  // varispeed wobble and tape age. Defaults MUST match ChainBlock.h +
+  // EpTapeDSP.h (house rule; the quiet/unity operating point).
+  double epTapeDelay = eptape::kEpDelayDefaultFace;         // 0..1 -> echo delay 10..1500 ms (270 ms factory)
+  double epTapeSustain = eptape::kEpSustainDefaultFace;     // 0..1 -> Feedback 0..100 % display (engine law 0..10; self-oscillates near 50 %)
+  double epTapeRecord = eptape::kEpRecordDefaultFace;       // 0..1 -> record level 0..1 (0.707 = -3 dB)
+  double epTapeVolume = eptape::kEpVolumeDefaultFace;       // 0..1 -> echo volume 0..1
+  double epTapeBass = eptape::kEpBassDefaultFace;           // 0..1 -> echo tone bass -15..+15 dB (0.5 = 0 dB)
+  double epTapeTreble = eptape::kEpTrebleDefaultFace;       // 0..1 -> echo tone treble -15..+15 dB (0.5 = 0 dB)
+  double epTapeVarispeed = eptape::kEpVarispeedDefaultFace; // 0..1 -> varispeed 3..15 IPS (0.2667 = 6.2 factory)
+  double epTapeNoise = eptape::kEpNoiseDefaultFace;         // 0..1 -> noise/hum bed 0..100 % (60 Hz hum)
+  double epTapeDucking = eptape::kEpDuckingDefaultFace;     // 0..1 -> ducking depth 0..100 %
+  double epTapeAge = eptape::kEpAgeDefaultFace;             // 0..1 -> tape age 0..100 % (1.0 = clean tape)
+  double epTapeInGain = eptape::kEpInDefaultFace;           // 0..1 -> input trim -48..+48 dB (0.5 = 0 dB)
+  double epTapeOutGain = eptape::kEpOutDefaultFace;         // 0..1 -> output trim -48..+48 dB (0.5 = 0 dB)
+  double epTapeMix = eptape::kEpMixDefaultFace;             // 0..1 -> engine wet/dry mix 0..100 % (STATE CARRIER ONLY: the 2026-12 wave pinned the engine fully wet -- the block Mix owns the blend; knob removed)
+  int epTapeMode = eptape::kEpModeDefault;                  // 0..EpTapeDSP::kNumModes-1 (Echo / Off / SoundOnSound)
+  int epTapePreampType = eptape::kEpPreampTypeDefault;      // 0..EpTapeDSP::kNumPreampTypes-1 (Early / Late)
+  double epTapeMid = eptape::kEpMidDefaultFace;             // 0..1 -> echo tone mid bell -12..+12 dB (0.5 = 0 dB flat)
+  double epTapeWow = eptape::kEpWowDefaultFace;             // 0..1 -> wow depth scale 0..100 % (1.0 = the full wear wobble law)
+  double epTapeFlutter = eptape::kEpFlutterDefaultFace;     // 0..1 -> read-path flutter depth 0..100 % (0.25 = subtle factory shimmer)
+  // The playback-head routing toggles (the TapeEcho head precedent; APPEND-only
+  // tail). Pure 0/1 routing: H1 = the base delay, H2 = 1.9x, H3 = 2.75x.
+  double epTapeHead1 = eptape::kEpHead1Default;       // 0/1: playback head 1 (1x) into the sum
+  double epTapeHead2 = eptape::kEpHead2Default;       // 0/1: playback head 2 (1.9x) into the sum
+  double epTapeHead3 = eptape::kEpHead3Default;       // 0/1: playback head 3 (2.75x) into the sum
   // RackDelay (EffectKind::RackDelay): 80s studio rack delay -- a continuous
   // 10..1500 ms time (stored 0..1) plus feedback/drive/HP/Dark/bits. Defaults
   // MUST match ChainBlock.h + RackDelay.h (house rule; the vint/rate48/bits/high

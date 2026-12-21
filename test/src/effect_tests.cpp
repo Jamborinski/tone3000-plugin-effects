@@ -657,7 +657,7 @@ TEST(DelayTest, TapeEvenCombPassAndNull) {
   // Four heads in [T/2, T] at even spacing T/6 (T = 12000 -> heads at
   // 6000/8000/10000/12000): the four phasors cancel exactly at 12 Hz, while
   // 24 Hz (both a feedback resonance and the full-pass of the comb) passes.
-  // That notched comb is the Space-Echo character.
+  // That notched comb is the Cosmic-Echo character.
   auto ampAt = [&](double freq) {
     Delay d;
     d.prepare(kFs);
@@ -1520,7 +1520,7 @@ TEST(ChorusTest, OutputIsABoundedPureDelay) {
 // ---- 2026-10-06: the six delay modes (final nameplate set) ---------------
 // 0 Digital, 1 Tape, 2 BBD, 3 Mod, 4 Magnetic, 5 MemGuy.
 //
-// Magnetic (4) -- WARBLY TAPE (Binson Echorec line, the physical-stages
+// Magnetic (4) -- WARBLY TAPE (magnetic-echo line, the physical-stages
 // spec): the Tape head+core law (NAB E -> tanh core -> D, ~15 kHz ceiling)
 // around a tap that WAVES at the mode's UNIQUE wobble RATE (sigMagRate,
 // real Hz), the shared Mod knob = wobble DEPTH. The ~15 kHz ceiling also

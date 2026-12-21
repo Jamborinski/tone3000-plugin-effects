@@ -439,7 +439,7 @@ class Reverb {
   // dual-decay) is modelled with TWO low-pass laws:
   //   (a) the mode-wash loop is low-passed (more at high Bass -> the LOW tail
   //       survives the HIGH tail longer = the Bass shelf, LF extends);
-  //   (b) the output is low-passed even more (a steeper HF cap, the Abbey Road
+  //   (b) the output is low-passed even more (a steeper HF cap, the classic studio
   //       ~10 kHz humidity cap: the HF decays fast regardless of Decay).
   // No metallic ring (no per-tap resonance), no plate bloom (the loop low-pass
   // is the only HF law, and the output adds a second cap). Gated
