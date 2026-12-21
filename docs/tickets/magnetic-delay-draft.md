@@ -97,7 +97,7 @@ magnetic-echo slot)
   *what the hardware does*, not as a request to ship them — the linear
   lane (brickwall + matrix + swell + locked taps) is the initial scope.
 - **Reference emulations to hear against (guard candidates, not code
-  sources):** Catalinbread Echorec, Dawner (Prince) Boonar — the two
+  sources):** Catalinbread magnetic echo, Dawner (Prince) Boonar — the two
   named in the user's own material. Plus the original Binson recordings
   the Abbey Road article cites as the heard benchmark (Pink Floyd 'Time',
   'Shine On You Crazy Diamond', 'Interstellar Overdrive', 'Astronomy
@@ -113,7 +113,7 @@ magnetic-echo slot)
   hardware-variant question (drum size / mains frequency / unit age
   vary — the 50/60 Hz split alone would scale the period). The
   **measurement pass** (per `ir-reverb-training.md`) on a real Binson
-  Echorec recording is what picks the shipped T; until then both stay
+  magnetic echo recording is what picks the shipped T; until then both stay
   logged as candidates, neither baked in. The musical-subdivision
   property is invariant to which T wins.
 
@@ -193,7 +193,7 @@ OpenWiki update, Windows standalone exe stage.
 ## Research references (gitignored, local-only)
 - User blueprint (m00551, in-ticket above) — 4-tap ladder T/2T/3T/4T,
   ~108 ms class, 12-position matrix, AC bias → ~5–10 kHz brickwall,
-  Swell feedback, tube preamp (nonlinear, out), Catalinbread Echorec +
+  Swell feedback, tube preamp (nonlinear, out), Catalinbread magnetic echo +
   Dawner Boonar as heard references.
 - Effectrode Binson knowledge base (technical docs + service manuals, free,
   the definitive modern reference on real Binson internals — the most
