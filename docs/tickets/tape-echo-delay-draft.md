@@ -4,16 +4,16 @@ Status: **DRAFT — user material received** (user, 2026-10-14: "lets also
 make a ticket for tape echo delay type"). Per the user's standing decision
 (m00551, "we can just add echorec as a subtype for tape even if it
 technically isnt" — the same principle the tape ticket already applies to
-RE-201/tape echo), the tape echo **ships as a reserved typed slot on the
+cosmic echo/tape echo), the tape echo **ships as a reserved typed slot on the
 tape/delay block** — currently `type 2` in
 `docs/tickets/tape-delay-draft.md`. This ticket is its research/spec
-home (same shape as `magnetic-delay-echorec-draft.md` and the 140 plate
+home (same shape as `magnetic-delay-draft.md` and the 140 plate
 type relationship): blueprint + material + measurement pass live
 here, implementation is the tape ticket's tape echo slot.
 
 ## Character (the thing to preserve, per the heard record)
 The tape echo is a **tape** delay (single tape path, speed-type — same
-lane as the generic tape ticket, NOT the Echorec's locked-matrix lane),
+lane as the generic tape ticket, NOT the magnetic echo's locked-matrix lane),
 famous for:
 - a **single continuous delay time** set by tape travel (the classic
   "Delay" handle; the unit's travel is a fraction of a second —
@@ -24,7 +24,7 @@ famous for:
 - a **Spring** toggle: tape path + spring tank — our chain already has
   the spring block for that lane (cross-link, don't duplicate),
 - its flutter/motor character (tape = wow/flutter present, the OPPOSITE
-  of the Echorec's locked-tap lane — the flutter/wow LFO pattern from
+  of the magnetic echo's locked-tap lane — the flutter/wow LFO pattern from
   the generic tape ticket type carries over),
 - soft harmonic character on the tape print (the saturation lane —
   nonlinear, out of the initial linear scope, same exclusion rule as
@@ -64,7 +64,7 @@ the measurement pass per `ir-reverb-training.md`).
   UNVERIFIED and must not be quoted as known.
 - **jatinchowdhury18/AnalogTapeModel** (GPL v3, CHOW Tape, DAFX-19
   physical tape model) — the nonlinear tape-saturation lane reference
-  (same as the Echorec ticket logged it); structure/ideas only per the
+  (same as the magnetic-echo ticket logged it); structure/ideas only per the
   house rule; OUT of the initial linear scope.
 - **charlesvestal/schwung-space-delay** (**MIT**, charlesvestal,
   Ableton Move module) — the cheapest reference in the batch, read in
@@ -74,7 +74,7 @@ the measurement pass per `ir-reverb-training.md`).
   L/R width with a documented width-level-comp** `1/sqrt(1−0.5·width)`
   (capped ×1.333) and mixed ping-pong input routing — a clean,
   permissive template for the width/mix/feedback plumbing on ANY of our
-  delay types (generic, RE-201, tape echo, Echorec); deliberately a
+  delay types (generic, cosmic echo, tape echo, magnetic echo); deliberately a
   *utility* delay (~0.013 ms/block) vs its project's separate
   "Tape Echo 2" (3-head + spring, ~0.37 ms/block) — the two-tier
   utility-vs-character split is a useful packaging precedent for how
@@ -107,7 +107,7 @@ ZEPPELIN", no position→delay map; no head/tap spec). Measured (probe
 - **Stereo**: pos 1,2,3,5,8,9,10,11 have **R = L (R−L = 0)**; pos 4s, 6s,
   7 carry a **R-EARLIER echo** (R at 28.7/29.3/46.5 ms, i.e. −179/−266/
   −399 ms vs L) — an early cross-bounce on R, a genuine stereo variant,
-  NOT a fixed Haas offset like RE-201's R-is-later. So this family has
+  NOT a fixed Haas offset like the cosmic echo's R-is-later. So this family has
   **NO uniform stereo law**: default stereo = mono-duplicate; the
   R-earlier variant only on the "S" (4s/6s) + pos-7 files.
 - **~3.5 ms pre-gain print** on L in nearly every file = record-head

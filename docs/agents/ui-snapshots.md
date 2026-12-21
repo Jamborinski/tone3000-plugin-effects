@@ -3,8 +3,10 @@
 > **Load before:** touching `plugin/ui/testbed/**` (TileShot, Compare,
 > goldens), regenerating baselines, or fixing a layout bug found in a shot.
 > **The one line that matters:** a golden is a **deliberately approved**
-> pixel baseline — `--regen` is a human act, never CI; a changed look gets
-> re-shot and **human-reviewed** before it commits.
+> pixel baseline — regeneration runs during verification waves under
+> **operator approval** with an eyeball drift review of every changed
+> golden; a suspected-regression drift is **never** regenerated (flag it,
+> fix it first). A changed look gets re-shot and reviewed before it commits.
 > **OpenWiki mirror (descriptive):** [`openwiki/systems/ui/`](../../openwiki/systems/ui/page.md) Testbed section (modes / selftest / capture / bench) — this
 > file stays the golden-workflow RULE set.
 
@@ -108,4 +110,4 @@ explicit UTF-8 pointer: `juce::String (juce::CharPointer_UTF8 ("text \u2014"))`.
 - Regenerating the FIRST baseline: shoot all 16, eyeball each, then `--regen`
   each into `goldens/` and commit — that baseline is the review, not a
   formality.
-- Do not add CI wiring for this; the approval gate is the human.
+- Do not add CI wiring for this; regen is agent-run only with explicit operator approval per wave (2026-12 ruling: the doc's former "human act" phrasing was stale — goldens regenerate automatically in this repo's real workflow, with the eyeball drift review as the gate).

@@ -5,7 +5,7 @@ Status: **DRAFT — scope decision made** (user, 2026-10-14):
 spring) — we can use the RE201 as the main inspiration but we can later add
 a tuned tape subtype for the RE 201 and tape echo."**
 
-⇒ The block ships as a **generic tape delay** (type 0), RE-201 as the primary inspiration. A **`type` axis** is the intended end-state (same mechanism as our reverb block's type axis: `Params::type[mode]`, `numTypes()`, `defaultDialsForType()`), with slots reserved for tuned later subtypes — **RE-201** (3-head matrix + spring-tank-after) and **tape echo** (2-head, ~0.45 s class, spring + 13-step feedback selector, per public material) — implemented later per-tuned-subtype (measure-first, same lane as the 140 plate type). **INITIAL TICKET = generic type 0 ONLY** (user, 2026-10-14: "for the initial tape ticket we are just doing the generic type based on our research") — the type axis is documented as the end-state, not wired in this ticket. The generic default is shaped with the end-state in mind (delay range, dry-wet, tone chosen to stay reusable when the tuned types land). This is the same pattern the plate track uses ("140" = a plate type, generic plate = default) and the pattern AGENTS.md's mode/subtype rule explicitly endorses ("a mode + model may carry its own neutral defaults + reference law — it must keep the generic/shared mechanism").
+⇒ The block ships as a **generic tape delay** (type 0), cosmic echo as the primary inspiration. A **`type` axis** is the intended end-state (same mechanism as our reverb block's type axis: `Params::type[mode]`, `numTypes()`, `defaultDialsForType()`), with slots reserved for tuned later subtypes — **cosmic echo** (3-head matrix + spring-tank-after) and **tape echo** (2-head, ~0.45 s class, spring + 13-step feedback selector, per public material) — implemented later per-tuned-subtype (measure-first, same lane as the 140 plate type). **INITIAL TICKET = generic type 0 ONLY** (user, 2026-10-14: "for the initial tape ticket we are just doing the generic type based on our research") — the type axis is documented as the end-state, not wired in this ticket. The generic default is shaped with the end-state in mind (delay range, dry-wet, tone chosen to stay reusable when the tuned types land). This is the same pattern the plate track uses ("140" = a plate type, generic plate = default) and the pattern AGENTS.md's mode/subtype rule explicitly endorses ("a mode + model may carry its own neutral defaults + reference law — it must keep the generic/shared mechanism").
 
 ## Staged research (idea-level, clean-room)
 - **Tape-position delay, not fixed line + tap:** moving read head with
@@ -24,7 +24,7 @@ a tuned tape subtype for the RE 201 and tape echo."**
 - Transferable ideas for R2 Mod (current ticket): modulation depth
   proportional to tail/delay length; slew the modulated target.
 
-### User resource 2026-10-13: RE-201 hardware blueprint (web article "RE-201 Space Echo Architectural Blueprint")
+### User resource 2026-10-13: cosmic-echo hardware blueprint (web article "RE-201 Space Echo Architectural Blueprint")
 Hardware topology confirmed by the user-supplied resource: **one continuous
 tape loop, one record head, three FIXED playback heads (Tap 1/2/3), spring
 tank after the matrix** — the three echo times are physical distances
@@ -32,7 +32,7 @@ off the record head, not three independent delays. Concrete architecture
 rules (article + code-structure sketch; used as spec, not as source):
 - **Single ring buffer + fixed ratios:** one buffer, three read taps at
   locked physical-distance ratios (the article's numbers = 1.0 / 1.45 /
-  2.12 of a base tape length; the fixed 1×/2×/3× in RE201models is the
+  2.12 of a base tape length; the fixed 1×/2×/3× in cosmic-echo models is the
   minimal same-pattern form). Changing the delay time = **spinning the
   tape**, so ONE parameter (speed/delay length) moves all three taps
   together — the pitch-bend glitch is a feature, not a bug (the taps stay
@@ -46,19 +46,19 @@ rules (article + code-structure sketch; used as spec, not as source):
   plus **motor torque ballistics**: the user's knob target passes through
   a heavy 1-pole (inertia) before it becomes the tape speed — the
   ballistics-before-offset rule again (matches the local ref's 0.7 s slew
-  and RE201models' α=0.5 one-pole).
+  and cosmic-echo models' α=0.5 one-pole).
 - **Tape wear / TSDE:** high-pass in front, low-pass after; the
   low-pass (feedback-loop wear) means each re-pass gets darker —
   frequency-dependent loss compounds per loop (already in spec: LP/HP
   around the path + saturation; the per-pass compounding is the
-  RE201models TSDE coupling to confirm against the real-thing
+  cosmic-echo models TSDE coupling to confirm against the real-thing
   behaviour).
 - **Saturation options:** erf/tanh sigmoid (cheap — matches our local
   ref's fasttanh route) vs WDF preamp sag vs physical Langevin
   hysteresis (out of linear scope — separate future lane). The article
   also names **WDF transistor-preamp modeling** (bass sag when pushed)
   as a distinct stage worth keeping out of the linear delay spec.
-- **Spring tank after the matrix** (article framing) — the real RE-201's
+- **Spring tank after the matrix** (article framing) — the real cosmic echo's
   spring reverb sits downstream of the delay matrix; our chain already
   treats reverb as a separate block, so this is architectural context,
   not a code requirement.
@@ -88,12 +88,12 @@ speedups.
 - **cyrusasfa/TapeDelay** (JUCE, 2019, **no LICENSE file**, self-described
   WIP with bugs — do NOT use as a code reference; recorded for
   provenance only). Structure worth noting: parameters include
-  `readHeadMix` (RE-201 3-head matrix), `density` (head separation),
+  `readHeadMix` (cosmic-echo 3-head matrix), `density` (head separation),
   `lfoRate/lfoAmount` (flutter/wow), `tapeSpeed`; linear interpolation
   (their own note: "replace with 3rd-order Hermite"), single delay
   buffer with `dpw - rampedDelayTime·sampleRate` read offset — i.e. the
   **length-type** implementation the DAFX-18 paper explicitly contrasts
-  against the speed-type behaviour a real RE-201 has. Useful as the
+  against the speed-type behaviour a real cosmic echo has. Useful as the
   "common wrong-answer" to know what NOT to ship.
 - **dllim/anotherdelay** (**MIT**): LFO-based flutter (2.5–5.0 Hz,
   depth ±0.2 samples) + wow (0–2.5 Hz, depth ±0.2) as two independent
@@ -101,16 +101,16 @@ speedups.
   "flutter+wow as LFO modulation of the read pointer" pattern; saturation
   via a separate distortion stage (erf/hard-clip, out of linear scope);
   reverb is JUCE's built-in Reverb class (convolution-style, not our
-  parametric path). Same lane as RE201models for the flutter/wow detail;
+  parametric path). Same lane as cosmic-echo models for the flutter/wow detail;
   less interesting than the DAFX-18 paper for the core algorithm.
 - **DAFx-18 paper (Zavalishin & Parker, Native Instruments, Aveiro 2018)** —
   THE core algorithm for this ticket; open (DAFX proceedings are freely
   available). Key results extracted:
   - **Length-type vs speed-type** delay: length-type (variable-length
     ringbuffer, delay-time knob) has erratic overlapping pitch changes
-    under feedback; speed-type (Space Echo, Speed-style: tape speed
+    under feedback; speed-type (cosmic echo, Speed-style: tape speed
     knob) has pitch shift defined by the **ratio of entry-to-exit speed**
-    → consistent, musical pitch-glide on speed changes. RE-201 is
+    → consistent, musical pitch-glide on speed changes. The cosmic echo is
     speed-type → we must implement speed semantics, not delay-time
     semantics, for the modulated core.
   - **Tape equation** (the continuous-time core): ∫v(τ)dτ (over the
@@ -159,7 +159,7 @@ speedups.
   or ResearchGate). Logged here so it's not silently dropped.
 
 
-## Scope (2026-10-14 scope decision, user — generic-first, RE-201-inspired,
+## Scope (2026-10-14 scope decision, user — generic-first, cosmic-echo-inspired,
 tunable types later)
 - **Block type**: new chain block, `Tape` (its own tile, its own block in
   `ChainBlock.h` + the four state places, same wiring as the conv delay
@@ -175,7 +175,7 @@ tunable types later)
     as R2 Mod in the current reverb ticket.
   - **Flutter + wow**: two independent low-amplitude LFOs on the read
     pointer (flutter high, wow low — the `dllim/anotherdelay` pattern,
-    the simplest correct form); optional noise component (RE201models
+    the simplest correct form); optional noise component (cosmic-echo models
     ×0.35 class) as a detent later.
   - **Feedback + tone**: feedback knob (with the saturation/feedback
     joint-stability rule), LP + HP around the echo path (wear per loop),
@@ -190,14 +190,14 @@ tunable types later)
 - **`type` axis (END-STATE, reserved — NOT wired in the initial ticket)**:
   - `type 0` (THIS ticket): generic 1-head tape delay, speed-type core
     as above, flutter/wow/feedback/tone/saturation/dry.
-  - `type 1` (later, RE-201): 3 read taps **1 : ~2 : ~3 of a base T**,
+  - `type 1` (later, cosmic echo): 3 read taps **1 : ~2 : ~3 of a base T**,
     **T ≈ 107 ms (MEASURED, 2026-10-14)** — user-supplied head IR set
     (PastToFutureReverbs, see `research/re201-heads-data.txt` +
     `research/probe_re201_heads.py`): dominant peaks H1 107.08 ms,
     H2 210.15 ms (1.96×), H3 307.81 ms (2.87×) → musical
     subdivision, closest match to the blueprint's 108 ms (T), NOT the
     Abbey Road Institute's 74 ms (that's a Binson-class unit, the
-    Echorec lane) and NOT an exact 1/2/3. **Head 4 is UNRESOLVED**: the
+    magnetic-echo lane) and NOT an exact 1/2/3. **Head 4 is UNRESOLVED**: the
     vendor "Head 4" file carries TWO strong arrivals (~207 and ~307 ms)
     = composite/odd, so 4T is an **open slot, not a default**. Stereo
     law is **per-head R-is-later** (R−L = +10.8 / +32.4 / +40.7 / +19.7
@@ -225,19 +225,19 @@ tunable types later)
     `defaultDialsForType()` positions; ladder values UNVERIFIED — Spec
     side, see Scribd + measurement pass), Tone LP on the repeats path,
     **stereo default = mono-duplicate** (most measured files have R = L;
-    pos 4s/6s/7 carry an R-EARLIER cross-bounce, not the RE-201 R-is-
+    pos 4s/6s/7 carry an R-EARLIER cross-bounce, not the cosmic-echo R-is-
     later law), spring = chain-routing pointer to the spring block (not
     an internal tank). Full research/spec home + material:
     `docs/tickets/tape echo-delay-draft.md`.
-  - (Note, 2026-10-14): the **Echorec/magnetic (wire)** type is a SEPARATE
-    ticket now (`docs/tickets/magnetic-delay-echorec-draft.md`), but the
+  - (Note, 2026-10-14): the **magnetic-echo (wire)** type is a SEPARATE
+    ticket now (`docs/tickets/magnetic-delay-draft.md`), but the
     user resolved the block-vs-type question the same day: **"we can just
     add echorec as a subtype for tape even if it technically isnt"** (m00551)
     — i.e. when it ships it lands as a type slot on THIS delay block's type
     axis, wire-vs-tape distinction acknowledged and waived for UX
     simplicity. Reserved as `type 3` below; its own measurement pass +
-    blueprint material live in the Echorec ticket as the research home.
-  - `type 3` (later, Echorec / magnetic): **locked** 4-tap ladder
+    blueprint material live in the magnetic-echo ticket as the research home.
+  - `type 3` (later, magnetic-echo): **locked** 4-tap ladder
     1×/2×/3×/4× of a base T (user blueprint: T ≈ 108 ms → 108/216/324/
     432 ms; Abbey Road Institute measured hardware: 74/148/222/296 ms —
     TWO DIFFERENT T's, both musically-rational 1:2:3:4; real unit = the
@@ -255,7 +255,7 @@ tunable types later)
     (own ticket, same exclusion as the other tickets); **wow/flutter is
     an artefact of poor maintenance, NOT the Binson sound** (Effectrode:
     a properly setup unit has inaudible pitch fluctuation + good FR) —
-    the Echorec lane keeps delay LOCKED, no LFO; motor is AC-mains-
+    the magnetic-echo lane keeps delay LOCKED, no LFO; motor is AC-mains-
     synchronous (delay-time stability tied to 50/60 Hz — no speed knob;
     the delay length is a mechanical constant). Reference material:
     Effectrode Binson knowledge base (technical docs + service info, free),
@@ -263,7 +263,7 @@ tunable types later)
     `AnalogTapeModel` (GPL v3, CHOW Tape DAFX-19 physical model — nonlinear
     lane, ideas/structure only), `chowdsp_wdf` (BSD-3 WDF — tube preamp WDF
     building blocks, reference only per house rule). See
-    `docs/tickets/magnetic-delay-echorec-draft.md`.
+    `docs/tickets/magnetic-delay-draft.md`.
   - Type switching = **Hann crossfade** between the two tap layouts
     (no click on switch) — the same crossfade rule the local
     spring-tape-ref's mode switch uses; the type axis reuses the mode
@@ -288,13 +288,13 @@ tunable types later)
   the tuned types land with their own reference-IR material + measurement
   passes, same lane as the 140 plate type did).
 - **NOT in this ticket (follow-up / own lanes)**:
-  - RE-201 and tape echo tuned subtypes (their own tickets, own
+  - cosmic echo and tape echo tuned subtypes (their own tickets, own
     measurement passes — user confirmed they come later, after the generic
     type ships).
   - WDF preamp / Langevin hysteresis (nonlinear lane — out of linear-
     scope, same exclusion treatment as the spring ticket's
     nonlinear-exclusion decision).
-  - The RE-201 spring tank itself (the spring ticket's territory, cross-
+  - The cosmic-echo spring tank itself (the spring ticket's territory, cross-
     linked).
 
 ## Closeout protocol (standard)

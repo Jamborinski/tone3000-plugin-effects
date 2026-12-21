@@ -1,21 +1,21 @@
-# Ticket — Magnetic delay type (Echorec-based wire-delay rewrite)
+# Ticket — Magnetic delay type (magnetic-echo-based wire-delay rewrite)
 
 Status: **DRAFT — scope decision made** (user, 2026-10-14):
 - "lets open a ticket for a magnetic delay type rewrite (based on the
-  echorec)" — the Echorec is its own tracked ticket for research/spec,
+  echorec)" — the magnetic echo is its own tracked ticket for research/spec,
   landing later as a tuned subtype.
 - **Block-vs-type question RESOLVED** (user, same day, m00551): **"we
   can just add echorec as a subtype for tape even if it technically
-  isnt"** — the Echorec ships as a **type slot on the tape/delay
+  isnt"** — the magnetic echo ships as a **type slot on the tape/delay
   block's `type` axis** (see `docs/tickets/tape-delay-draft.md`, now
-  reserved as the Echorec slot), NOT as a separate block. Wire-vs-tape
+  reserved as the magnetic-echo slot), NOT as a separate block. Wire-vs-tape
   physical distinction (locked taps + matrix vs speed-type modulation)
   is acknowledged and waived for UX simplicity — one delay block, the
   type cycler carries the differences (same mechanism as the reverb
   block's type axis: `Params::type[mode]`, `numTypes()`,
   `defaultDialsForType()`).
 
-This ticket is the Echorec lane's **research/spec home**: its blueprint,
+This ticket is the magnetic-echo lane's **research/spec home**: its blueprint,
 material, and measurement pass live here; when it goes live it is
 implemented as the reserved type slot in the tape ticket. That is the
 same shape as the 140 plate type (its own research home, shipped
@@ -23,7 +23,7 @@ as a type, not a block).
 
 ## Scope (2026-10-14, user-confirmed) — lands as a TYPE of the delay block
 (research/spec home HERE; implementation = the tape ticket's reserved
-Echorec slot)
+magnetic-echo slot)
 - **Core (linear, in scope):**
   - **Locked 4-tap delay ladder**: heads at **T / 2T / 3T / 4T** — two
     candidate base values from the user's material (see below), BOTH
@@ -80,7 +80,7 @@ Echorec slot)
     new-maintenance Binson sound has inaudible pitch fluctuation + good
     FR; wow/flutter is an *artefact of poor maintenance* — idler-wheel
     dents, oil, mains fluctuation). This is the OPPOSITE of the tape
-    ticket's flutter/wow LFOs — the Echorec lane keeps the taps LOCKED
+    ticket's flutter/wow LFOs — the magnetic-echo lane keeps the taps LOCKED
     (its signature is the fixed subdivisions + the matrix, not the
     drift). Optional "aged" mode (wow/flutter + mushy tone) is a
     possible future detent, NOT the default; it is a separate research
@@ -119,12 +119,12 @@ Echorec slot)
 
 ## Relationship to the other tickets
 - `docs/tickets/tape-delay-draft.md` — the **generic tape** (speed-type,
-  Zavalishin & Parker DAFX-18) with RE-201/tape echo tuned types
-  reserved. The **Echorec is NOT a tape** — it is wire, and its defining
+  Zavalishin & Parker DAFX-18) with cosmic echo/tape echo tuned types
+  reserved. The **magnetic echo is NOT a tape** — it is wire, and its defining
   property (locked taps + matrix) is the *opposite* of the tape lane's
   defining property (speed-type modulation). If the user calls it a
   "type", both live under one delay block's type axis (generic tape =
-  type 0, RE-201, tape echo, Echorec/magnetic as further types); if a
+  type 0, cosmic echo, tape echo, magnetic-echo as further types); if a
   separate block, it gets its own tile. **Blocked on the user's
   word.** The 12-position-class matrix + multi-tap-frozen-taps pattern
   is reusable across whichever shape wins if it wants.
@@ -140,14 +140,14 @@ User links, read this turn:
   article. Key points folded into the spec above: (a) wow/flutter is an
   artefact of poor maintenance, not the Binson sound — a new/properly
   set-up machine has inaudible pitch fluctuation + good FR (→ the
-  Echorec lane keeps taps LOCKED, no default LFO); (b) the head + drum
+  magnetic-echo lane keeps taps LOCKED, no default LFO); (b) the head + drum
   + tube signal path together define the transfer function (→ the
   brickwall LP is the linear capture, the tube preamp is the nonlinear
-  lane, same split); (c) pushing to self-oscillation, the Echorec is a
+  lane, same split); (c) pushing to self-oscillation, the magnetic echo is a
   sound synthesizer as well as a delay — the Swell mode's reverb-like
   tail is the design intent, not an accident; (d) the delay length is
   a physical constant set by mains frequency (50/60 Hz) + drum
-  geometry, i.e. there is no "speed" knob on a real Echorec — the
+  geometry, i.e. there is no "speed" knob on a real magnetic echo — the
   plugin's delay length is therefore a per-type constant (or a
   cosmetic detent around it), not a free knob.
 - **Abbey Road Institute, "When you say Pink Floyd, you say Binson
@@ -162,9 +162,9 @@ User links, read this turn:
   physical tape-saturation model) — the nonlinear-lane reference for
   the tape-saturation side (Langevin-class magnetization ODE); ideas/
   structure only per the house rule, NOT a source for the linear
-  Echorec lane (which is the delay/matrix/tone, not the saturation).
+  magnetic-echo lane (which is the delay/matrix/tone, not the saturation).
 - **Chowdhury-DSP/chowdsp_wdf** (BSD-3, Wave Digital Filters, header-
-  only C++) — the library the Echorec's tube preamp would be modeled in,
+  only C++) — the library the magnetic-echo's tube preamp would be modeled in,
   IF the nonlinear lane goes live; reference only (house rule: adapt,
   don't copy; comments rewritten; constants re-derived against our own
   references), and OUT of the initial linear scope.
@@ -177,7 +177,7 @@ User links, read this turn:
   spec).
 
 ## Discipline
-Clean-room (AGENTS.md hard rule): no copying of any existing Echorec
+Clean-room (AGENTS.md hard rule): no copying of any existing magnetic-echo
 emulation's code/curves — the user's blueprint and the two articles
 above are the source of truth for *what*; our own implementation
 (constants re-derived against any reference recording we obtain at the
@@ -210,10 +210,10 @@ OpenWiki update, Windows standalone exe stage.
   guard-candidates for the measurement pass, per `ir-reverb-training.md`.
 
 ## Relationship to the other tickets (re-confirmed 2026-10-14)
-- `docs/tickets/tape-delay-draft.md` — **the Echorec now lives as a
+- `docs/tickets/tape-delay-draft.md` — **the magnetic echo now lives as a
   reserved `type` slot there** (user, m00551); this ticket remains its
   research/spec home. The tape ticket's generic type (speed-type, DAFX-
-  18 core) and the Echorec type (locked, mains-synced) are
+  18 core) and the magnetic-echo type (locked, mains-synced) are
   fundamentally different delay behaviours sharing one block + cycler —
   the same pattern the reverb block's type axis uses (different engines
   per type, same shared mechanism). If the user ever revisits the
