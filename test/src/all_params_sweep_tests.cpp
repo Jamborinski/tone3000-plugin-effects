@@ -328,9 +328,12 @@ const std::vector<KindSpec>& kindTable() {
       {EffectKind::AmpSpring, "ampspring", "AmpSpring", true, "ampSpringModel", 8, 1,
        kRenderLen, 0.5, false, false, false, false, "ampSpringPreampType", true,
        nullptr, "ampSpringMixMode", 3, {{"ampSpringDucking", 0.8}}, 5},
-      // EP Tape: the stereo tape echo. The mode axis epTapeMode (0..2: Echo /
-      // Off / SoundOnSound) is the kind's mode axis -- a menu param outside
-      // paramsFor -- so it rides the synthesized intModeAxis (all 3 modes
+      // EP Tape: the stereo tape echo. The mode axis epTapeMode (0..9: the
+      // three topologies Echo / Off / SoundOnSound + the seven appended
+      // character voicings Studio / Vintage / Worn / Slap / Dub / Cosmic /
+      // Punch) is
+      // the kind's mode axis -- a menu param outside
+      // paramsFor -- so it rides the synthesized intModeAxis (all 10 modes
       // pairwise-audible per eptape_tests.cpp's ModesProduceDistinctOutputs).
       // The factory detent is Echo (mode 0, the NON-bypass full engine), and
       // the harness's knob passes render the FACTORY mode (modeOverride is
@@ -338,9 +341,10 @@ const std::vector<KindSpec>& kindTable() {
       // paramsFor knob is live at the detent and NO companion/exempt row is
       // needed (the Off/SOS modes' inert echo knobs are a mode property, pinned
       // by eptape_tests.cpp, not a sweep liveness gap). The PREAMP axis
-      // epTapePreampType (0..1: Early / Late) is a selector outside paramsFor
+      // epTapePreampType (0..8: Early / Late / FET / Tube / Clean / Grit /
+      // Modern / Fat / Air) is a selector outside paramsFor
       // (the AmpSpring ampSpringPreampType precedent), so it rides toggleParam
-      // -- swept {0,1} (toggleCount=2) with the cluster + pairwise-audibility
+      // -- swept {0..8} (toggleCount=9) with the cluster + pairwise-audibility
       // law. 1 s render: the 270 ms factory delay + its feedback repeats land
       // in-window (the TapeEcho/RackDelay law).
       // The WOW knob scales the WEAR wobble law's depth, and the factory Age
@@ -349,8 +353,9 @@ const std::vector<KindSpec>& kindTable() {
       // the ampSpringDucking/c1ChorusVib precedent (age 0.5 makes the wobble
       // audible). Mid (centre-flat bell) and Flutter (25 % factory shimmer)
       // are live at the detent with no companion.
-      {EffectKind::EpTape, "eptape", "EpTape", true, "epTapeMode", 3, 1,
-       kDelayRenderLen, 0.5, false, false, false, false, "epTapePreampType", true},
+      {EffectKind::EpTape, "eptape", "EpTape", true, "epTapeMode", 10, 1,
+       kDelayRenderLen, 0.5, false, false, false, false, "epTapePreampType", true,
+       nullptr, nullptr, 0, {}, 9},
   };
   return t;
 }

@@ -84,14 +84,12 @@ constexpr double kFlutterDepth = 0.0005;
 // to unity at the factory point.
 constexpr double kWetCalibTrim = 2.5198;  // 1 / (0.707 * 0.562341), rounded
 
-// The character level makeup (the 2026-12 UI tweak wave calibration): the
-// Early front end renders +0.697 dB hotter than the darker Late stage at the
-// 1 kHz calibration point (measured Early/Late spread 0.708 dB). This LEVEL-
-// ONLY makeup (Late stays at unity) level-matches the two characters without
-// touching their tone character; the preamp-spread and Off/SOS unity gates
-// depend on it (the old 50 % dry blend used to mask the difference).
-constexpr double kPreampMakeupEarly = 0.9232;  // 10^(-0.697/20)
-constexpr double kPreampMakeupLate = 1.0;
+// The character level makeups live in EpTapeRanges.h's kEpPreampVoicings
+// table now (the modes wave moved the design points there): the Early row
+// keeps the 2026-12 UI-tweak-wave calibration (makeup 0.9232 = 10^(-0.697/20)
+// -- the LEVEL-ONLY trim that matched the +0.697 dB hotter Early front end
+// to Late at the 1 kHz calibration point, measured spread 0.708 dB), and the
+// appended characters each carry their own calibrated makeup.
 
 // The tape hiss lowpass corner (Hz) — the bed's spectral tilt.
 constexpr double kHissLpHz = 6000.0;
@@ -183,7 +181,7 @@ static float tapeSat(float x) {
 // ---------------------------------------------------------------------------
 // TapePreamp
 // ---------------------------------------------------------------------------
-void EpTapeDSP::TapePreamp::design(double sampleRate, int type, double preLpHz,
+void EpTapeDSP::TapePreamp::design(double sampleRate, double preLpHz,
                                    double clipThresh, double preEmph,
                                    double makeup) {
   // The DC blocker: a one-pole HP at ~8 Hz. Its coefficient is the decay
@@ -193,13 +191,12 @@ void EpTapeDSP::TapePreamp::design(double sampleRate, int type, double preLpHz,
   // LOWPASS form, which annihilated the audible band at -77 dB so the engine
   // rendered no echo in any mode.)
   dcHpA_ = std::exp(-kTwoPi * 8.0 / sampleRate);
-  // Early: the ~2.2 kHz pre-emphasis lift + the asymmetric knee; Late: no
-  // lift, the higher symmetric threshold (the darker, softer stage).
-  // [FALLBACK: the spec names the two characters (Early = ~2.2 kHz
-  // pre-emphasis + asymmetric clip; Late = darker/softer) but not the exact
-  // lift/threshold values; the amounts below are house-derived character
-  // points pinned here.]
-  preEmph_ = (type == 0) ? preEmph : 0.0;
+  // The pre-emphasis lift comes from the character table (EpTapeRanges.h's
+  // kEpPreampVoicings): the Early row lifts 0.5 at the ~2.2 kHz corner, the
+  // Late row is flat, and each appended character carries its own corner +
+  // amount. (The pre-wave `(type == 0)` gate is gone -- the table IS the
+  // law now; the Early/Late rows hold the pre-wave values bit-exact.)
+  preEmph_ = preEmph;
   makeup_ = makeup;
   preLpA_ = 1.0 - std::exp(-kTwoPi * std::min(preLpHz, sampleRate * 0.24) / sampleRate);
   thresh_ = clipThresh;
@@ -274,6 +271,7 @@ void EpTapeDSP::reset() {
     m.flutPhase = m.flutNoiseLp = 0.0;
     m.jitterA = m.jitterB = 0.0;
     m.fbBpZ1 = m.fbBpZ2 = 0.0f;
+    m.fbLpY = 0.0f;
     m.env = 0.0f;
     m.headLpY = 0.0f;
     m.capSmooth = 0.0f;
@@ -312,6 +310,7 @@ void EpTapeDSP::erase() {
     m.flutPhase = m.flutNoiseLp = 0.0;
     m.jitterA = m.jitterB = 0.0;
     m.fbBpZ1 = m.fbBpZ2 = 0.0f;
+    m.fbLpY = 0.0f;
     m.env = 0.0f;
     m.headLpY = 0.0f;
     m.capSmooth = 0.0f;
@@ -361,11 +360,21 @@ void EpTapeDSP::setParams(const Params& p) {
   // The mode-change law: a mode TRANSITION re-inits both transport kernels
   // and snaps the wet mix smoother onto its target (no ramp across a
   // topology change). A same-mode set (the restore path) does not fire it.
-  if (prepared_ && oldMode != params_.mode) {
+  // The TRANSITION law fires on a TOPOLOGY change only (the modes wave): the
+  // appended character voicings (3-8) are all Echo topology, so switching
+  // between two of them (or from Echo into one) keeps the running tape --
+  // only crossing into Off / SoundOnSound (or out of one) re-inits. The
+  // legacy 0/1/2 transitions are unchanged (each is its own topology class).
+  const auto topoClass = [](int mode) {
+    return eptape::epModeIsOff(mode) ? 1
+                                     : (eptape::epModeIsSoundOnSound(mode) ? 2 : 0);
+  };
+  if (prepared_ && topoClass(oldMode) != topoClass(params_.mode)) {
     for (auto& m : mech_) {
       m.phase = m.wowPhase = m.flutterPhase = 0.0;
       m.jitterA = m.jitterB = 0.0;
       m.fbBpZ1 = m.fbBpZ2 = 0.0f;
+      m.fbLpY = 0.0f;
       m.env = 0.0f;
       m.headLpY = 0.0f;
     }
@@ -378,6 +387,13 @@ void EpTapeDSP::setParams(const Params& p) {
 // ---------------------------------------------------------------------------
 void EpTapeDSP::designCoefs() {
   const double sr = sampleRate_;
+
+  // The character voicing (the modes wave): the appended modes (3-8) layer
+  // calibrated offsets over the EXISTING mechanisms below (tone bank, wear
+  // wobble, noise bed, feedback law, wet trim); the legacy rows (0-2) are
+  // the all-identity entries, so those modes render bit-identically to the
+  // pre-wave engine (+0.0 / *1.0 are exact no-ops).
+  const eptape::EpModeVoicing vo = eptape::epModeVoicing(params_.mode);
 
   // The head routing mask (the TapeEcho idiom): each toggle independently
   // adds its read to the playback sum; no active head -> no echo return
@@ -421,7 +437,12 @@ void EpTapeDSP::designCoefs() {
   const double sus = eptape::epSustain(params_.sustain);
   recGain_ = eptape::epRecordLevel(params_.record);
   const double recNorm = recGain_ / 0.707;  // unity at the factory record face
-  loopGain_ = (sus / 5.0) * (sus / 5.0) * recNorm;
+  // The tuning-sweep hook (the ReverbChorusSweep precedent): a positive
+  // override replaces the voicing's loop-gain scalar for the measurement
+  // sweep; 0 = the table value ships.
+  const double loopScale =
+      testLoopGainScale_ > 0.0 ? testLoopGainScale_ : vo.loopGainScale;
+  loopGain_ = (sus / 5.0) * (sus / 5.0) * recNorm * loopScale;
   // The sound-on-sound mode: SUSTAIN is NOT operative — the loop runs at
   // its ring gain (the ~1 dB per-pass loss is the bound). The Off mode has
   // no loop at all.
@@ -430,28 +451,34 @@ void EpTapeDSP::designCoefs() {
 
   // ---- The wet-path levels. ----------------------------------------------
   echoVol_ = eptape::epEchoVolume(params_.volume);
-  wetTrim_ = kWetCalibTrim * echoVol_;
+  wetTrim_ = kWetCalibTrim * echoVol_ * dbToLinear(vo.trimDb);
+  noiseFloor_ = vo.noiseFloor;
   duckDepth_ = eptape::epDuckingPercent(params_.ducking) / 100.0;
-  ageFrac_ = eptape::epAgePercent(params_.age) / 100.0;
+  // The character age bias (the modes wave): a negative bias WEARS the tape
+  // further (more wobble, darker head-gap, more jitter); the legacy rows are
+  // exactly 0, so modes 0-2 are unchanged.
+  ageFrac_ = std::clamp(eptape::epAgePercent(params_.age) / 100.0 + vo.ageBias, 0.0, 1.0);
   inGainLin_ = dbToLinear(eptape::epInDb(params_.inGain));
   outGainLin_ = dbToLinear(eptape::epOutDb(params_.outGain));
 
   // ---- The preamp characters (both mechanisms share the character). ------
-  // Early: the brighter front end (pre-emphasis lift 0.5, tighter knee);
-  // Late: the darker, softer stage (no lift, wider knee).
-  const bool early = (params_.preampType == 0);
+  // The design points come from the character table (EpTapeRanges.h's
+  // kEpPreampVoicings): the Early/Late rows hold the pre-wave values
+  // bit-exact; the appended characters are calibrated over the same four
+  // mechanisms (shelf corner, knee, lift, makeup).
+  const eptape::EpPreampVoicing pv = eptape::epPreampVoicing(params_.preampType);
   for (auto& m : mech_)
-    m.preamp.design(sr, params_.preampType, 2200.0, early ? 1.1 : 1.8,
-                    early ? 0.5 : 0.0,
-                    early ? kPreampMakeupEarly : kPreampMakeupLate);
+    m.preamp.design(sr, pv.preLpHz, pv.clipThresh, pv.preEmph, pv.makeup);
 
   // ---- The tone bank (per channel: bass shelf + mid bell + treble shelf).
   // The mid bell is a 1 kHz peaking filter (kEpMidBellHz/Q); at the centre
   // face (0 dB) the design is the exact passthrough set, so the default is
   // bit-transparent. ----
-  const double bassDb = eptape::epBassDb(params_.bass);
-  const double midDb = eptape::epMidDb(params_.mid);
-  const double trebDb = eptape::epTrebleDb(params_.treble);
+  // The character tone offsets (the modes wave): added to the knob laws;
+  // the legacy rows are exactly 0 dB, so modes 0-2 are unchanged.
+  const double bassDb = eptape::epBassDb(params_.bass) + vo.bassOffDb;
+  const double midDb = eptape::epMidDb(params_.mid) + vo.midOffDb;
+  const double trebDb = eptape::epTrebleDb(params_.treble) + vo.trebleOffDb;
   for (int c = 0; c < 2; ++c) {
     writeLowShelf(toneBass_[c][0], kToneBassHz, bassDb, sr);
     toneBass_[c][1] = toneBass_[c][0];
@@ -465,6 +492,23 @@ void EpTapeDSP::designCoefs() {
   // ---- The in-loop bandpass (the bounded-feedback law). ------------------
   writeBandPass(fbBand_, kLoopBpHz, kLoopBpQ, sr);
 
+  // ---- The character in-loop HF loss (the 2026-12 oscillation-audit
+  // retune). A one-pole on the feedback read between the bandpass and the
+  // saturation: every lap loses its top (the deep/dark repeat character the
+  // high-loop-gain modes are voiced for) AND the bandpass-family loop gain
+  // drops below unity through the controllable Feedback range (the pre-retune
+  // Dub row measured +17.6 dB of climb over 12 s AT the factory 30 %).
+  // loopLpHz == 0 (every legacy row + Studio/Vintage/Worn/Slap) leaves the
+  // stage OFF entirely -- those modes render bit-identically. The sweep hook
+  // (testLoopLpHz_) overrides the corner for the measurement sweep; < 0 =
+  // the table value.
+  const double loopLpHz =
+      testLoopLpHz_ >= 0.0 ? testLoopLpHz_ : vo.loopLpHz;
+  loopLpOn_ = loopLpHz > 0.0;
+  loopLpCoef_ = loopLpOn_
+                    ? 1.0 - std::exp(-kTwoPi * std::min(loopLpHz, sr * 0.24) / sr)
+                    : 0.0;
+
   // ---- The head-gap lowpass (AGE-scaled: a worn tape is darker). ---------
   headGapHz_ = kHeadGapHzWorn + (kHeadGapHz - kHeadGapHzWorn) * ageFrac_;
   headLpCoef_ = 1.0 - std::exp(-kTwoPi * std::min(headGapHz_, sr * 0.24) / sr);
@@ -475,14 +519,15 @@ void EpTapeDSP::designCoefs() {
   // (the frequency law and the 6.2 IPS reference never move): 100 % = the
   // full factory law, 0 % = a steady transport.
   const double wowKnob = eptape::epWowPercent(params_.wow) / 100.0;
-  wowDepth_ = kWowDepth * (1.0 - ageFrac_) * wowKnob;
-  flutterDepth_ = kFlutterDepth * (1.0 - ageFrac_);
+  wowDepth_ = kWowDepth * (1.0 - ageFrac_) * wowKnob * vo.wowScale;
+  flutterDepth_ = kFlutterDepth * (1.0 - ageFrac_) * vo.flutScale;
   wowPhaseInc_ = kWowHz / sr;
   flutterPhaseInc_ = kFlutterHz / sr;
   // The FLUTTER knob layer: an independent, wear-independent depth on the
   // read path (8 Hz sine mixed with lowpassed LCG noise; 0 % = off).
   flutterKnobDepth_ =
-      eptape::kEpFlutterKnobDepth * (eptape::epFlutterPercent(params_.flutter) / 100.0);
+      eptape::kEpFlutterKnobDepth * (eptape::epFlutterPercent(params_.flutter) / 100.0) *
+      vo.flutScale;
   flutPhaseInc_ = eptape::kEpFlutterKnobHz / sr;
   flutNoiseCoef_ = 1.0 - std::exp(-kTwoPi * eptape::kEpFlutterNoiseHz / sr);
   phaseCap_ = eptape::kEpPhaseCapSamples * (sr / 48000.0);
@@ -653,6 +698,13 @@ float EpTapeDSP::mechanismStep(Mechanism& m, double xIn, int bankIdx) {
     m.fbBpZ1 = fbBand_.b1 * read - fbBand_.a1 * y + m.fbBpZ2;
     m.fbBpZ2 = fbBand_.b2 * read - fbBand_.a2 * y;
     fb = static_cast<float>(y);
+    // The character in-loop HF loss (the modes-wave voicings; OFF = skipped
+    // entirely, so the legacy rendering is bit-identical): the one-pole
+    // darkens every lap before the saturation sees it.
+    if (loopLpOn_) {
+      m.fbLpY += static_cast<float>(loopLpCoef_) * (fb - m.fbLpY);
+      fb = m.fbLpY;
+    }
     // The tape saturation (the musical bound) + the safety clip.
     fb = tapeSat(fb * static_cast<float>(kSatDrive));
     fb = std::clamp(fb, -static_cast<float>(kLoopSafetyClip),
@@ -706,7 +758,11 @@ void EpTapeDSP::process(juce::AudioBuffer<float>& buffer) {
   // removed from the UI. The Params.mix field stays as the state carrier
   // (saved projects keep their value); the engine no longer consumes it.
   const double mixTarget = 1.0;
-  const double noiseAmp = eptape::epNoisePercent(params_.noise) / 100.0;
+  // The character noise floor (the modes wave): added to the NOISE knob's
+  // bed fraction; the legacy modes' floor is exactly 0 (knob-only,
+  // unchanged).
+  const double noiseAmp =
+      eptape::epNoisePercent(params_.noise) / 100.0 + noiseFloor_;
   const uint32_t humLen = static_cast<uint32_t>(humTable_.size());
   const uint32_t noiseLen = static_cast<uint32_t>(noiseTable_.size());
   const uint32_t sosMask = sosCap_ - 1;

@@ -372,16 +372,31 @@ static juce::String modeBlurb(const juce::String& kind, int m) {
   if (kind == "rackreverb") return rr[juce::jlimit(0, RackReverb::kNumModes - 1, m)];
   if (kind == "rackDelay") return rd[juce::jlimit(0, RackDelay::kNumModes - 1, m)];
   if (kind == "tapeEcho") return te[juce::jlimit(0, TapeEcho::kNumModes - 1, m)];
-  // EP Tape's three modes (the 2026-12 wave: Echo / Off / SoundOnSound --
-  // display names + blurbs only; the mode ints are the save contract and
-  // never move). Engine truth from EpTapeRanges.h's mode comments.
+  // EP Tape's modes (the 2026-12 wave: the three topologies Echo / Off /
+  // SoundOnSound + the six appended character voicings -- display names +
+  // blurbs only; the mode ints are the save contract and never move).
+  // Engine truth from EpTapeRanges.h's mode comments.
   static const char* ep[EpTapeDSP::kNumModes] = {
       // Echo:
       "the classic single-echo tape delay: the record stage writes the tape rings, the read head returns them through the tone bank, and Feedback (0-100 %) sets the repeats (self-oscillation near 50 %)",
       // Preamp (the engine slot is "Off"):
       "the delay out of the circuit: the preamp + tape-colour stage only (the record write is gated off; the rings drain)",
       // SoundOnSound:
-      "the looping tape-recorder topology: the wet return additionally writes into a ~20 s loop whose passes attenuate ~1 dB each (Feedback not operative here)"};
+      "the looping tape-recorder topology: the wet return additionally writes into a ~20 s loop whose passes attenuate ~1 dB each (Feedback not operative here)",
+      // Studio:
+      "clean / modern / wideband: a touch of top end, a calmer transport, no added wear",
+      // Vintage:
+      "darker and warmer with more wear character: an aged transport wobble, a lifted low end, a rolled-off top",
+      // Worn:
+      "a damaged tape: heavy jitter, dropouts and hiss, a dark worn head gap",
+      // Slap:
+      "tight / bright / short-throw: a fresh forward transport with minimal wobble",
+      // Dub:
+      "deep, dark, max-feedback washes: heavy repeats through a darkened tone bank",
+      // Cosmic:
+      "ambient cosmic echo: heavy wow and flutter, a lifted noise bed, long dreaming tails",
+      // Punch:
+      "mid-forward, snappy, tight-decay aggression: a lifted midrange with a tight fresh transport and dark, short repeats"};
   if (kind == "eptape")
     return juce::String(juce::CharPointer_UTF8(
         ep[juce::jlimit(0, EpTapeDSP::kNumModes - 1, m)]));
@@ -524,10 +539,24 @@ static juce::String eptapeAxisBlurb(const std::string& axisParam, int m) {
   static const char* mode[eptape::kEpNumModes] = {
       "the classic single-echo tape delay: record, playback through the tone bank, Feedback (0-100 %) sets the repeats",
       "Preamp: the delay out of the circuit -- preamp + tape colour only (the rings drain)",
-      "the looping tape-recorder topology: the wet return writes into a ~20 s loop (Feedback not operative)"};
+      "the looping tape-recorder topology: the wet return writes into a ~20 s loop (Feedback not operative)",
+      "clean / modern / wideband: a touch of top end, a calmer transport, no added wear",
+      "darker and warmer with more wear character: an aged transport wobble, a lifted low end, a rolled-off top",
+      "a damaged tape: heavy jitter, dropouts and hiss, a dark worn head gap",
+      "tight / bright / short-throw: a fresh forward transport with minimal wobble",
+      "deep, dark, max-feedback washes: heavy repeats through a darkened tone bank",
+      "ambient cosmic echo: heavy wow and flutter, a lifted noise bed, long dreaming tails",
+      "mid-forward, snappy, tight-decay aggression: a lifted midrange, a tight transport and dark, short repeats"};
   static const char* pre[eptape::kEpNumPreampTypes] = {
       "the brighter front end: ~2.2 kHz pre-emphasis into an asymmetric soft clip",
-      "the darker, softer stage: gentler symmetric saturation with a warmer low-mid bend"};
+      "the darker, softer stage: gentler symmetric saturation with a warmer low-mid bend",
+      "tight lows with a fast aggressive clip and a mid-range crunch",
+      "soft saturation with gentle compression and a rolled-off top",
+      "transparent and high-headroom: the knee barely engages",
+      "hard-edged dirty: the lowest knee and the brightest lift",
+      "hi-fi wideband with subtle glue: a light knee and a touch of lift",
+      "thick low-mid weight through saturation density (the Bass knob owns the literal low end)",
+      "extended shimmering top: an air-band presence shelf above 6.5 kHz"};
   if (axisParam == "epTapePreampType")
     return juce::String(juce::CharPointer_UTF8(
         pre[juce::jlimit(0, eptape::kEpNumPreampTypes - 1, m)]));
@@ -2874,8 +2903,10 @@ void NodeView::refreshModeLine(NodeStrip& st, const ChainItem& b) {
     st.typeB().setVisible(false);
   } else if (k == "eptape") {
     // EP Tape: the mode line carries BOTH header mode axes -- the active
-    // MODE (Echo / Off / SoundOnSound) and the active PREAMP character
-    // (Early / Late; the mode button's two-column menu picks them, the
+    // MODE (Echo / Off / SoundOnSound + the character voicings Studio /
+    // Vintage / Worn / Slap / Dub / Cosmic / Punch) and the active PREAMP
+    // character
+    // (Early / Late / FET / Tube / Clean / Grit / Modern / Fat / Air; the mode button's two-column menu picks them, the
     // gallery tile's header combo + preamp popup are the same axes). The
     // ERASE momentary rides the header slot as a 44-px button (the
     // bbdChorus Clean single-button pattern; the preset bar shifts right
@@ -5193,7 +5224,8 @@ static std::optional<ModeTableEntry> modeTable(const std::string& kind) {
                           [](int m) {
                             return juce::String(ampspring::asModelName(m));
                           }};
-  // EP Tape: the MODE axis (the 3 tape topologies) is the kind's simple-list
+  // EP Tape: the MODE axis (the 3 tape topologies + the 7 appended character
+  // voicings) is the kind's simple-list
   // mode axis -- a menu param outside paramsFor (the gallery tile carries the
   // same axis as its header combo; the PREAMP axis rides the same menu as a
   // second column -- see openModeMenu's eptape branch). The names come from
@@ -5364,10 +5396,12 @@ void NodeView::openModeMenu() {
   }
   if (k == "eptape") {
     // EP Tape: the TWO header mode axes as a stress8-style two-column family
-    // menu -- MODE (the 2 visible tape modes, epTapeMode: Echo + Preamp; the
+    // menu -- MODE (the 9 visible entries, epTapeMode: Echo + Preamp + the 7
+    // character voicings Studio / Vintage / Worn / Slap / Dub / Cosmic /
+    // Punch; the
     // engine's SoundOnSound slot stays hidden from the UI -- a legacy project
     // saved in it still loads and the mode line shows its stored name) and
-    // PREAMP (the 2 record-stage characters, epTapePreampType). Neither axis
+    // PREAMP (the 9 record-stage characters, epTapePreampType). Neither axis
     // is a preset loader: the plain setBlockParam is the whole action. Two
     // columns -> default row metrics (148px).
     auto axisItem = [this, id](const std::string& axisParam, int m,
@@ -7298,8 +7332,11 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
     // 2026-12-15 default-preset law: Echo mode, Early preamp, the 270 ms /
     // no-feedback / quiet operating point) + five character rows (Slap /
     // Dub / Loop / Worn / Colour -- the SoundOnSound + Off modes each get a
-    // row, the Late preamp is exercised by Colour; the transport characters
-    // carry the rest). Names are product language only. Key order mirrors
+    // row, the Late preamp is exercised by Colour) + seven APPENDED character-
+    // mode rows (Studio / Vintage / Worn Tape / Slapback / Dub Wash / Cosmic /
+    // Punch -- one row per appended mode int, the names qualified
+    // where the classic set already owns Slap / Dub / Worn). Names are
+    // product language only. Key order mirrors
     // presetCapture's eptape branch (the two discrete axes lead). Every row
     // carries ALL params (the zero-seed law). Applying a row drives every
     // value through setBlockParam; the engine's setParams is stateless per
@@ -7364,6 +7401,46 @@ static std::vector<t3k::presets::Preset> presetFactoryTable(
         {"Colour",  1.0, 1.0,  0.174, 0.00, 0.707, 1.00,
                     0.50, 0.50, 0.26666666666666666, 0.00, 0.00, 0.90,
                     0.55, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
+        // --- The modes wave: one row per appended character mode (3-8). ---
+        // Studio: the factory faces -- the voicing itself carries the
+        // clean / modern / wideband character.
+        {"Studio",  3.0, 0.0,  0.174, 0.30, 0.707, 1.00,
+                    0.50, 0.50, 0.26666666666666666, 0.00, 0.00, 1.00,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
+        // Vintage: a slightly aged, darker machine (the voicing adds the
+        // wear character on top).
+        {"Vintage", 4.0, 0.0,  0.174, 0.30, 0.707, 1.00,
+                    0.58, 0.42, 0.26666666666666666, 0.05, 0.00, 0.75,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.30, 1.0, 0.0, 0.0},
+        // Worn Tape: the damaged-tape row -- aged, dark, a lifted bed, the
+        // full head ensemble (the mode's jitter/dropout/hiss voicing on top).
+        {"Worn Tape", 5.0, 0.0,  0.180, 0.25, 0.65, 0.95,
+                    0.55, 0.35, 0.26666666666666666, 0.20, 0.00, 0.35,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.50, 1.0, 1.0, 1.0},
+        // Slapback: the tight / bright / short-throw row -- ~90 ms, no
+        // feedback, the top lifted (the mode's fresh-transport voicing on
+        // top; distinct from the classic Slap row's Echo-mode faces).
+        {"Slapback", 6.0, 0.0,  0.054, 0.00, 0.707, 1.00,
+                    0.45, 0.62, 0.26666666666666666, 0.00, 0.00, 1.00,
+                    0.50, 0.50, 0.50, 0.50, 0.50, 0.25, 1.0, 0.0, 0.0},
+        // Dub Wash: the deep / dark / max-feedback row -- ~600 ms, sustain
+        // past half, the tone darkened (the mode's loop-gain voicing on top;
+        // distinct from the classic Dub row's Echo-mode faces).
+        {"Dub Wash", 7.0, 0.0,  0.400, 0.55, 0.80, 0.90,
+                    0.65, 0.30, 0.22, 0.05, 0.00, 0.85,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.30, 1.0, 1.0, 0.0},
+        // Cosmic: the ambient cosmic-echo row -- heavy wobble, a lifted bed,
+        // the full ensemble (the mode's wow/flutter/noise voicing on top).
+        {"Cosmic",  8.0, 0.0,  0.300, 0.45, 0.75, 1.00,
+                    0.55, 0.45, 0.24, 0.25, 0.00, 0.60,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.60, 1.0, 1.0, 1.0},
+        // Punch: the mid-forward / snappy / tight-decay row -- ~180 ms,
+        // moderate feedback, the tone centred (the mode's mid bell + the
+        // in-loop HF loss carry the character; the fresh tape keeps the
+        // transport tight).
+        {"Punch",   9.0, 0.0,  0.114, 0.35, 0.707, 1.00,
+                    0.50, 0.50, 0.26666666666666666, 0.00, 0.00, 1.00,
+                    0.50, 0.50, 0.50, 0.50, 1.00, 0.25, 1.0, 0.0, 0.0},
     };
     std::vector<t3k::presets::Preset> out;
     for (const auto& p : kEpTapePresets) {

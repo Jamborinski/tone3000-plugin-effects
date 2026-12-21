@@ -475,7 +475,7 @@ static_assert(eptape::kEpWow.kind == eptape::EpMapKind::Percent
 static_assert(eptape::kEpFlutter.kind == eptape::EpMapKind::Percent
                   && eptape::kEpFlutter.lo == 0.0 && eptape::kEpFlutter.hi == 100.0,
               "EP Tape flutter law moved -- the Flutter scale reads it");
-static_assert(eptape::kEpNumModes == 3 && eptape::kEpNumPreampTypes == 2,
+static_assert(eptape::kEpNumModes == 10 && eptape::kEpNumPreampTypes == 9,
               "EP Tape mode axes moved -- the tile header + the strip's mode menu read them");
 
 // A face-stored scale whose display is one eptape:: table law: the block

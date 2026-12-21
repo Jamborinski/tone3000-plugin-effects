@@ -137,8 +137,8 @@ class EpTapeDSP {
     double inGain = eptape::kEpInDefaultFace;           // 0..1 face -> -48..+48 dB in trim (0.5 = 0 dB)
     double outGain = eptape::kEpOutDefaultFace;         // 0..1 face -> -48..+48 dB out trim (0.5 = 0 dB)
     double mix = eptape::kEpMixDefaultFace;             // 0..1 face -> 0..100 % engine wet/dry mix (STATE CARRIER ONLY: the engine pins fully wet; the block Mix owns the blend)
-    int mode = eptape::kEpModeDefault;                  // 0..kNumModes-1 (Echo / Off / SoundOnSound)
-    int preampType = eptape::kEpPreampTypeDefault;      // 0..kNumPreampTypes-1 (Early / Late)
+    int mode = eptape::kEpModeDefault;                  // 0..kNumModes-1 (Echo / Off / SoundOnSound + the character voicings Studio/Vintage/Worn/Slap/Dub/Cosmic/Punch; APPEND-only: save contract)
+    int preampType = eptape::kEpPreampTypeDefault;      // 0..kNumPreampTypes-1 (Early / Late / FET / Tube / Clean / Grit / Modern / Fat / Air; APPEND-only: save contract)
     double mid = eptape::kEpMidDefaultFace;             // 0..1 face -> -12..+12 dB mid bell (0.5 = 0 dB flat; APPEND-only after the ints: save contract)
     double wow = eptape::kEpWowDefaultFace;             // 0..1 face -> 0..100 % of the wear wobble law (1.0 = the full law)
     double flutter = eptape::kEpFlutterDefaultFace;     // 0..1 face -> 0..100 % read-path flutter depth (0.25 = subtle factory shimmer)
@@ -217,6 +217,15 @@ class EpTapeDSP {
   // The hum bed frequency (Hz) — 60 Hz by law.
   static constexpr double kHumHz = 60.0;
 
+  // The tuning-sweep test seams (the 2026-12 oscillation-audit wave; the
+  // ReverbChorusSweep precedent): the measurement sweep overrides the
+  // character loop-gain scalar / in-loop HF-loss corner to find the shipped
+  // constants; the production paths read the EpTapeRanges.h table (the
+  // overrides stay at their inert defaults). friend struct below.
+  double testLoopGainScale_ = 0.0;  // > 0 overrides vo.loopGainScale
+  double testLoopLpHz_ = -1.0;      // >= 0 overrides vo.loopLpHz
+  friend struct EpTapeLoopSweep;
+
  private:
   // ------------------------------------------------------------------------
   // TapePreamp — the record-stage colour stage. Two characters:
@@ -232,7 +241,7 @@ class EpTapeDSP {
   // ------------------------------------------------------------------------
   class TapePreamp {
    public:
-    void design(double sampleRate, int type, double preLpHz, double clipThresh,
+    void design(double sampleRate, double preLpHz, double clipThresh,
                 double preEmph, double makeup);
     void reset() {
       dcX1_ = dcY1_ = 0.0f;
@@ -355,6 +364,7 @@ class EpTapeDSP {
     double jitterA = 0.0, jitterB = 0.0;   // the AGE jitter seeds (re-seeded on wrap)
     // The feedback loop state.
     float fbBpZ1 = 0.0f, fbBpZ2 = 0.0f;    // in-loop bandpass (DF-I state)
+    float fbLpY = 0.0f;                    // the character in-loop HF loss (one-pole state; the modes-wave voicings only)
     // The sustain envelope follower (tracks the delayed read).
     float env = 0.0f;
     // The head-gap lowpass on the read (AGE-scaled cutoff).
@@ -476,9 +486,19 @@ class EpTapeDSP {
 
   // Designed coefficients (message thread; read-only in process).
   double loopGain_ = 0.0;          // the sustain law -> feedback gain
+  // The character in-loop HF loss (the 2026-12 oscillation-audit retune):
+  // a one-pole on the feedback read between the bandpass and the saturation.
+  // OFF for every legacy row and Studio/Vintage/Worn/Slap (loopLpHz == 0 ->
+  // the stage is skipped entirely -> bit-identical rendering); the
+  // high-loop-gain character modes (Dub/Cosmic) carry a corner that darkens
+  // every lap AND pulls the bandpass-family loop gain below unity through
+  // the controllable Feedback range.
+  bool loopLpOn_ = false;
+  double loopLpCoef_ = 0.0;
   double recGain_ = 0.0;           // the record level (linear)
   double preampStage_ = 0.562341;  // the fixed -5 dB capture stage (10^(-5/20))
   double wetTrim_ = 1.0;           // the wet-path calibration trim (unity at the factory point)
+  double noiseFloor_ = 0.0;        // the character-mode noise-bed floor added to the NOISE knob (0 = knob-only; the legacy modes are exactly 0)
   double echoVol_ = 1.0;           // the echo-volume scalar
   double duckDepth_ = 0.0;         // the ducking depth 0..1
   double ageFrac_ = 1.0;           // 1 = clean (the jitter/wobble scale is 1 - ageFrac)

@@ -228,14 +228,30 @@ TEST(EpTapeTest, ControlLawsMatchTheDocumentedTables) {
   // The hum bed is 60 Hz by law.
   EXPECT_NEAR(EpTapeDSP::kHumHz, 60.0, 1e-12);
 
-  // The mode / preamp axes are the documented counts + names.
-  EXPECT_EQ(EpTapeDSP::kNumModes, 3);
-  EXPECT_EQ(EpTapeDSP::kNumPreampTypes, 2);
+  // The mode / preamp axes are the documented counts + names (the modes
+  // wave: the three topologies + the seven character voicings; the nine
+  // preamp characters -- the legacy ints/names never move, append-only).
+  EXPECT_EQ(EpTapeDSP::kNumModes, 10);
+  EXPECT_EQ(EpTapeDSP::kNumPreampTypes, 9);
   EXPECT_STREQ(EpTapeDSP::modeName(0), "Echo");
   EXPECT_STREQ(EpTapeDSP::modeName(1), "Off");
   EXPECT_STREQ(EpTapeDSP::modeName(2), "SoundOnSound");
+  EXPECT_STREQ(EpTapeDSP::modeName(3), "Studio");
+  EXPECT_STREQ(EpTapeDSP::modeName(4), "Vintage");
+  EXPECT_STREQ(EpTapeDSP::modeName(5), "Worn");
+  EXPECT_STREQ(EpTapeDSP::modeName(6), "Slap");
+  EXPECT_STREQ(EpTapeDSP::modeName(7), "Dub");
+  EXPECT_STREQ(EpTapeDSP::modeName(8), "Cosmic");
+  EXPECT_STREQ(EpTapeDSP::modeName(9), "Punch");
   EXPECT_STREQ(EpTapeDSP::preampTypeName(0), "Early");
   EXPECT_STREQ(EpTapeDSP::preampTypeName(1), "Late");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(2), "FET");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(3), "Tube");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(4), "Clean");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(5), "Grit");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(6), "Modern");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(7), "Fat");
+  EXPECT_STREQ(EpTapeDSP::preampTypeName(8), "Air");
 }
 
 // ---------------------------------------------------------------------------
@@ -291,12 +307,14 @@ TEST(EpTapeTest, UnityAtDefaultsPerMode) {
 }
 
 // ---------------------------------------------------------------------------
-// The mode level-match contract (HARD acceptance spec): switching mode
-// Echo / Off / SoundOnSound at otherwise-identical factory faces moves the
-// steady-state level by < 0.5 dB. Measured with FEEDBACK AT 0 (the 2026-12
-// re-spec): the gate isolates the per-mode CALIBRATION level-match; the
-// factory 30 % feedback's resonance buildup is a per-mode physics property
-// pinned by FactoryFeedbackBounded, not a level-match defect.
+// The mode level-match contract (HARD acceptance spec): switching mode at
+// otherwise-identical factory faces moves the steady-state level by < 0.5 dB
+// -- every mode (the modes wave: the three topologies + the six character
+// voicings, whose trims are calibrated against Echo's unity). Measured with
+// FEEDBACK AT 0 (the 2026-12 re-spec): the gate isolates the per-mode
+// CALIBRATION level-match; the factory 30 % feedback's resonance buildup is a
+// per-mode physics property pinned by FactoryFeedbackBounded, not a
+// level-match defect.
 // ---------------------------------------------------------------------------
 TEST(EpTapeTest, ModeSwitchLevelMatched) {
   EpTapeDSP d;
@@ -319,25 +337,19 @@ TEST(EpTapeTest, ModeSwitchLevelMatched) {
     return db;
   };
 
-  {
+  // The modes wave: EVERY mode rides the gate. SoundOnSound keeps its long
+  // render (the 20 s loop fills in the steady tail); every other mode
+  // (all Echo topology) reaches steady state in the 3 s window.
+  for (int mode = 0; mode < EpTapeDSP::kNumModes; ++mode) {
     EpTapeDSP::Params p = factory();
+    p.mode = mode;
     p.sustain = 0.0;  // calibration measurement (see the header comment)
-    std::printf("[EpTape] mode %d (%s): %+.3f dB\n", p.mode, EpTapeDSP::modeName(p.mode),
-                level(p, inShort, 0.66, 1.0));
-  }
-  {
-    EpTapeDSP::Params p = factory();
-    p.mode = 1;
-    p.sustain = 0.0;  // calibration measurement (see the header comment)
-    std::printf("[EpTape] mode %d (%s): %+.3f dB\n", p.mode, EpTapeDSP::modeName(p.mode),
-                level(p, inShort, 0.66, 1.0));
-  }
-  {
-    EpTapeDSP::Params p = factory();
-    p.mode = 2;
-    p.sustain = 0.0;  // calibration measurement (see the header comment)
-    std::printf("[EpTape] mode %d (%s): %+.3f dB\n", p.mode, EpTapeDSP::modeName(p.mode),
-                level(p, inSos, 0.96, 1.0));
+    if (mode == 2)
+      std::printf("[EpTape] mode %d (%s): %+.3f dB\n", mode, EpTapeDSP::modeName(mode),
+                  level(p, inSos, 0.96, 1.0));
+    else
+      std::printf("[EpTape] mode %d (%s): %+.3f dB\n", mode, EpTapeDSP::modeName(mode),
+                  level(p, inShort, 0.66, 1.0));
   }
   std::printf("[EpTape] mode spread: %.3f dB (spec < 0.5)\n", hi - lo);
   EXPECT_LT(hi - lo, 0.5);
@@ -392,7 +404,7 @@ TEST(EpTapeTest, FactoryFeedbackBounded) {
 
   // (a) The steady-state resonance table (Echo mode at the TRUE factory faces,
   // quiet sine per frequency, 3 s render, skip 0.66). Measured 2026-12-20 with
-  // the Early character makeup (kPreampMakeupEarly): pinned with a +-1.0 dB
+  // the Early character makeup (kEpPreampVoicings' Early row): pinned with a +-1.0 dB
   // tolerance so a law drift re-opens this test instead of silently moving the
   // factory voicing.
   const double freqs[4] = {100.0, 440.0, 1000.0, 4000.0};
@@ -412,8 +424,13 @@ TEST(EpTapeTest, FactoryFeedbackBounded) {
     EXPECT_TRUE(allFinite(out));
   }
 
-  // (b) No runaway / NaN over a 10 s render at max record + max feedback
-  // (the loop stays under the engine's safety clip).
+  // (b) No runaway / NaN at max record + max feedback (the loop stays under
+  // the engine's safety clip). Mode 0 keeps the original 10 s pin; the modes
+  // wave revalidates EVERY mode (the loop-gain scalars -- the retuned Dub
+  // x1.15, Cosmic x1.05, with their in-loop losses -- plus max feedback push
+  // the loop deeper into the tanh + safety-clip chain, which is
+  // the boundedness contract) over a 4 s window (~15 laps at the factory
+  // delay: enough for the saturation to settle).
   {
     EpTapeDSP::Params p = factory();
     p.sustain = 1.0;  // sus = 10 -> loopGain = 4 x recNorm
@@ -425,9 +442,27 @@ TEST(EpTapeTest, FactoryFeedbackBounded) {
     const auto out = render(d, in);
     EXPECT_TRUE(allFinite(out));
     const double peak = peakAbs(out);
-    std::printf("[EpTape] 10 s max-feedback: peak %.3f (engine clip 8.0), all finite\n",
+    std::printf("[EpTape] 10 s max-feedback mode 0: peak %.3f (engine clip 8.0), all finite\n",
                 peak);
     EXPECT_LT(peak, 8.0 + 1e-3);
+  }
+  {
+    const int frames = static_cast<int>(4.0 * kTestFs);
+    const auto in = makeNoise(frames, 909, 0.3f);
+    for (int mode = 0; mode < EpTapeDSP::kNumModes; ++mode) {
+      EpTapeDSP::Params p = factory();
+      p.mode = mode;
+      p.sustain = 1.0;
+      p.record = 1.0;
+      d.setParams(p);
+      d.reset();
+      const auto out = render(d, in);
+      EXPECT_TRUE(allFinite(out)) << "mode " << mode << " went non-finite at max feedback";
+      const double peak = peakAbs(out);
+      std::printf("[EpTape] 4 s max-feedback mode %d (%s): peak %.3f (engine clip 8.0)\n",
+                  mode, EpTapeDSP::modeName(mode), peak);
+      EXPECT_LT(peak, 8.0 + 1e-3) << "mode " << mode << " escaped the safety clip";
+    }
   }
 
   // (c) The broadband level ceiling: a 12-tone log-spaced multitone
@@ -461,9 +496,11 @@ TEST(EpTapeTest, FactoryFeedbackBounded) {
 }
 
 // ---------------------------------------------------------------------------
-// The three modes are measurably distinct (a topology difference, not a
-// level difference): the same signal renders pairwise-different output in
-// every mode -- asserted with margins, never equality.
+// The modes are measurably distinct (the modes wave: the full 10x10 pairwise
+// matrix -- the topologies differ by construction, the character voicings
+// differ through their tone offsets / wear-wobble / noise floors / loop-gain
+// scalars): the same signal renders pairwise-different output in every mode
+// -- asserted with margins, never equality (the house distinctness floor).
 // ---------------------------------------------------------------------------
 TEST(EpTapeTest, ModesProduceDistinctOutputs) {
   EpTapeDSP d;
@@ -471,8 +508,8 @@ TEST(EpTapeTest, ModesProduceDistinctOutputs) {
   const int frames = static_cast<int>(1.5 * kTestFs);
   const auto in = makeSine(frames, 1000.0, 0.25f);
 
-  std::vector<float> r[3];
-  for (int mode = 0; mode < 3; ++mode) {
+  std::vector<float> r[EpTapeDSP::kNumModes];
+  for (int mode = 0; mode < EpTapeDSP::kNumModes; ++mode) {
     EpTapeDSP::Params p = factory();
     p.mode = mode;
     d.setParams(p);
@@ -481,15 +518,126 @@ TEST(EpTapeTest, ModesProduceDistinctOutputs) {
   }
   // Echo carries the delayed wet (the echo window); Off is the dry+preamp
   // only; SoundOnSound (rendered here for < 20 s) has its loop wet still
-  // empty, so it differs from both. Every off-diagonal must be distinct.
-  const double echoOff = maxDiff(r[0], r[1]);
-  const double echoSos = maxDiff(r[0], r[2]);
-  const double offSos = maxDiff(r[1], r[2]);
-  std::printf("[EpTape] mode pairwise max-diff: Echo/Off %.4f  Echo/SOS %.4f  "
-              "Off/SOS %.4f\n", echoOff, echoSos, offSos);
-  EXPECT_GT(echoOff, 1e-3);
-  EXPECT_GT(echoSos, 1e-3);
-  EXPECT_GT(offSos, 1e-3);
+  // empty. Every off-diagonal of the matrix must be distinct.
+  double worst = 1e30;
+  int worstI = -1, worstJ = -1;
+  for (int i = 0; i < EpTapeDSP::kNumModes; ++i) {
+    for (int j = i + 1; j < EpTapeDSP::kNumModes; ++j) {
+      const double diff = maxDiff(r[i], r[j]);
+      std::printf("[EpTape] mode %d/%d max-diff: %.5f\n", i, j, diff);
+      if (diff < worst) { worst = diff; worstI = i; worstJ = j; }
+      EXPECT_GT(diff, 1e-3) << "modes " << i << "/" << j << " collapsed";
+    }
+  }
+  std::printf("[EpTape] worst mode pair: %d/%d at %.5f (floor 1e-3)\n", worstI, worstJ,
+              worst);
+}
+
+// ---------------------------------------------------------------------------
+// The Punch character pin (the 9th mode): mid-forward vs Echo. The voicing's
+// identity is the +2.5 dB lift on the 1 kHz mid bell with the treble centred
+// (mid-forward, NOT top-forward), so the (1 kHz response - 4 kHz response)
+// mid-dominance gap must read clearly HIGHER for Punch than for Echo at the
+// same faces (feedback 0: the dry+wet calibration leg only -- the in-loop HF
+// loss is a feedback-loop law and stays out of this pin). The nominal voicing
+// gap is +2.5 dB; the pin keeps a 1.5 dB margin.
+// ---------------------------------------------------------------------------
+TEST(EpTapeTest, PunchIsMidForwardVersusEcho) {
+  EpTapeDSP d;
+  d.prepare(kTestFs);
+  const int frames = static_cast<int>(3.0 * kTestFs);
+  const auto in1k = makeSine(frames, 1000.0, kQuietAmp);
+  const auto in4k = makeSine(frames, 4000.0, kQuietAmp);
+  const double in1kDb = steadyRmsDb(in1k, 0.66, 1.0);
+  const double in4kDb = steadyRmsDb(in4k, 0.66, 1.0);
+
+  auto responseDb = [&](int mode, double hz, const std::vector<float>& in,
+                        double inDb) {
+    EpTapeDSP::Params p = factory();
+    p.mode = mode;
+    p.sustain = 0.0;  // the calibration leg (see ModeSwitchLevelMatched)
+    d.setParams(p);
+    d.reset();
+    const auto out = render(d, in);
+    EXPECT_TRUE(allFinite(out));
+    return steadyRmsDb(out, 0.66, 1.0) - inDb;
+  };
+
+  const double echoDominance =
+      responseDb(0, 1000.0, in1k, in1kDb) - responseDb(0, 4000.0, in4k, in4kDb);
+  const double punchDominance =
+      responseDb(9, 1000.0, in1k, in1kDb) - responseDb(9, 4000.0, in4k, in4kDb);
+  std::printf("[EpTape] mid-dominance (1k-4k): Echo %+.2f dB, Punch %+.2f dB "
+              "(gap %+.2f, pin > +1.5)\n",
+              echoDominance, punchDominance, punchDominance - echoDominance);
+  EXPECT_GT(punchDominance - echoDominance, 1.5)
+      << "Punch lost its mid-forward character vs Echo";
+}
+
+// ---------------------------------------------------------------------------
+// The append-only law (the modes wave regression pin): the three legacy mode
+// slots and the two legacy preamp slots keep their ints, names and voicing
+// tables bit-exactly -- the engine applies the appended character rows
+// WITHOUT touching the legacy rendering (the identity rows are exact no-ops:
+// +0.0 / *1.0 / +0.0 dB in IEEE 754). Pinned here at the table + law level;
+// the RENDERING side is pinned by FactoryFeedbackBounded's factory resonance
+// table (mode 0 at the true factory faces, measured pre-wave) + the
+// unity / level-match gates.
+// ---------------------------------------------------------------------------
+TEST(EpTapeTest, AppendOnlyAxesKeepTheLegacyEntries) {
+  // The legacy mode slots: ints + names never move.
+  EXPECT_EQ(eptape::kEpModeDefault, 0);
+  EXPECT_STREQ(eptape::epModeName(0), "Echo");
+  EXPECT_STREQ(eptape::epModeName(1), "Off");
+  EXPECT_STREQ(eptape::epModeName(2), "SoundOnSound");
+  EXPECT_TRUE(eptape::epModeIsOff(1));
+  EXPECT_TRUE(eptape::epModeIsSoundOnSound(2));
+  EXPECT_FALSE(eptape::epModeIsCharacter(2));
+  // The appended character voicings are all Echo topology.
+  for (int m = 3; m < eptape::kEpNumModes; ++m)
+    EXPECT_TRUE(eptape::epModeIsCharacter(m)) << "mode " << m;
+
+  // The legacy voicing rows are the all-identity entries (the engine's
+  // +0.0 / *1.0 application is an exact no-op -> bit-identical rendering).
+  for (int m = 0; m <= 2; ++m) {
+    const eptape::EpModeVoicing& v = eptape::epModeVoicing(m);
+    EXPECT_TRUE(eptape::epModeVoicingIsIdentity(v)) << "mode " << m << " voicing drifted";
+  }
+
+  // The legacy preamp rows are the pre-wave design points bit-exact.
+  EXPECT_EQ(eptape::kEpPreampTypeDefault, 0);
+  EXPECT_STREQ(eptape::epPreampTypeName(0), "Early");
+  EXPECT_STREQ(eptape::epPreampTypeName(1), "Late");
+  const eptape::EpPreampVoicing early = eptape::epPreampVoicing(0);
+  const eptape::EpPreampVoicing late = eptape::epPreampVoicing(1);
+  EXPECT_DOUBLE_EQ(early.preLpHz, 2200.0);
+  EXPECT_DOUBLE_EQ(early.clipThresh, 1.1);
+  EXPECT_DOUBLE_EQ(early.preEmph, 0.5);
+  EXPECT_DOUBLE_EQ(early.makeup, 0.9232);
+  EXPECT_DOUBLE_EQ(late.preLpHz, 2200.0);
+  EXPECT_DOUBLE_EQ(late.clipThresh, 1.8);
+  EXPECT_DOUBLE_EQ(late.preEmph, 0.0);
+  EXPECT_DOUBLE_EQ(late.makeup, 1.0);
+
+  // The engine side: the character laws ride setParams per call and leave NO
+  // state behind -- the legacy mode's derived laws are bit-restored when the
+  // voicing is removed (the regression pin for "keep existing modes").
+  EpTapeDSP d;
+  d.prepare(kTestFs);
+  EpTapeDSP::Params p = factory();
+  d.setParams(p);  // mode 0 Echo
+  const double loopEcho = d.derivedLoopGain();
+  p.mode = 7;  // Dub: the loop-gain scalar rides the voicing (the 2026-12
+  // oscillation-audit retune moved it 2.2 -> 1.15; the old > 2x pin predates
+  // the retune and would re-open the oscillation-at-factory bug)
+  d.setParams(p);
+  EXPECT_GT(d.derivedLoopGain(), loopEcho * 1.1) << "Dub's loop-gain law did not apply";
+  EXPECT_LT(d.derivedLoopGain(), loopEcho * 1.2) << "Dub's loop-gain scalar drifted off the retuned 1.15";
+  EXPECT_GT(d.derivedWowDepth(), 0.0) << "the age bias did not wake the wobble law";
+  p.mode = 0;
+  d.setParams(p);
+  EXPECT_DOUBLE_EQ(d.derivedLoopGain(), loopEcho) << "Echo's loop law did not restore";
+  EXPECT_DOUBLE_EQ(d.derivedWowDepth(), 0.0) << "Echo's wobble law did not restore";
 }
 
 // ---------------------------------------------------------------------------
@@ -1682,4 +1830,127 @@ TEST(EpTapeTest, HeadToggleLevelIsStableAndBounded) {
               peakAbs(hotOut));
   EXPECT_LE(peakAbs(hotOut), 8.0 + 1e-3)
       << "the output safety clip was breached at max feedback + all heads";
+}
+
+// ---------------------------------------------------------------------------
+// The oscillation-audit seams + tail-line helper (the 2026-12 Dub/Cosmic
+// retune measurement wave; the probe became the OscillationAuditBoundedAtFactory
+// guard, and the seam doubles as its discriminator arm).
+// ---------------------------------------------------------------------------
+struct EpTapeLoopSweep {
+  static void setGain(EpTapeDSP& d, double v) { d.testLoopGainScale_ = v; }
+  static void setLp(EpTapeDSP& d, double hz) { d.testLoopLpHz_ = hz; }
+};
+
+namespace {
+// The strongest log-spaced grid line (dB) in `out[tStartS, tStartS+tLenS)`.
+struct TailLine { double db; double hz; };
+TailLine strongestTailLine(const std::vector<float>& out, double tStartS, double tLenS) {
+  const size_t tStart = static_cast<size_t>(tStartS * kTestFs);
+  const size_t tLen = static_cast<size_t>(tLenS * kTestFs);
+  TailLine best{-999.0, 0.0};
+  for (int i = 0; i < 120; ++i) {
+    const double f = 80.0 * std::pow(15000.0 / 80.0, static_cast<double>(i) / 119.0);
+    const double lineDb = db(goertzelPower(out.data() + tStart, tLen, f));
+    if (lineDb > best.db) { best.db = lineDb; best.hz = f; }
+  }
+  return best;
+}
+}  // namespace
+
+TEST(EpTapeTest, OscillationAuditBoundedAtFactory) {
+  EpTapeDSP d;
+  d.prepare(kTestFs);
+
+  // (a) The factory-30 % state, every mode: a 12 s noise render whose tail
+  // (last 25 % vs the first 25 %) must not grow past 3 dB and whose strongest
+  // tail line must stay under -45 dB -- no self-oscillation at or near the
+  // factory Feedback. Measured post-retune envelope: <= +1.00 dB growth and
+  // <= -55.9 dB line per mode (the pre-retune Dub was +24.3 dB growth with a
+  // -26.4 dB standing line at 981 Hz).
+  const int frames12 = static_cast<int>(12.0 * kTestFs);
+  const auto noiseIn = makeNoise(frames12, 4242, 0.2f);
+  for (int mode = 0; mode < EpTapeDSP::kNumModes; ++mode) {
+    EpTapeDSP::Params p = factory();
+    p.mode = mode;
+    d.setParams(p);
+    d.reset();
+    const auto out = render(d, noiseIn);
+    EXPECT_TRUE(allFinite(out)) << "mode " << mode << " went non-finite at factory feedback";
+    const double grow = steadyRmsDb(out, 0.75, 1.0) - steadyRmsDb(out, 0.0, 0.25);
+    const TailLine tl = strongestTailLine(out, 8.0, 4.0);
+    std::printf("[EpTape] oscillation audit mode %d (%s): grow %+.2f dB, tail line "
+                "%.1f dB @ %.0f Hz, peak %.3f\n",
+                mode, EpTapeDSP::modeName(mode), grow, tl.db, tl.hz, peakAbs(out));
+    EXPECT_LT(grow, 3.0) << "mode " << mode << " grows at the factory 30 % feedback";
+    EXPECT_LT(tl.db, -45.0) << "mode " << mode << " sustains a standing line at factory";
+    EXPECT_LT(peakAbs(out), 1.0) << "mode " << mode << " left the factory level envelope";
+  }
+
+  // (b) The retuned high-loop-gain character modes stay quiet through the 45 %
+  // face, below the 50 % house edge (the face where the legacy Echo resonance
+  // law starts to build). Measured: Dub +0.10 dB / -45.8 dB line, Cosmic
+  // +0.70 dB / -50.5 dB line.
+  const int frames10 = static_cast<int>(10.0 * kTestFs);
+  const auto noise10 = makeNoise(frames10, 4242, 0.2f);
+  for (int mode : {7, 8}) {
+    EpTapeDSP::Params p = factory();
+    p.mode = mode;
+    p.sustain = 0.45;
+    d.setParams(p);
+    d.reset();
+    const auto out = render(d, noise10);
+    const double grow = steadyRmsDb(out, 0.75, 1.0) - steadyRmsDb(out, 0.2, 0.4);
+    const TailLine tl = strongestTailLine(out, 6.0, 4.0);
+    std::printf("[EpTape] 45 %% face mode %d (%s): grow %+.2f dB, tail line %.1f dB @ %.0f Hz\n",
+                mode, EpTapeDSP::modeName(mode), grow, tl.db, tl.hz);
+    EXPECT_LT(grow, 1.5) << "mode " << mode << " grows at the 45 % face (the retune regressed)";
+    EXPECT_LT(tl.db, -40.0) << "mode " << mode << " sustains a line at the 45 % face";
+  }
+
+  // (c) The discriminator: the PRE-retune Dub law (loop-gain scalar 2.2, no
+  // in-loop loss -- the constants the 2026-12 audit replaced) DOES escape in
+  // the same window, proving arm (a) has teeth against a constants regression.
+  {
+    EpTapeDSP::Params p = factory();
+    p.mode = 7;
+    EpTapeLoopSweep::setGain(d, 2.2);
+    EpTapeLoopSweep::setLp(d, 0.0);
+    d.setParams(p);
+    d.reset();
+    const auto out = render(d, noiseIn);
+    const double grow = steadyRmsDb(out, 0.75, 1.0) - steadyRmsDb(out, 0.0, 0.25);
+    std::printf("[EpTape] discriminator pre-retune Dub (2.2 / no-LP): grow %+.2f dB\n", grow);
+    EXPECT_GT(grow, 6.0)
+        << "the pre-retune Dub law no longer escapes -- the audit gate lost its bite";
+    // Restore the inert defaults (the guard tests below read the table laws).
+    EpTapeLoopSweep::setGain(d, 0.0);
+    EpTapeLoopSweep::setLp(d, -1.0);
+  }
+
+  // (d) The Punch onset pin (the 9th mode): the 45 % face -- below the 50 %
+  // house edge -- stays bounded with no standing line, while the legacy Echo
+  // at the SAME face is the documented build-up reference (measured
+  // 2026-12-20: Echo +18.77 dB growth / a -21.7 dB standing line at 981 Hz;
+  // Punch +2.52 dB / -50.8 dB). Punch's onset therefore rides the house ~50 %
+  // edge (the face sweep: +0.51 dB at 30 %, +0.67 dB at 40 %, +2.52 dB at
+  // 45 %, +28.0 dB at 50 % -- the build-up itself is the feedback FEATURE,
+  // bounded by the engine safety clip), and the factory 30 % stays quiet
+  // (arm (a)).
+  {
+    EpTapeDSP::Params p = factory();
+    p.mode = 9;
+    p.sustain = 0.45;
+    d.setParams(p);
+    d.reset();
+    const auto out = render(d, noise10);
+    const double grow = steadyRmsDb(out, 0.75, 1.0) - steadyRmsDb(out, 0.2, 0.4);
+    const TailLine tl = strongestTailLine(out, 6.0, 4.0);
+    std::printf("[EpTape] 45 %% face mode 9 (Punch): grow %+.2f dB, tail line "
+                "%.1f dB @ %.0f Hz (Echo reference: +18.77 dB / -21.7 dB)\n",
+                grow, tl.db, tl.hz);
+    EXPECT_TRUE(allFinite(out));
+    EXPECT_LT(grow, 6.0) << "Punch oscillates below the 50 % house edge";
+    EXPECT_LT(tl.db, -40.0) << "Punch sustains a standing line at the 45 % face";
+  }
 }

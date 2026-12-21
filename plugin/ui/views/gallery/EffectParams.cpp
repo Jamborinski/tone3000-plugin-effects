@@ -781,8 +781,10 @@ std::vector<EffectParams> paramsFor(const ChainItem& b, bool compact) {
         // EpTapeRanges.h law table). Every continuous face is stored 0..1
         // and displayed through the eptape:: table laws in KnobScale.h (the
         // identity storage contract: the block param IS the face). The MODE
-        // (Echo / Preamp -- the engine's SoundOnSound slot is hidden from the
-        // UI) and PREAMP (Early / Late) axes ride the header's mode selector
+        // (Echo / Preamp + the appended character voicings Studio / Vintage /
+        // Worn / Slap / Dub / Cosmic / Punch -- the engine's SoundOnSound slot
+        // is hidden from the UI) and PREAMP (Early / Late / FET / Tube / Clean /
+        // Grit / Modern / Fat / Air) axes ride the header's mode selector
         // + the node strip's family menu, so they are not entries here. Entry
         // order IS the tile slot order (EffectTile::knobAt: A-E, sig, mod,
         // F-L): the tile face binds ALL FOURTEEN entries (numParams_ = 14 on

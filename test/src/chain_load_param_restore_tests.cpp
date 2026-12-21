@@ -1008,6 +1008,47 @@ TEST(ChainLoadParamRestoreTest, EpTapeHeadCarriersRoundTrip) {
   }
 }
 
+// --- EP TAPE: the modes wave's two extended int axes ride save -> restore --
+//
+// epTapeMode / epTapePreampType grew append-only (3 topologies -> 10 modes,
+// 2 -> 9 preamp characters). This pins a NON-DEFAULT appended value on BOTH
+// axes surviving the round trip bit-exact (the restore clamps read the
+// kNum constants, so they auto-extend; the legacy default values are pinned
+// by AuditedDefaultsAgreeAcrossEveryMirror).
+TEST(ChainLoadParamRestoreTest, EpTapeAxisCarriersRoundTrip) {
+  TONE3000Processor src;
+  src.setPlayConfigDetails(2, 2, kFs, kBlock);
+  src.prepareToPlay(kFs, kBlock);
+  const auto id = src.addEffectBlock(EffectKind::EpTape, "left", 0);
+  ASSERT_FALSE(id.empty());
+  // Distinctive appended values: Dub (mode 7) + Modern (preamp 6).
+  ASSERT_TRUE(src.setBlockParam(id, "epTapeMode", 7.0));
+  ASSERT_TRUE(src.setBlockParam(id, "epTapePreampType", 6.0));
+  juce::MemoryBlock state;
+  src.getStateInformation(state);
+  ASSERT_GT(state.getSize(), 0u);
+
+  TONE3000Processor proc;
+  proc.setPlayConfigDetails(2, 2, kFs, kBlock);
+  proc.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+  proc.prepareToPlay(kFs, kBlock);  // NO setBlockParam from here on
+
+  struct Carrier {
+    const char* key;
+    double expected;
+  };
+  const Carrier carriers[] = {
+      {"epTapeMode", 7.0}, {"epTapePreampType", 6.0},
+  };
+  for (const auto& c : carriers) {
+    const juce::var v = rowParamValue(proc, "eptape", c.key);
+    ASSERT_TRUE(v.isInt() || v.isDouble())
+        << c.key << " missing from the restored row";
+    EXPECT_DOUBLE_EQ(static_cast<double>(v), c.expected)
+        << c.key << ": the extended axis value did not survive save -> restore";
+  }
+}
+
 TEST(ChainLoadParamRestoreTest, EveryDelayAndReverbKindSeedsFreshMixAtFiftyPercent) {
   // The user's 2026-12-17 mix law: EVERY delay and reverb kind defaults its
   // block Mix to 50% on fresh insert. The seed lives in one place -- the

@@ -1654,8 +1654,8 @@ struct ChainBlock {
   double epTapeInGain = eptape::kEpInDefaultFace;           // 0..1 -> input trim -48..+48 dB (0.5 = 0 dB)
   double epTapeOutGain = eptape::kEpOutDefaultFace;         // 0..1 -> output trim -48..+48 dB (0.5 = 0 dB)
   double epTapeMix = eptape::kEpMixDefaultFace;             // 0..1 -> engine wet/dry mix 0..100 %
-  int epTapeMode = eptape::kEpModeDefault;                  // 0..EpTapeDSP::kNumModes-1 (Echo / Off / SoundOnSound)
-  int epTapePreampType = eptape::kEpPreampTypeDefault;      // 0..EpTapeDSP::kNumPreampTypes-1 (Early / Late)
+  int epTapeMode = eptape::kEpModeDefault;                  // 0..EpTapeDSP::kNumModes-1 (Echo / Off / SoundOnSound + the character voicings; APPEND-only)
+  int epTapePreampType = eptape::kEpPreampTypeDefault;      // 0..EpTapeDSP::kNumPreampTypes-1 (Early / Late / FET / Tube / Clean / Grit / Modern / Fat / Air; APPEND-only)
   double epTapeMid = eptape::kEpMidDefaultFace;             // 0..1 -> echo tone mid bell -12..+12 dB (0.5 = 0 dB flat)
   double epTapeWow = eptape::kEpWowDefaultFace;             // 0..1 -> wow depth scale 0..100 % (1.0 = the full wear wobble law)
   double epTapeFlutter = eptape::kEpFlutterDefaultFace;     // 0..1 -> read-path flutter depth 0..100 % (0.25 = subtle factory shimmer)

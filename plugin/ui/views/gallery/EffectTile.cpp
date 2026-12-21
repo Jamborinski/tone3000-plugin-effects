@@ -1345,19 +1345,21 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
 
   if (block_.effectKind == "eptape" && !compact_) {
     // EP Tape's header carries the TWO mode axes (the ERASE momentary is
-    // HIDDEN -- kEpTapeShowErase): the MODE combo (Echo / Preamp -- the
-    // stress8 COLOR combo pattern; the engine's SoundOnSound slot stays hidden
-    // from the UI and the persisted mode ints never move), the PREAMP popup
-    // (Early / Late -- the dynPopup_ precedent). Full tiles only, like the
-    // siblings (the compact face rides the node strip's mode menus).
+    // HIDDEN -- kEpTapeShowErase): the MODE combo (Echo / Preamp + the 6
+    // appended character voicings -- the stress8 COLOR combo pattern; the
+    // engine's SoundOnSound slot stays hidden from the UI and the persisted
+    // mode ints never move), the PREAMP popup (the 9 record-stage characters
+    // -- the dynPopup_ precedent). Full tiles only, like the siblings (the
+    // compact face rides the node strip's mode menus).
     for (int m = 0; m < EpTapeDSP::kNumModes; ++m) {
       if (m == 2) continue;  // SoundOnSound: hidden from the UI selector (the engine slot stays)
       modeCombo_.addItem(scales::epTapeModeDisplayName(m), m + 1);
     }
     // A legacy project saved in SoundOnSound has no matching combo item: the
     // combo shows no selection (the engine keeps rendering the saved topology;
-    // the strip's mode line reports the stored mode honestly).
-    if (block_.epTapeMode < 2)
+    // the strip's mode line reports the stored mode honestly). Every other
+    // mode (including the appended character voicings 3-9) has an item.
+    if (block_.epTapeMode != 2)
       modeCombo_.setSelectedId(block_.epTapeMode + 1,
                                juce::dontSendNotification);
     modeCombo_.onChange = [this] {
@@ -1367,13 +1369,13 @@ EffectTile::EffectTile(Services& services, const ChainItem& block, int size)
         this->block_.epTapeMode = m;
       }
     };
-    modeCombo_.setHelpText("EP Tape MODE axis (Echo / Preamp)");
+    modeCombo_.setHelpText("EP Tape MODE axis (Echo / Preamp / Studio / Vintage / Worn / Slap / Dub / Cosmic / Punch)");
     addAndMakeVisible(modeCombo_);
     modeCombo_.setVisible(true);
     dynPopup_.setButtonText(juce::String(eptape::epPreampTypeName(
         juce::jlimit(0, EpTapeDSP::kNumPreampTypes - 1, block_.epTapePreampType))));
     dynPopup_.setClickingTogglesState(false);
-    dynPopup_.setHelpText("EP Tape PREAMP axis (Early / Late)");
+    dynPopup_.setHelpText("EP Tape PREAMP axis (Early / Late / FET / Tube / Clean / Grit / Modern / Fat / Air)");
     dynPopup_.onClick = [this] {
       juce::PopupMenu menu;
       for (int d = 0; d < EpTapeDSP::kNumPreampTypes; ++d)

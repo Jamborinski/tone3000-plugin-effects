@@ -184,7 +184,8 @@ inline double epFlutterPercent(double face)
 // Discrete choice axes. The ints are the save contract (append-only).
 // ---------------------------------------------------------------------------
 
-// Three echo modes (the tape topology):
+// Ten echo modes: the three original tape TOPOLOGIES (0-2) + seven appended
+// CHARACTER voicings (3-9). The topologies:
 //   0 Echo -- the classic single-echo tape delay: the record stage writes the
 //     tape rings, the read head returns them through the tone bank, and the
 //     SUSTAIN control sets the feedback (self-oscillation near 5).
@@ -194,35 +195,214 @@ inline double epFlutterPercent(double face)
 //     additionally written into a second, longer loop buffer (~20 s) whose
 //     read passes attenuate ~1 dB per loop; the SUSTAIN control is NOT
 //     operative in this mode (the loop runs at its ring gain).
-static constexpr int kEpNumModes = 3;
+// The character voicings (append-only; ALL Echo topology -- the engine layers
+// each one's kEpModeVoicings row over the EXISTING mechanisms only: tone
+// bank, wear-wobble, noise bed, feedback law, wet trim -- no new DSP blocks):
+//   3 Studio  -- clean / modern / wideband.
+//   4 Vintage -- darker, more wear character, Early-preamp-leaning norms.
+//   5 Worn    -- damaged tape: more jitter / dropouts / hiss.
+//   6 Slap    -- tight / bright / short-throw voicing norms.
+//   7 Dub     -- deep, dark, max-feedback washes.
+//   8 Cosmic  -- ambient cosmic-echo: heavy wow/flutter, lifted noise bed,
+//                long dreaming tails.
+//   9 Punch   -- mid-forward, snappy, tight-decay aggression: the
+//                in-your-face modern-rock character (a lifted mid bell,
+//                a fresh tight transport, repeats that decay dark and
+//                short instead of ringing).
+// The ints are the save contract (append-only; 0-2 never move) and the names
+// are display-only.
+static constexpr int kEpNumModes = 10;
 inline const char* epModeName(int index)
 {
-    static const char* names[kEpNumModes] = { "Echo", "Off", "SoundOnSound" };
+    static const char* names[kEpNumModes] = {
+        "Echo", "Off", "SoundOnSound",
+        "Studio", "Vintage", "Worn", "Slap", "Dub", "Cosmic", "Punch"};
     return names[index < 0 ? 0 : (index >= kEpNumModes ? kEpNumModes - 1 : index)];
 }
 inline bool epModeIsOff(int index) { return index == 1; }
 inline bool epModeIsSoundOnSound(int index) { return index == 2; }
+// The appended character voicings (all Echo topology): the engine applies
+// their kEpModeVoicings rows; the transport re-init law fires only on a
+// TOPOLOGY change (see EpTapeDSP.cpp's mode-change law), never between two
+// character modes.
+inline bool epModeIsCharacter(int index) { return index >= 3; }
 
 // Factory default mode: Echo (slot 0). The slot INT is the save contract and
 // never moves; this is the fresh-insert default every default-seeding surface
 // reads.
 static constexpr int kEpModeDefault = 0;
 
-// Two preamp characters (the record-stage colour):
+// Nine preamp characters (the record-stage colour; append-only):
 //   0 Early -- the brighter front end: ~2.2 kHz pre-emphasis into an
 //              asymmetric soft-clip stage.
 //   1 Late  -- the darker, softer stage: gentler symmetric saturation with a
 //              warmer low-mid bend.
-// The ints are the save contract (append-only); the names are display-only.
-static constexpr int kEpNumPreampTypes = 2;
+//   2 FET   -- tight lows, fast aggressive clip, mid crunch.
+//   3 Tube  -- soft saturation, gentle compression, rolled-off top.
+//   4 Clean -- transparent, high headroom.
+//   5 Grit  -- hard-edged dirty.
+//   6 Modern -- hi-fi wideband, subtle glue.
+//   7 Fat   -- thick low-mid weight (saturation density; the BASS knob owns
+//              the literal low end).
+//   8 Air   -- extended shimmering top: an air-band presence shelf.
+// The ints are the save contract (append-only; 0-1 never move); the names
+// are display-only. The calibration points live in kEpPreampVoicings below.
+static constexpr int kEpNumPreampTypes = 9;
 inline const char* epPreampTypeName(int index)
 {
-    static const char* names[kEpNumPreampTypes] = { "Early", "Late" };
+    static const char* names[kEpNumPreampTypes] = {
+        "Early", "Late", "FET", "Tube", "Clean", "Grit", "Modern", "Fat", "Air"};
     return names[index < 0 ? 0 : (index >= kEpNumPreampTypes ? kEpNumPreampTypes - 1 : index)];
 }
 
 // Factory default preamp character: Early (slot 0).
 static constexpr int kEpPreampTypeDefault = 0;
+
+// ---------------------------------------------------------------------------
+// The character voicing tables (the modes wave).
+//
+// A mode voicing is a set of OFFSETS over the EXISTING mechanisms only (the
+// tone bank, the wear-wobble, the noise bed, the feedback law, the wet trim)
+// -- no new DSP blocks. The engine applies the rows unconditionally; rows
+// 0-2 are the all-identity entries, so the legacy modes render bit-
+// identically to the pre-wave engine (+0.0 / *1.0 / +0.0-Db are exact no-ops
+// in IEEE 754). trimDb is the level-match calibration: measured so switching
+// modes at identical faces moves the steady-state RMS < 0.5 dB (the house
+// level-match law, pinned by eptape_tests.cpp's ModeSwitchLevelMatched). The
+// 2026-12 modes-wave calibration measured each row's quiet-sine deviation
+// from Echo at the factory faces (feedback 0) and baked the compensating
+// trim in (residual spread ~0.27 dB, dominated by the bit-identical legacy
+// Off/SOS rows' own +0.26/+0.22 dB calibration offsets).
+// ---------------------------------------------------------------------------
+struct EpModeVoicing {
+  double bassOffDb;      // added to the bass-shelf knob law
+  double midOffDb;       // added to the mid-bell knob law
+  double trebleOffDb;    // added to the treble-shelf knob law
+  double ageBias;        // added to the age fraction (negative = more worn:
+                         //   more wobble, darker head-gap, more jitter)
+  double wowScale;       // multiplier on the wear-wobble wow depth
+  double flutScale;      // multiplier on BOTH flutter layers (wear + knob)
+  double noiseFloor;     // added to the noise-bed fraction (0 = knob-only)
+  double loopGainScale;  // multiplier on the feedback loop gain
+  double trimDb;         // the wet-path level-match trim
+  double loopLpHz;       // per-mode in-loop one-pole HF loss corner (Hz);
+                         //   0 = off (bit-identical). The high-loop-gain
+                         //   character modes (Dub/Cosmic) carry a corner that
+                         //   darkens every lap (deep/dark repeats instead of
+                         //   a whiny standing line) AND pulls the in-loop
+                         //   bandpass-family loop gain below unity through the
+                         //   whole 30-50 % Feedback range (the 2026-12
+                         //   oscillation-audit retune: Dub oscillated AT the
+                         //   factory 30 % -- measured +17.6 dB / 12 s).
+};
+
+// The record-stage character calibration (the TapePreamp design points): the
+// Early/Late rows are bit-identical to the pre-wave design points (the
+// 2026-12 calibration makeups 0.9232 / 1.0); the appended rows are calibrated
+// character points over the SAME mechanisms (the pre-emphasis shelf corner,
+// the soft-clip threshold, the pre-emph amount, the level makeup) -- the odd
+// clip law itself never changes (the bounded-feedback contract and the
+// Early/Late rendering are untouched).
+struct EpPreampVoicing {
+  double preLpHz;     // the pre-emphasis shelf corner (the lifted band starts here)
+  double clipThresh;  // the soft-clip threshold (lower = earlier, harder compression)
+  double preEmph;     // the pre-emphasis lift amount (0 = flat front end)
+  double makeup;      // the character level trim (unity small-signal slope law)
+};
+
+static constexpr EpModeVoicing kEpModeVoicings[kEpNumModes] = {
+    // 0 Echo / 1 Off / 2 SoundOnSound: the identity rows (bit-identical).
+    {0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0},
+    {0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0},
+    {0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 0.0},
+    // 3 Studio: clean / modern / wideband -- a touch of top, calmer flutter,
+    //   no added wear (the fresh-transport character).
+    {0.0, 0.0, 1.0, 0.15, 0.7, 0.7, 0.0, 1.0, -0.01, 0.0},
+    // 4 Vintage: darker, more wear, Early-preamp-leaning norms.
+    {2.0, 0.0, -2.5, -0.20, 1.3, 1.2, 0.02, 1.0, 0.07, 0.0},
+    // 5 Worn: damaged tape -- heavy jitter, dark head-gap, lifted hiss.
+    {1.0, -0.5, -3.5, -0.45, 1.8, 1.6, 0.10, 1.0, 1.40, 0.0},
+    // 6 Slap: tight / bright / short-throw -- fresh, forward, minimal wobble.
+    {-1.0, 1.5, 3.0, 0.30, 0.3, 0.3, 0.0, 1.0, -1.52, 0.0},
+    // 7 Dub: deep, dark, max-feedback washes. The 2026-12 oscillation-audit
+    //   retune: loopGainScale 2.2 -> 1.15 + the 500 Hz in-loop loss. The old
+    //   row self-oscillated AT the factory 30 % feedback (measured +17.6 dB
+    //   over 12 s, a -26 dB standing line at 981 Hz): the (sus/5)^2 law x 2.2
+    //   x the tanh's 1.5 small-signal slope = 1.19 effective loop gain > 1.
+    //   The measured retune keeps the dark heavy-repeat character (the in-loop
+    //   loss darkens every lap; bass +3 / treble -4.5 unchanged) with the
+    //   oscillation onset moved up from the factory 30 % to the 50 % house
+    //   edge -- the face where the legacy Echo resonance law starts to build
+    //   (verified 2026-12-20: +24.3 dB/12 s pre-retune vs +0.43 dB post, no
+    //   standing line; quiet to 48 %).
+    {3.0, -1.5, -4.5, -0.10, 1.2, 1.0, 0.03, 1.15, 1.55, 500.0},
+    // 8 Cosmic: ambient cosmic-echo -- heavy wow/flutter, lifted noise bed,
+    //   long dreaming tails. Same audit: loopGainScale 1.5 -> 1.05 + the
+    //   650 Hz in-loop loss (the old row's onset sat at ~40 % -- verified
+    //   2026-12-20: +9.7 dB/10 s at the 40 % face, a -16 dB standing line at
+    //   823 Hz; the retuned row is quiet through 45 % with its tail on the
+    //   noise floor, the operator's "cosmic also oscillates pretty easily"
+    //   complaint measured away).
+    {1.5, 0.0, -1.5, -0.35, 2.5, 2.2, 0.15, 1.05, 0.64, 650.0},
+    // 9 Punch: mid-forward, snappy, tight-decay aggression. A +2.5 dB lift
+    //   on the 1 kHz mid bell with the treble centred (mid-forward, NOT
+    //   top-forward like Slap), a fresh tight transport (the age bias +
+    //   the 0.4 wow/flutter scales), a slightly tightened loop (x0.95) and
+    //   the 1500 Hz in-loop loss: every lap loses its top, so the repeats
+    //   decay dark and short instead of ringing. trimDb carries the
+    //   quiet-sine deviation into the < 0.5 dB mode level-match gate.
+    {0.0, 2.5, 0.0, 0.25, 0.4, 0.4, 0.0, 0.95, -2.50, 1500.0},
+};
+
+static constexpr EpPreampVoicing kEpPreampVoicings[kEpNumPreampTypes] = {
+    // 0 Early / 1 Late: bit-identical to the pre-wave design points.
+    {2200.0, 1.1, 0.5, 0.9232},
+    {2200.0, 1.8, 0.0, 1.0},
+    // 2 FET: the mid crunch -- the lift corner drops to 1.6 kHz and the knee
+    //   goes fast and low (0.7). The makeup carries the measured +0.99 dB
+    //   quiet-sine deviation (the low corner makes the pre-emph lift active
+    //   at the 1 kHz calibration point) -- the 2026-12 levels pass.
+    {1600.0, 0.7, 0.45, 0.8920},
+    // 3 Tube: the soft stage -- a high, gentle knee (2.4), no lift (the
+    //   rolled-off top).
+    {2200.0, 2.4, 0.0, 1.0},
+    // 4 Clean: transparent, high headroom (the knee barely engages).
+    {2200.0, 4.0, 0.0, 1.0},
+    // 5 Grit: hard-edged dirty -- the lowest knee (0.45) + the brightest
+    //   lift corner (+0.48 dB measured deviation, makeup-carried).
+    {2600.0, 0.45, 0.55, 0.9463},
+    // 6 Modern: hi-fi wideband, subtle glue -- a light knee + a touch of
+    //   lift (+0.26 dB measured deviation, makeup-carried).
+    {2200.0, 1.6, 0.2, 0.9710},
+    // 7 Fat: transformer weight -- saturation density (the 0.9 knee); the
+    //   bass knob owns the literal low end (+0.17 dB measured deviation,
+    //   makeup-carried).
+    {2200.0, 0.9, 0.15, 0.9808},
+    // 8 Air: the air band -- the lift corner rises to 6.5 kHz so ONLY the
+    //   shimmering top gets the presence shelf (+0.06 dB measured deviation,
+    //   makeup-carried).
+    {6500.0, 1.6, 0.5, 0.9930},
+};
+
+inline const EpModeVoicing& epModeVoicing(int index)
+{
+    return kEpModeVoicings[index < 0 ? 0
+                                     : (index >= kEpNumModes ? kEpNumModes - 1 : index)];
+}
+inline const EpPreampVoicing& epPreampVoicing(int index)
+{
+    return kEpPreampVoicings[index < 0 ? 0
+                                       : (index >= kEpNumPreampTypes ? kEpNumPreampTypes - 1
+                                                                      : index)];
+}
+
+constexpr bool epModeVoicingIsIdentity(const EpModeVoicing& v)
+{
+    return v.bassOffDb == 0.0 && v.midOffDb == 0.0 && v.trebleOffDb == 0.0
+        && v.ageBias == 0.0 && v.wowScale == 1.0 && v.flutScale == 1.0
+        && v.noiseFloor == 0.0 && v.loopGainScale == 1.0 && v.trimDb == 0.0
+        && v.loopLpHz == 0.0;
+}
 
 // ---------------------------------------------------------------------------
 // Playback heads (the TapeEcho house precedent): H1 reads the base delay
@@ -304,10 +484,22 @@ static_assert(kEpMix.lo == 0.0 && kEpMix.hi == 100.0, "mix law moved");
 static_assert(kEpMid.lo == -12.0 && kEpMid.hi == 12.0, "mid law moved");
 static_assert(kEpWow.lo == 0.0 && kEpWow.hi == 100.0, "wow law moved");
 static_assert(kEpFlutter.lo == 0.0 && kEpFlutter.hi == 100.0, "flutter law moved");
-static_assert(kEpNumModes == 3, "mode axis moved");
+static_assert(kEpNumModes == 10, "mode axis moved");
 static_assert(kEpModeDefault == 0, "factory mode moved");
-static_assert(kEpNumPreampTypes == 2, "preamp axis moved");
+static_assert(kEpNumPreampTypes == 9, "preamp axis moved");
 static_assert(kEpPreampTypeDefault == 0, "factory preamp moved");
+// The append-only law: the three legacy mode rows stay the all-identity
+// voicing (modes 0-2 render bit-identically to the pre-wave engine), and the
+// two legacy preamp rows stay the pre-wave design points bit-exact.
+static_assert(epModeVoicingIsIdentity(kEpModeVoicings[0])
+                  && epModeVoicingIsIdentity(kEpModeVoicings[1])
+                  && epModeVoicingIsIdentity(kEpModeVoicings[2]),
+              "legacy mode voicing moved");
+static_assert(kEpPreampVoicings[0].preLpHz == 2200.0 && kEpPreampVoicings[0].clipThresh == 1.1
+                  && kEpPreampVoicings[0].preEmph == 0.5 && kEpPreampVoicings[0].makeup == 0.9232
+              && kEpPreampVoicings[1].preLpHz == 2200.0 && kEpPreampVoicings[1].clipThresh == 1.8
+                  && kEpPreampVoicings[1].preEmph == 0.0 && kEpPreampVoicings[1].makeup == 1.0,
+              "legacy preamp voicing moved");
 static_assert(kEpDelayDefaultFace == 260.0 / 1490.0 && kEpSustainDefaultFace == 0.30
                   && kEpRecordDefaultFace == 0.707 && kEpVolumeDefaultFace == 1.0
                   && kEpBassDefaultFace == 0.5 && kEpTrebleDefaultFace == 0.5
